@@ -9,12 +9,15 @@
 - [responsive.md](design/responsive.md) — 3축 반응형(폭·높이/방향·컨테이너)·정본 치수·가로/태블릿/전자칠판·필수 8케이스
 - [motion.md](design/motion.md) — 잔상 0% GPU 단일 패널 전환 및 `prefers-reduced-motion` 규약
 - [a11y.md](design/a11y.md) — WCAG 2.2 AA 대비·320px 리플로와 200% 확대 독립 검사·표 열 이름·키보드/ARIA
+- [landing.md](design/landing.md) — (제안) School-X · Play-X Studio 분과 랜딩 PRD, Google 가입과 승인·최초 설정·관리자 화면
+- [landing-policy.md](design/landing-policy.md) — (제안) 가입 전 안내, 처리 항목별 보관·파기와 약관·방침 검토
 - [ui-atlas.md](design/ui-atlas.md) — 화면 용어 도감 PRD: 화면 넷·그림 규칙·합격 기준
 
 ## 아키텍처 (`wiki/architecture/`)
 - [routes-and-state.md](architecture/routes-and-state.md) — 해시 라우트·`#errors` 예정·본문 불러오기 복구·`data-rail` 선별·`px-guide-*` 저장소
 - [build-and-csp.md](architecture/build-and-csp.md) — 정적 빌드·CSP·원고 빌드 검사·`chapters` 허용 키·성능 예산·CI 게이트
 - [ui-atlas-build.md](architecture/ui-atlas-build.md) — 화면 용어 도감 구현 계획: 주소·원고와 실물 계약·5단계·위험
+- [membership.md](architecture/membership.md) — (제안) 승인제 접근 경계, 두 마스터·계정 이관·세션·전환 시험
 - [auth-and-sync.md](architecture/auth-and-sync.md) — Google OAuth 2.0 서버 인증·세션 쿠키·학습 동기화·법무 페이지 계약
 
 ## 콘텐츠 (`wiki/content/`)
