@@ -1,13 +1,7 @@
 'use strict'
-// 우측 상단 사용자 메뉴 · Google OAuth 인증 상태 · 학습 데이터 동기화 코어
-// 마이페이지 화면 렌더링과 폼 로직은 scripts/mypage.js로 지연 로드합니다.
+// 승인 회원 전용 가이드 인증 · 서버 정본 동기화 · 회원별 저장소 격리 · 뒤로가기/다중 탭 보호
+// 마이페이지·관리자 화면 렌더링은 scripts/mypage.js로 지연 로드합니다.
 const pxAccount=(()=>{
- const DEFAULTS={
-  name:'선생님',
-  role:'수업 게임 제작자',
-  avatar:'',
-  avatarPreset:'user'
- }
  const PRESETS=[
   ['user','기본 사람'],
   ['sparkles','아이디어'],
@@ -16,61 +10,113 @@ const pxAccount=(()=>{
   ['box','3D 제작'],
   ['layers','장면 설계']
  ]
- const SECTIONS=[
+ const BASE_SECTIONS=[
   ['profile','프로필 설정','user','Google 계정 연결과 프로필 정보를 관리합니다.'],
-  ['preferences','학습 환경','sliders-horizontal','보기 수준과 본문 글자 크기를 조절합니다.'],
+  ['preferences','학습 환경','sliders-horizontal','현재 보기 수준과 본문 글자 크기를 확인하고 조절합니다.'],
   ['data','데이터 및 계정','shield-check','동기화, 공용 기기 로그아웃, 계정 데이터를 관리합니다.']
  ]
- const AUTH_ERRORS={
-  cancelled:'Google 로그인을 취소했습니다.',
-  expired:'로그인 요청 시간이 지났습니다. 다시 시도해 주십시오.',
-  unavailable:'현재 서버 로그인 기능이 꺼져 있습니다.',
-  verify:'Google 계정 확인에 실패했습니다. 다시 시도해 주십시오.',
-  exchange:'Google 인증 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주십시오.',
-  oauth_error:'Google 로그인 처리 중 오류가 발생했습니다.',
-  suspended:'이용이 제한된 계정입니다. 관리자에게 문의해 주십시오.',
-  server:'서버에서 로그인 세션을 저장하지 못했습니다. 잠시 후 다시 시도해 주십시오.'
- }
- const GOOGLE_MARK='<svg class="px-g-mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.71-1.57 2.68-3.89 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.32-1.58-5.03-3.71H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.97 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3.01-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/></svg>'
+ const ADMIN_SECTION=['admin','관리자 페이지','shield','가입 신청을 검토하고 회원 이용 상태와 등급을 관리합니다.']
+ const GRADE_LABELS={guest:'게스트',division:'분과원',admin:'관리자',master:'마스터'}
+ const ACTIVE_STORE_KEYS=['save','progress','large','recentV2','uiSaved','uiRecent','navClosed','follow','account','level','accountOwner','chat']
+ const USER_LOCAL_KEYS=['recentV2','uiSaved','uiRecent','navClosed','follow']
+ const AUTH_CHANNEL_NAME='px-guide-auth'
+ const AUTH_EVENT_KEY='px-guide-auth-event'
+ const isOffline=()=>location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false
 
  let menuOpen=false
  let syncTimer=0
  let syncing=false
  let lastSyncedAt=0
  let turnstilePromise=null
+ let sessionEpoch=0
+ let verifiedAt=0
+ let needsReverify=false
+ let verifyingPromise=null
+ let authChannel=null
+ let pendingRetryLogout=null
+
  let auth={
-  enabled:false,
-  ready:false,
+  enabled:!isOffline(),
+  ready:isOffline(),
   signedIn:false,
+  stage:isOffline()?'ready':'',
+  canAdmin:false,
+  pendingCount:0,
+  level:'expert',
   user:null,
-  providers:{google:false,email:false},
   turnstile:{enabled:false,siteKey:''},
   error:'',
+  locked:false,
+  logoutFailed:false,
   pendingToast:''
  }
  const listeners=new Set()
 
- function loadLocal(){
-  const raw=readStore('account',null)
-  const old=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{}
-  return Object.fromEntries(Object.entries(DEFAULTS).map(([k,v])=>[k,typeof old[k]==='string'?old[k]:v]))
+ if(!isOffline()){
+  document.body?.classList?.add('px-auth-checking')
  }
- let localProfile=loadLocal()
 
+ function safeUserKey(id){
+  return String(id||'').replace(/[^a-zA-Z0-9_-]/g,c=>'_'+c.charCodeAt(0).toString(16)+'_')
+ }
+ function userStoreKey(userId,name){
+  return 'u:'+safeUserKey(userId)+':'+name
+ }
+ function removeStore(k){
+  try{localStorage.removeItem('px-guide-'+k)}catch{}
+ }
+ function saveUserLocal(name,value){
+  if(!auth.signedIn||!auth.user?.id)return false
+  return saveStore(userStoreKey(auth.user.id,name),value)
+ }
+ function readUserLocal(userId,name,fallback){
+  if(!userId)return fallback
+  return readStore(userStoreKey(userId,name),fallback)
+ }
+ function parseTimestamp(val){
+  if(typeof val==='number'&&Number.isFinite(val))return val
+  if(typeof val==='string'&&val){
+   const ms=Date.parse(val)
+   if(Number.isFinite(ms))return ms
+  }
+  return 0
+ }
+ function apiErrorMessage(data,fallback){
+  if(typeof data?.message==='string'&&data.message)return data.message
+  if(typeof data?.error?.message==='string'&&data.error.message)return data.error.message
+  if(typeof data?.error==='string'&&data.error)return data.error
+  return fallback
+ }
+ function sections(){
+  return auth.canAdmin?[...BASE_SECTIONS,ADMIN_SECTION]:BASE_SECTIONS
+ }
+ function sectionOf(slug){
+  const list=sections()
+  return list.find(([id])=>id===slug)||list[0]
+ }
+ function normalizeGrade(raw,roleId=''){
+  if(raw==='guest'||raw==='division'||raw==='admin'||raw==='master')return raw
+  if(roleId==='super_admin')return 'master'
+  if(roleId==='admin')return 'admin'
+  if(roleId==='division')return 'division'
+  return 'guest'
+ }
  function activeProfile(){
   if(auth.signedIn&&auth.user){
+   const grade=normalizeGrade(auth.user.grade,auth.user.roleId)
    return {
     id:auth.user.id||'',
-    name:auth.user.name||DEFAULTS.name,
-    nickname:auth.user.nickname||auth.user.name||DEFAULTS.name,
-    role:auth.user.role??DEFAULTS.role,
-    roleId:auth.user.roleId||'',
-    roleName:auth.user.roleName||'승인 대기',
-    roleRank:typeof auth.user.roleRank==='number'?auth.user.roleRank:0,
+    name:auth.user.name||'선생님',
+    nickname:auth.user.nickname||auth.user.name||'선생님',
+    role:auth.user.role??'수업 게임 제작자',
+    roleId:auth.user.roleId||'member',
+    grade,
+    roleName:auth.user.roleName||GRADE_LABELS[grade]||'게스트',
+    roleRank:typeof auth.user.roleRank==='number'?auth.user.roleRank:10,
     permissions:Array.isArray(auth.user.permissions)?auth.user.permissions:[],
     schoolLevel:auth.user.schoolLevel||'',
     bio:auth.user.bio||'',
-    authProvider:auth.user.authProvider||'google',
+    authProvider:'google',
     avatar:auth.user.avatar||'',
     avatarPreset:auth.user.avatarPreset||'user',
     email:auth.user.email||'',
@@ -78,23 +124,27 @@ const pxAccount=(()=>{
    }
   }
   return {
-   ...localProfile,
    id:'',
-   nickname:localProfile.name,
+   name:'선생님',
+   nickname:'선생님',
+   role:'수업 게임 제작자',
    roleId:'',
-   roleName:'게스트',
+   grade:'',
+   roleName:'',
    roleRank:0,
    permissions:[],
    schoolLevel:'',
    bio:'',
-   authProvider:'',
+   authProvider:'google',
+   avatar:'',
+   avatarPreset:'user',
    email:'',
    hasGoogleAvatar:false
   }
  }
- function emit(){
-  const snapshot=getSnapshot()
-  for(const fn of listeners){try{fn(snapshot)}catch{}}
+ function hasPermission(perm){
+  if(!perm||!auth.signedIn||!auth.user)return false
+  return Array.isArray(auth.user.permissions)&&auth.user.permissions.includes(perm)
  }
  function getSnapshot(){
   return {
@@ -102,19 +152,21 @@ const pxAccount=(()=>{
    signedIn:auth.signedIn,
    enabled:auth.enabled,
    ready:auth.ready,
-   providers:auth.providers,
+   stage:auth.stage,
+   canAdmin:auth.canAdmin,
+   pendingCount:auth.pendingCount,
+   level:auth.level||'expert',
    turnstile:auth.turnstile,
    syncing,
    lastSyncedAt,
-   error:auth.error
+   error:auth.error,
+   locked:auth.locked,
+   logoutFailed:auth.logoutFailed
   }
  }
- function saveLocal(patch){
-  localProfile={...localProfile,...patch}
-  const ok=saveStore('account',localProfile)
-  syncHeaderButton()
-  emit()
-  return ok
+ function emit(){
+  const snapshot=getSnapshot()
+  for(const fn of listeners){try{fn(snapshot)}catch{}}
  }
  function avatarHTML(size=20,cls='px-avatar-el'){
   const p=activeProfile()
@@ -123,14 +175,6 @@ const pxAccount=(()=>{
   }
   const preset=PRESETS.some(([k])=>k===p.avatarPreset)?p.avatarPreset:'user'
   return `<span class="${cls} is-icon" aria-hidden="true">${icon(preset,Math.max(15,Math.round(size*0.62)))}</span>`
- }
- function safeReturnHash(explicit){
-  const raw=typeof explicit==='string'?explicit:(location.hash||'#mypage')
-  const base=raw.split('?')[0]
-  return /^#[a-zA-Z0-9/_-]{0,120}$/.test(base)?base:'#mypage'
- }
- function loginUrl(returnTo){
-  return '/api/auth/google?returnTo='+encodeURIComponent(safeReturnHash(returnTo))
  }
  let unreadCount=0
  function setUnreadCount(n){
@@ -150,7 +194,7 @@ const pxAccount=(()=>{
   if(!trigger)return
   let rawItems=[],unread=unreadCount,serverCutoff=Date.now()
   try{
-   const r=await fetch('/api/division/notifications',{credentials:'same-origin'})
+   const r=await fetch('/api/division/notifications',{credentials:'same-origin',cache:'no-store'})
    if(r.ok){
     const d=await r.json()
     rawItems=d.items||[]
@@ -189,7 +233,7 @@ const pxAccount=(()=>{
  }
  function userMenuHTML(){
   const p=activeProfile()
-  const label=auth.signedIn?`${p.name} 계정 메뉴`:`${p.name} 메뉴`
+  const label=`${p.name} 계정 메뉴`
   return `<div class="px-user-wrap">
    <button type="button" class="px-user-btn${auth.signedIn?' is-signed-in':''}" aria-label="${esc(label)}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-controls="userMenuPopover" data-user-toggle>${avatarHTML(32,'px-user-btn-avatar')}</button>
   </div>`
@@ -202,6 +246,33 @@ const pxAccount=(()=>{
   wrap.insertAdjacentHTML('beforebegin',bellHTML())
   wrap.outerHTML=userMenuHTML()
  }
+ function syncAdminBadges(){
+  for(const el of document.querySelectorAll('[data-mp-nav="admin"]')){
+   const existing=el.querySelector('[data-admin-pending-badge]')
+   if(auth.pendingCount>0){
+    if(existing){existing.textContent=String(auth.pendingCount)}
+    else{
+     const chev=el.querySelector('svg:last-child')
+     const badge=document.createElement('em')
+     badge.className='px-mp-nav-badge'
+     badge.setAttribute('data-admin-pending-badge','')
+     badge.textContent=String(auth.pendingCount)
+     if(chev)el.insertBefore(badge,chev)
+     else el.append(badge)
+    }
+   }else{
+    existing?.remove()
+   }
+  }
+ }
+ function setPendingCount(count){
+  const next=Number.isFinite(Number(count))?Math.max(0,Math.floor(Number(count))):0
+  if(auth.pendingCount===next)return
+  auth={...auth,pendingCount:next}
+  syncHeaderButton()
+  syncAdminBadges()
+  emit()
+ }
  function closeMenu(returnFocus=false){
   if(!menuOpen)return
   menuOpen=false
@@ -212,90 +283,177 @@ const pxAccount=(()=>{
  function toggleMenu(btn){
   if(menuOpen){closeMenu(true);return}
   const trigger=btn||document.querySelector('[data-user-toggle]')
-  if(!trigger)return
+  if(!trigger||!window.PXPop?.open)return
   const p=activeProfile()
-  if(window.PXPop?.open){
-   menuOpen=true
-   trigger.setAttribute('aria-expanded','true')
-   const headerHTML=`<div class="px-pop-user-head">${avatarHTML(36,'px-pop-user-av')}<div><b>${esc(p.name)}</b><small>${esc(auth.signedIn?(p.roleName||p.email||p.role):(auth.enabled?'로그인하면 기기 간 동기화됩니다':p.role))}</small></div></div>`
-   const ctaHTML=!auth.signedIn&&auth.enabled
-    ?`<div class="px-pop-user-cta"><button type="button" class="px-google-btn is-compact" data-account-google>${GOOGLE_MARK}<span>Google 계정으로 로그인</span></button><a href="#mypage/profile" role="menuitem" class="px-pop-sublink">이메일 로그인 · 회원가입</a></div>`
-    :''
-   const items=auth.signedIn?[
-    {href:'#division/me',icon:'archive',label:'내 자료함 · 분과 활동',count:unreadCount||''},
-    ...(p.roleRank>=50?[{href:'#division/admin',icon:'shield',label:'운영 콘솔'}]:[]),
-    {href:'#mypage',icon:'user',label:'마이페이지 · 학습 환경'},
-    {href:'#saved',icon:'bookmark',label:'보관함',count:savedTotal()},
-    {sep:true},
-    {icon:'log-out',label:'로그아웃 (로컬 초안 정리)',danger:true,action:'logout'}
-   ]:[
-    {href:'#division',icon:'users',label:'게임 분과'},
-    {href:'#mypage',icon:'user',label:'마이페이지'},
-    {href:'#mypage/preferences',icon:'sliders-horizontal',label:'학습 환경'},
-    {href:'#saved',icon:'bookmark',label:'보관함',count:savedTotal()}
-   ]
-   window.PXPop.open({
-    trigger,
-    kind:'menu',
-    id:'userMenuPopover',
-    label:'계정 메뉴',
-    align:'end',
-    width:264,
-    head:headerHTML+ctaHTML,
-    items,
-    onSelect(it){
-     menuOpen=false
-     if(it.action==='logout')logout(false)
-     else if(it.href)location.hash=it.href.slice(1)
-    },
-    onClose(){
-     menuOpen=false
-     trigger.setAttribute('aria-expanded','false')
+  menuOpen=true
+  trigger.setAttribute('aria-expanded','true')
+  const headerHTML=`<div class="px-pop-user-head">${avatarHTML(36,'px-pop-user-av')}<div><b>${esc(p.name)}</b><small>${esc(p.email||p.roleName||p.role)}</small></div></div>`
+  const items=[
+   {href:guideHref('division/me'),icon:'archive',label:'내 자료함 · 분과 활동',count:unreadCount||''},
+   {href:guideHref('mypage'),icon:'user',label:'마이페이지'},
+   ...(auth.canAdmin?[{href:guideHref('mypage/admin'),icon:'shield',label:'관리자 페이지',count:auth.pendingCount||'',countAttr:auth.pendingCount?'data-admin-pending-badge':'',attrs:{'data-user-admin-link':''}}]:[]),
+   ...(auth.canAdmin||p.roleRank>=50?[{href:guideHref('division/admin'),icon:'inbox',label:'분과 운영 콘솔'}]:[]),
+   {href:guideHref('mypage/preferences'),icon:'sliders-horizontal',label:'학습 환경'},
+   {href:guideHref('saved'),icon:'bookmark',label:'보관함',count:savedTotal()},
+   {href:publicHref('/'),icon:'house',label:'분과 소개',attrs:{'data-public-home':''}},
+   {sep:true},
+   {icon:'log-out',label:'로그아웃 (로컬 초안 정리)',danger:true,action:'logout',attrs:{'data-account-logout':''}}
+  ]
+  window.PXPop.open({
+   trigger,
+   kind:'menu',
+   id:'userMenuPopover',
+   label:'계정 메뉴',
+   align:'end',
+   width:264,
+   head:headerHTML,
+   items,
+   onSelect(it){
+    menuOpen=false
+    if(it.action==='logout'){void logout(false);return}
+    if(it.href){
+     const hi=it.href.indexOf('#')
+     if(hi>=0&&it.href.startsWith(guideHref(''))){location.hash=it.href.slice(hi+1)}
+     else if(it.href.startsWith('#')){location.hash=it.href.slice(1)}
+     else{location.href=it.href}
     }
-   })
+   },
+   onClose(){
+    menuOpen=false
+    trigger.setAttribute('aria-expanded','false')
+   }
+  })
+ }
+ function purgeLocalDrafts(uid){
+  try{
+   const keys=[]
+   for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i)
+    if(k&&k.startsWith('px-draft:v1:')&&(!uid||k.endsWith(':'+uid)))keys.push(k)
+   }
+   for(const k of keys)localStorage.removeItem(k)
+  }catch{}
+ }
+
+ /* ── 회원별 로컬 저장소 격리 및 서버 정본 반영 ── */
+ function snapshotActiveLocalToUser(userId){
+  if(!userId)return
+  for(const k of USER_LOCAL_KEYS){
+   const v=readStore(k,null)
+   if(v!==null)saveStore(userStoreKey(userId,k),v)
   }
  }
- function sectionOf(slug){
-  return SECTIONS.find(([id])=>id===slug)||SECTIONS[0]
+ function clearActiveWorkingSlots(){
+  for(const k of ACTIVE_STORE_KEYS)removeStore(k)
+  document.body.classList.remove('large')
  }
- function readLocalLearning(){
+ function stashUnownedLegacyOnce(){
+  if(readStore('accountOwner',''))return
+  if(readStore('legacyStash',null))return
+  const oldSaved=readStore('save',null)
+  const oldProg=readStore('progress',null)
+  const hasSaved=Array.isArray(oldSaved)&&oldSaved.length>0
+  const hasProg=Boolean(oldProg&&oldProg.v===1&&oldProg.items&&Object.keys(oldProg.items).length>0)
+  if(hasSaved||hasProg){
+   saveStore('legacyStash',{savedAt:Date.now(),save:hasSaved?oldSaved:[],progress:hasProg?oldProg:{v:1,items:{}}})
+  }
+ }
+ async function purgeUserBucket(userId){
+  if(!userId)return
+  for(const k of USER_LOCAL_KEYS)removeStore(userStoreKey(userId,k))
+  removeStore(userStoreKey(userId,'chat'))
+  if(typeof chatStore==='object'&&chatStore.purgeOwner){
+   await chatStore.purgeOwner(userId).catch(()=>{})
+  }
+ }
+ function syncNavClosedSet(list){
+  if(typeof navClosed==='undefined'||!(navClosed instanceof Set))return
+  navClosed.clear()
+  if(Array.isArray(list)){
+   for(const gid of list)if(typeof gid==='string')navClosed.add(gid)
+  }
+ }
+ function applyServerStateAndIsolate(user,serverState){
+  const prevOwner=readStore('accountOwner','')
+  let inheritCalm=false
+  if(prevOwner&&prevOwner!==user.id){
+   snapshotActiveLocalToUser(prevOwner)
+   window.PXGuideChat?.resetSession?.()
+   typeof readingMemory==='object'&&readingMemory.wipeMemory?.()
+   clearActiveWorkingSlots()
+  }else if(!prevOwner){
+   const rawChat=readStore('chat',null)
+   if(rawChat&&typeof rawChat==='object'&&rawChat.petStill===true&&(!rawChat.usage||Object.keys(rawChat.usage).length===0)){
+    inheritCalm=true
+   }
+   stashUnownedLegacyOnce()
+   clearActiveWorkingSlots()
+  }
+
+  // 서버 상태가 정본: 보관함·진도·글자 크기·수준은 서버 값만 적용합니다.
+  const validSaved=(Array.isArray(serverState?.saved)?serverState.saved:[])
+   .map(i=>Object.hasOwn(DATA.retired,i)?DATA.retired[i].slice(5):i)
+   .filter(i=>typeof i==='string'&&item(i))
+  saved=new Set(validSaved)
+  saveStore('save',[...saved])
+  const prog=serverState?.progress&&serverState.progress.v===1&&serverState.progress.items&&typeof serverState.progress.items==='object'
+   ?serverState.progress
+   :{v:1,items:{}}
+  saveStore('progress',prog)
+  const large=Boolean(serverState?.large)
+  saveStore('large',large)
+  document.body.classList.toggle('large',large)
+
+  // 로컬 전용 기록(최근 읽은 글·도감 보관/최근·사이드바 접힘·팔로우)은 해당 회원 격리 슬롯에서 복원합니다.
+  const uRecent=readUserLocal(user.id,'recentV2',prevOwner===user.id?readStore('recentV2',[]):[])
+  const cleanRecent=Array.isArray(uRecent)?uRecent:[]
+  saveStore('recentV2',cleanRecent)
+  saveStore(userStoreKey(user.id,'recentV2'),cleanRecent)
+  if(typeof readingMemory==='object'&&readingMemory.reload)readingMemory.reload(cleanRecent)
+
+  const uUiSaved=readUserLocal(user.id,'uiSaved',prevOwner===user.id?readStore('uiSaved',[]):[])
+  const cleanUiSaved=Array.isArray(uUiSaved)?uUiSaved:[]
+  saveStore('uiSaved',cleanUiSaved)
+  saveStore(userStoreKey(user.id,'uiSaved'),cleanUiSaved)
+
+  const uUiRecent=readUserLocal(user.id,'uiRecent',prevOwner===user.id?readStore('uiRecent',[]):[])
+  const cleanUiRecent=Array.isArray(uUiRecent)?uUiRecent:[]
+  saveStore('uiRecent',cleanUiRecent)
+  saveStore(userStoreKey(user.id,'uiRecent'),cleanUiRecent)
+
+  const uNavClosed=readUserLocal(user.id,'navClosed',prevOwner===user.id?readStore('navClosed',[]):[])
+  const cleanNavClosed=Array.isArray(uNavClosed)?uNavClosed:[]
+  saveStore('navClosed',cleanNavClosed)
+  saveStore(userStoreKey(user.id,'navClosed'),cleanNavClosed)
+  syncNavClosedSet(cleanNavClosed)
+
+  const uFollow=readUserLocal(user.id,'follow',prevOwner===user.id?readStore('follow',null):null)
+  if(uFollow&&typeof uFollow==='object')saveStore('follow',uFollow)
+  else removeStore('follow')
+
+  if(typeof atlasCount==='function')atlasCount()
+  if(typeof chatStore==='object'&&chatStore.setOwner)chatStore.setOwner(user.id,{inheritCalm})
+  window.PXPet?.sync?.()
+  saveStore('accountOwner',user.id)
+ }
+
+ /* ── 동기화 (/api/auth/sync는 level 제외) ── */
+ function readSyncPayload(){
   const rawProg=readStore('progress',null)
   const progress=rawProg&&rawProg.v===1&&rawProg.items&&typeof rawProg.items==='object'?rawProg:{v:1,items:{}}
   return {
    saved:[...saved].filter(id=>typeof id==='string'&&item(id)),
    progress,
-   level:readStore('level','')==='expert'?'expert':'',
    large:Boolean(readStore('large',false))
   }
  }
- function applyLearningToLocal(next){
-  const validSaved=(next.saved||[]).map(i=>Object.hasOwn(DATA.retired,i)?DATA.retired[i].slice(5):i).filter(i=>item(i))
-  saved=new Set(validSaved)
-  saveStore('save',[...saved])
-  atlasCount()
-  const prog=next.progress&&next.progress.v===1&&next.progress.items?next.progress:{v:1,items:{}}
-  saveStore('progress',prog)
-  saveStore('level',next.level==='expert'?'expert':'')
-  const large=Boolean(next.large)
-  saveStore('large',large)
-  document.body.classList.toggle('large',large)
- }
- function mergeProgress(localP,serverP){
-  const out={v:1,items:{...(localP?.items||{}),...(serverP?.items||{})}}
-  for(const [id,lEntry] of Object.entries(localP?.items||{})){
-   const sEntry=serverP?.items?.[id]
-   if(sEntry&&sEntry.h===lEntry.h){
-    out.items[id]={h:sEntry.h,c:[...new Set([...(sEntry.c||[]),...(lEntry.c||[])])].sort((a,b)=>a-b)}
-   }
-  }
-  return out
- }
  async function pushSync(){
-  if(!auth.signedIn||!auth.enabled)return false
+  if(!auth.signedIn||!auth.enabled||auth.stage!=='ready'||auth.locked)return false
   clearTimeout(syncTimer);syncTimer=0
+  const reqEpoch=sessionEpoch
   syncing=true;emit()
   try{
-   const payload=readLocalLearning()
+   const payload=readSyncPayload()
    const r=await fetch('/api/auth/sync',{
     method:'PUT',
     credentials:'same-origin',
@@ -303,135 +461,145 @@ const pxAccount=(()=>{
     body:JSON.stringify(payload),
     signal:AbortSignal.timeout(6000)
    })
-   if(r.status===401){
-    auth={...auth,signedIn:false,user:null}
-    syncHeaderButton()
+   if(reqEpoch!==sessionEpoch)return false
+   if(r.status===401||r.status===403){
+    void verifySession('sync-denied')
     return false
    }
    if(!r.ok)return false
-   const data=await r.json()
-   lastSyncedAt=data?.state?.updatedAt||Date.now()
+   const data=await r.json().catch(()=>({}))
+   if(reqEpoch!==sessionEpoch)return false
+   lastSyncedAt=parseTimestamp(data?.state?.updatedAt)||Date.now()
    return true
   }catch{
    return false
   }finally{
-   syncing=false;emit()
+   if(reqEpoch===sessionEpoch){syncing=false;emit()}
   }
  }
  function scheduleSync(){
-  if(!auth.signedIn||!auth.enabled)return
+  if(!auth.signedIn||!auth.enabled||auth.stage!=='ready'||auth.locked)return
   clearTimeout(syncTimer)
   syncTimer=setTimeout(()=>{void pushSync()},800)
  }
- async function reconcileAfterAuth(user,serverState){
-  const prevOwner=readStore('accountOwner','')
-  const local=readLocalLearning()
-  let shouldPush=false
-  let target=local
-  if(!serverState){
-   // 서버에 저장된 상태가 아직 없으면(신규 계정): 다른 계정 잔재가 아니면 로컬을 업로드합니다.
-   target=prevOwner&&prevOwner!==user.id?{saved:[],progress:{v:1,items:{}},level:'',large:false}:local
-   shouldPush=target.saved.length>0||Object.keys(target.progress.items).length>0||Boolean(target.level)||target.large
-  }else if(!prevOwner){
-   // 게스트에서 처음 로그인: 기존 브라우저 기록을 유실 없이 합집합 병합합니다.
-   const mergedSaved=[...new Set([...(serverState.saved||[]),...local.saved])]
-   const mergedProg=mergeProgress(local.progress,serverState.progress)
-   const mergedLevel=serverState.level||local.level
-   const mergedLarge=Boolean(serverState.large||local.large)
-   target={saved:mergedSaved,progress:mergedProg,level:mergedLevel,large:mergedLarge}
-   shouldPush=JSON.stringify(mergedSaved)!==JSON.stringify(serverState.saved||[])||
-    JSON.stringify(mergedProg)!==JSON.stringify(serverState.progress||{v:1,items:{}})||
-    mergedLevel!==(serverState.level||'')||mergedLarge!==Boolean(serverState.large)
-  }else{
-   // 동일 계정 재접속 또는 다른 계정 전환: 서버 상태를 기준으로 반영합니다.
-   target={
-    saved:serverState.saved||[],
-    progress:serverState.progress||{v:1,items:{}},
-    level:serverState.level||'',
-    large:Boolean(serverState.large)
-   }
-  }
-  saveStore('accountOwner',user.id)
-  applyLearningToLocal(target)
-  lastSyncedAt=serverState?.updatedAt||0
-  if(shouldPush)await pushSync()
- }
  async function updateProfile(patch){
-  if(auth.signedIn&&auth.enabled){
-   const r=await fetch('/api/auth/profile',{
-    method:'PATCH',
-    credentials:'same-origin',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(patch),
-    signal:AbortSignal.timeout(8000)
-   })
-   const data=await r.json().catch(()=>({}))
-   if(!r.ok)throw Error(data?.error?.message||'프로필을 저장하지 못했습니다.')
-   auth={...auth,user:data.user}
-   syncHeaderButton()
-   emit()
-   return data.user
+  if(!auth.signedIn||!auth.enabled||auth.locked)throw Error('세션을 다시 확인해 주십시오.')
+  const reqEpoch=sessionEpoch
+  const r=await fetch('/api/auth/profile',{
+   method:'PATCH',
+   credentials:'same-origin',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(patch),
+   signal:AbortSignal.timeout(8000)
+  })
+  if(reqEpoch!==sessionEpoch)throw Error('세션이 변경되었습니다.')
+  const data=await r.json().catch(()=>({}))
+  if(r.status===401){
+   void verifySession('profile-401')
+   throw Error(apiErrorMessage(data,'로그인이 필요합니다.'))
   }
-  saveLocal(patch)
-  return activeProfile()
+  if(!r.ok)throw Error(apiErrorMessage(data,'프로필을 저장하지 못했습니다.'))
+  auth={...auth,user:data.user}
+  syncHeaderButton()
+  emit()
+  return data.user
  }
- function startLogin(returnTo){
+
+ /* ── 다중 탭 알림 · 화면 잠금 · 리다이렉트(항상 내부 /) ── */
+ function broadcastAuth(type,userId=''){
+  const payload={type,userId,at:Date.now()}
+  try{authChannel?.postMessage(payload)}catch{}
+  try{localStorage.setItem(AUTH_EVENT_KEY,JSON.stringify(payload))}catch{}
+ }
+ function wipeRuntimeDOM(){
   closeMenu(false)
-  location.assign(loginUrl(returnTo))
+  clearTimeout(syncTimer);syncTimer=0
+  if(typeof closeUtility==='function')closeUtility(false)
+  if(typeof closeFollowDialog==='function')closeFollowDialog()
+  if(typeof modal!=='undefined'&&modal?.open)modal.close()
+  window.PXGuideChat?.resetSession?.()
+  if(typeof readingMemory==='object'&&readingMemory.wipeMemory)readingMemory.wipeMemory()
+  saved=new Set()
+  const m=document.getElementById('main'),n=document.getElementById('nav'),b=document.getElementById('bar')
+  if(m)m.innerHTML=''
+  if(n)n.innerHTML=''
+  if(b)b.innerHTML=''
  }
- async function refreshMe(){
-  const r=await fetch('/api/auth/me',{credentials:'same-origin',signal:AbortSignal.timeout(5000)})
-  if(!r.ok||!r.headers.get('content-type')?.includes('json'))return null
-  const data=await r.json()
-  const enabled=Boolean(data.enabled)
+ function removeLockOverlay(){
+  document.getElementById('authLock')?.remove()
+ }
+ function lockAndReturnHome(){
+  const prevUid=auth.user?.id||''
+  sessionEpoch++
+  unreadCount=0
   auth={
    ...auth,
-   enabled,
-   ready:true,
-   signedIn:Boolean(data.user),
-   user:data.user||null,
-   providers:data.providers||{google:enabled,email:enabled},
-   turnstile:data.turnstile||{enabled:false,siteKey:''}
+   ready:false,
+   signedIn:false,
+   stage:'',
+   canAdmin:false,
+   pendingCount:0,
+   user:null,
+   locked:true,
+   logoutFailed:false
   }
-  if(data.user)await reconcileAfterAuth(data.user,data.state||null)
-  syncHeaderButton()
+  lastSyncedAt=0
+  wipeRuntimeDOM()
+  purgeLocalDrafts(prevUid)
+  clearActiveWorkingSlots()
+  if(typeof chatStore==='object'&&chatStore.resetRuntime)chatStore.resetRuntime()
+  document.body.classList.remove('px-auth-checking')
+  document.body.classList.add('px-auth-locked')
   emit()
-  return data
+  location.replace(publicHref('/'))
  }
- async function registerEmail(payload){
-  const r=await fetch('/api/auth/register',{
-   method:'POST',
-   credentials:'same-origin',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify(payload),
-   signal:AbortSignal.timeout(10000)
-  })
-  const data=await r.json().catch(()=>({}))
-  if(!r.ok)throw Error(data?.error?.message||'회원가입에 실패했습니다.')
-  auth={...auth,signedIn:true,user:data.user,error:''}
-  await reconcileAfterAuth(data.user,null)
-  syncHeaderButton()
+ function showLogoutFailureLock(clearLocal,prevUserId){
+  sessionEpoch++
+  pendingRetryLogout={clearLocal,prevUserId}
+  auth={
+   ...auth,
+   ready:false,
+   signedIn:false,
+   stage:'',
+   canAdmin:false,
+   pendingCount:0,
+   user:null,
+   locked:true,
+   logoutFailed:true
+  }
+  wipeRuntimeDOM()
+  document.body.classList.remove('px-auth-checking')
+  document.body.classList.add('px-auth-locked')
   emit()
-  say('회원가입이 완료되었습니다.')
-  return data.user
+  removeLockOverlay()
+  const overlay=document.createElement('div')
+  overlay.id='authLock'
+  overlay.className='px-auth-lock'
+  overlay.setAttribute('role','alertdialog')
+  overlay.setAttribute('aria-modal','true')
+  overlay.setAttribute('aria-labelledby','authLockTitle')
+  overlay.setAttribute('data-auth-lock','')
+  overlay.innerHTML=`<div class="px-auth-lock-card">
+   <span class="px-auth-lock-icon" aria-hidden="true">${icon('lock',24)}</span>
+   <h1 id="authLockTitle">세션 종료를 완료하지 못했습니다</h1>
+   <p role="alert">서버 로그아웃 응답을 확인하지 못해 화면을 잠갔습니다. 공용 기기라면 아래 버튼으로 세션 종료를 다시 시도해 주십시오.</p>
+   <div class="px-auth-lock-actions">
+    <button type="button" class="px-btn-primary" data-auth-logout-retry>${icon('refresh-cw',16)}<span>세션 종료 다시 시도</span></button>
+    <a href="${publicHref('/')}" class="px-btn-secondary">분과 소개로 이동</a>
+   </div>
+  </div>`
+  document.body.append(overlay)
+  overlay.querySelector('[data-auth-logout-retry]')?.focus({preventScroll:true})
  }
- async function loginEmail(payload){
-  const r=await fetch('/api/auth/login',{
-   method:'POST',
-   credentials:'same-origin',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify(payload),
-   signal:AbortSignal.timeout(10000)
-  })
-  const data=await r.json().catch(()=>({}))
-  if(!r.ok)throw Error(data?.error?.message||'로그인에 실패했습니다.')
-  auth={...auth,signedIn:true,user:data.user,error:''}
-  await refreshMe().catch(()=>null)
-  syncHeaderButton()
-  emit()
-  say('이메일 계정으로 로그인했습니다.')
-  return data.user
- }
+ document.addEventListener('click',e=>{
+  const retry=e.target.closest('[data-auth-logout-retry]')
+  if(!retry||!pendingRetryLogout)return
+  retry.disabled=true
+  const opts=pendingRetryLogout
+  void logout(opts.clearLocal,opts.prevUserId)
+ })
+
+ /* ── Turnstile (커뮤니티 게시글·댓글 작성용) ── */
  function ensureTurnstileScript(){
   if(window.turnstile?.render)return Promise.resolve(window.turnstile)
   if(turnstilePromise)return turnstilePromise
@@ -486,46 +654,62 @@ const pxAccount=(()=>{
    }
   }
  }
- function purgeLocalDrafts(uid){
-  if(!uid)return
-  try{
-   const keys=[]
-   for(let i=0;i<localStorage.length;i++){
-    const k=localStorage.key(i)
-    if(k&&k.startsWith('px-draft:v1:')&&k.endsWith(':'+uid))keys.push(k)
-   }
-   for(const k of keys)localStorage.removeItem(k)
-  }catch{}
- }
- async function logout(clearLocal=false){
+
+ /* ── 로그아웃 및 탈퇴 ── */
+ async function logout(clearLocal=false,overrideUserId=''){
   closeMenu(false)
   clearTimeout(syncTimer);syncTimer=0
-  const prevUid=auth.user?.id||''
+  const prevUserId=overrideUserId||auth.user?.id||''
+  sessionEpoch++
+  window.PXGuideChat?.resetSession?.()
+  if(prevUserId&&!clearLocal&&!auth.logoutFailed){
+   snapshotActiveLocalToUser(prevUserId)
+  }
   try{
-   await fetch('/api/auth/logout',{
+   const r=await fetch('/api/auth/logout',{
     method:'POST',
     credentials:'same-origin',
-    signal:AbortSignal.timeout(5000)
+    signal:AbortSignal.timeout(8000)
    })
-  }catch{}
-  purgeLocalDrafts(prevUid)
-  auth={...auth,signedIn:false,user:null,error:''}
-  unreadCount=0
-  lastSyncedAt=0
-  saveStore('accountOwner','')
-  if(clearLocal){
-   localProfile={...DEFAULTS}
-   saveStore('account',localProfile)
-   saveStore('uiSaved',[])
-   applyLearningToLocal({saved:[],progress:{v:1,items:{}},level:readStore('level',''),large:false})
-   readingMemory?.clear?.()
+   if(!r.ok)throw Error('logout_failed')
+  }catch{
+   showLogoutFailureLock(clearLocal,prevUserId)
+   return false
   }
-  syncHeaderButton()
+  pendingRetryLogout=null
+  removeLockOverlay()
+  purgeLocalDrafts(prevUserId)
+  unreadCount=0
+  if(clearLocal&&prevUserId){
+   await purgeUserBucket(prevUserId)
+  }else if(typeof chatStore==='object'&&chatStore.resetRuntime){
+   chatStore.resetRuntime()
+  }
+  clearActiveWorkingSlots()
+  wipeRuntimeDOM()
+  auth={
+   ...auth,
+   ready:false,
+   signedIn:false,
+   stage:'',
+   canAdmin:false,
+   pendingCount:0,
+   user:null,
+   locked:true,
+   logoutFailed:false,
+   error:''
+  }
+  lastSyncedAt=0
+  broadcastAuth('logout',prevUserId)
+  document.body.classList.remove('px-auth-checking')
+  document.body.classList.add('px-auth-locked')
   emit()
-  say(clearLocal?'로그아웃하고 이 기기의 기록과 임시 초안을 지웠습니다.':'로그아웃하고 이 기기의 임시 초안을 정리했습니다.')
-  if(pathNow.startsWith('mypage')||pathNow.startsWith('division')||pathNow==='saved'){pathNow='';render()}
+  location.replace(publicHref('/'))
+  return true
  }
  async function deleteAccount(){
+  const prevUserId=auth.user?.id||''
+  const reqEpoch=sessionEpoch
   const r=await fetch('/api/auth/account',{
    method:'DELETE',
    credentials:'same-origin',
@@ -533,77 +717,239 @@ const pxAccount=(()=>{
    body:JSON.stringify({confirm:true}),
    signal:AbortSignal.timeout(8000)
   })
+  if(reqEpoch!==sessionEpoch)return
   const data=await r.json().catch(()=>({}))
-  if(!r.ok)throw Error(data?.error?.message||'계정을 삭제하지 못했습니다.')
+  if(r.status===401){
+   void verifySession('delete-401')
+   throw Error(apiErrorMessage(data,'로그인이 필요합니다.'))
+  }
+  if(!r.ok)throw Error(apiErrorMessage(data,'계정을 삭제하지 못했습니다.'))
+  sessionEpoch++
   clearTimeout(syncTimer);syncTimer=0
-  auth={...auth,signedIn:false,user:null,error:''}
+  window.PXGuideChat?.resetSession?.()
+  purgeLocalDrafts(prevUserId)
+  unreadCount=0
+  if(prevUserId)await purgeUserBucket(prevUserId)
+  clearActiveWorkingSlots()
+  wipeRuntimeDOM()
+  auth={
+   ...auth,
+   ready:false,
+   signedIn:false,
+   stage:'',
+   canAdmin:false,
+   pendingCount:0,
+   user:null,
+   locked:true,
+   logoutFailed:false,
+   error:''
+  }
   lastSyncedAt=0
-  localProfile={...DEFAULTS}
-  saveStore('account',localProfile)
-  saveStore('accountOwner','')
-  saveStore('uiSaved',[])
-  applyLearningToLocal({saved:[],progress:{v:1,items:{}},level:readStore('level',''),large:false})
-  readingMemory?.clear?.()
-  syncHeaderButton()
+  broadcastAuth('logout',prevUserId)
+  document.body.classList.remove('px-auth-checking')
+  document.body.classList.add('px-auth-locked')
   emit()
-  say('계정과 서버 데이터를 모두 삭제했습니다.')
-  pathNow='';render()
+  location.replace(publicHref('/'))
  }
+
+ /* ── /api/auth/me 검증 및 뒤로가기/다중 탭 보호 ── */
  function consumeUrlAuthStatus(){
   if(!location.search)return
   const sp=new URLSearchParams(location.search)
   const ok=sp.get('auth')
-  const err=sp.get('auth_error')
-  if(!ok&&!err)return
+  if(!ok&&!sp.has('auth_error'))return
   sp.delete('auth');sp.delete('auth_error')
   const qs=sp.toString()
   try{history.replaceState(history.state,'',location.pathname+(qs?'?'+qs:'')+location.hash)}catch{}
   if(ok==='ok')auth.pendingToast='Google 계정으로 로그인했습니다.'
-  if(err)auth.error=AUTH_ERRORS[err]||AUTH_ERRORS.oauth_error
  }
- async function bootstrap(){
-  consumeUrlAuthStatus()
-  if(location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false){
-   auth={...auth,enabled:false,ready:true}
-   emit()
+ async function verifySession(reason='boot'){
+  if(isOffline())return null
+  if(auth.logoutFailed)return null
+  if(verifyingPromise&&reason!=='bfcache'&&reason!=='tab-sync')return verifyingPromise
+  const reqEpoch=sessionEpoch
+  const task=(async()=>{
+   try{
+    const r=await fetch('/api/auth/me',{
+     credentials:'same-origin',
+     cache:'no-store',
+     signal:AbortSignal.timeout(8000)
+    })
+    if(reqEpoch!==sessionEpoch)return null
+    if(!r.ok||!r.headers.get('content-type')?.includes('json')){
+     lockAndReturnHome()
+     return null
+    }
+    const data=await r.json().catch(()=>null)
+    if(reqEpoch!==sessionEpoch)return null
+    if(!data||data.stage!=='ready'||!data.user||!data.user.id){
+     lockAndReturnHome()
+     return null
+    }
+    const prevUserId=auth.user?.id||''
+    const switched=Boolean(prevUserId&&prevUserId!==data.user.id)
+    if(switched){
+     sessionEpoch++
+     clearTimeout(syncTimer);syncTimer=0
+     window.PXGuideChat?.resetSession?.()
+    }
+    const nextAdmin=Boolean(data.canAdmin)
+    const nextPending=Number.isFinite(Number(data.pendingCount))?Math.max(0,Math.floor(Number(data.pendingCount))):0
+    auth={
+     ...auth,
+     enabled:data.enabled!==false,
+     ready:true,
+     signedIn:true,
+     stage:'ready',
+     canAdmin:nextAdmin,
+     pendingCount:nextPending,
+     level:data.state?.level==='expert'?'expert':(data.state?.level||'expert'),
+     user:data.user,
+     turnstile:data.turnstile||{enabled:false,siteKey:''},
+     error:'',
+     locked:false,
+     logoutFailed:false
+    }
+    if(reason!=='revalidate'||switched){
+     applyServerStateAndIsolate(data.user,data.state||null)
+    }
+    lastSyncedAt=parseTimestamp(data.state?.updatedAt)||lastSyncedAt
+    verifiedAt=Date.now()
+    needsReverify=false
+    removeLockOverlay()
+    document.body.classList.remove('px-auth-checking','px-auth-locked')
+    if(reason==='boot'||switched)broadcastAuth('user',data.user.id)
+
+    const onAdminHash=/^#mypage\/admin(?:\/|$)/.test(location.hash)
+    if(onAdminHash&&!auth.canAdmin&&typeof saveVisit==='function'){
+     saveVisit(history.state,guideHref('mypage'))
+    }
+    syncHeaderButton()
+    syncAdminBadges()
+    emit()
+    if(reason==='boot'||switched){
+     fetch('/api/division/notifications?countOnly=1',{credentials:'same-origin',cache:'no-store'})
+      .then(res=>res.ok?res.json():null)
+      .then(nd=>{if(nd&&typeof nd.unreadCount==='number'&&reqEpoch===sessionEpoch)setUnreadCount(nd.unreadCount)})
+      .catch(()=>{})
+    }
+    if(typeof render==='function'&&(reason==='boot'||switched||reason==='bfcache'||reason==='visible'||(onAdminHash&&!auth.canAdmin))){
+     if(typeof pathNow!=='undefined')pathNow=''
+     void render()
+    }
+    if(auth.pendingToast){
+     if(typeof say==='function')say(auth.pendingToast)
+     auth.pendingToast=''
+    }
+    return data
+   }catch{
+    if(reqEpoch===sessionEpoch)lockAndReturnHome()
+    return null
+   }finally{
+    if(verifyingPromise===task)verifyingPromise=null
+   }
+  })()
+  verifyingPromise=task
+  return task
+ }
+ function handleExternalAuthEvent(payload){
+  if(!payload||typeof payload!=='object'||isOffline())return
+  if(payload.type==='logout'){
+   sessionEpoch++
+   clearTimeout(syncTimer);syncTimer=0
+   needsReverify=true
+   if(document.visibilityState==='visible'){
+    document.body.classList.add('px-auth-checking')
+    void verifySession('tab-sync')
+   }else{
+    wipeRuntimeDOM()
+    document.body.classList.add('px-auth-checking')
+   }
    return
   }
-  try{
-   const data=await refreshMe()
-   if(!data)auth={...auth,enabled:false,ready:true}
-  }catch{
-   auth={...auth,enabled:false,ready:true}
-  }
-  syncHeaderButton()
-  emit()
-  if(auth.pendingToast&&auth.signedIn){
-   say(auth.pendingToast)
-   auth.pendingToast=''
-  }else if(auth.error){
-   say(auth.error)
-  }
-  if(pathNow.startsWith('mypage')||pathNow.startsWith('division')||pathNow==='saved'){pathNow='';render()}
-  if(auth.signedIn){
-   fetch('/api/division/notifications?countOnly=1',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.unreadCount==='number')setUnreadCount(d.unreadCount)}).catch(()=>{})
+  if(payload.type==='user'&&payload.userId&&auth.user?.id&&payload.userId!==auth.user.id){
+   sessionEpoch++
+   clearTimeout(syncTimer);syncTimer=0
+   needsReverify=true
+   if(document.visibilityState==='visible'){
+    document.body.classList.add('px-auth-checking')
+    void verifySession('tab-sync')
+   }else{
+    wipeRuntimeDOM()
+    document.body.classList.add('px-auth-checking')
+   }
   }
  }
- void bootstrap()
+ if(!isOffline()){
+  try{
+   if(typeof BroadcastChannel==='function'){
+    authChannel=new BroadcastChannel(AUTH_CHANNEL_NAME)
+    authChannel.onmessage=e=>handleExternalAuthEvent(e.data)
+   }
+  }catch{}
+  window.addEventListener('storage',e=>{
+   if(e.key!==AUTH_EVENT_KEY||!e.newValue)return
+   try{handleExternalAuthEvent(JSON.parse(e.newValue))}catch{}
+  })
+  window.addEventListener('pageshow',e=>{
+   if(!e.persisted)return
+   document.body.classList.add('px-auth-checking')
+   void verifySession('bfcache')
+  })
+  window.addEventListener('pagehide',()=>{
+   if(auth.signedIn&&auth.user?.id&&!auth.locked)snapshotActiveLocalToUser(auth.user.id)
+  })
+  document.addEventListener('visibilitychange',()=>{
+   if(document.visibilityState!=='visible')return
+   if(auth.logoutFailed)return
+   const owner=readStore('accountOwner','')
+   const ownerChanged=Boolean(auth.user?.id&&owner&&owner!==auth.user.id)
+   if(needsReverify||ownerChanged||auth.locked){
+    document.body.classList.add('px-auth-checking')
+    void verifySession('visible')
+   }else if(auth.ready&&Date.now()-verifiedAt>1000){
+    void verifySession('revalidate')
+   }
+  })
+ }
 
- function mypageHTML(slug='profile'){
-  if(window.PX_MYPAGE?.html)return window.PX_MYPAGE.html(slug)
+ function start(){
+  consumeUrlAuthStatus()
+  if(isOffline()){
+   auth={...auth,enabled:false,ready:true,stage:'ready'}
+   emit()
+   return Promise.resolve(null)
+  }
+  return verifySession('boot')
+ }
+ function needsAuthGate(){
+  if(isOffline())return false
+  return !(auth.ready&&auth.signedIn&&auth.stage==='ready'&&!auth.locked)
+ }
+ function mypageHTML(slug='profile',sub=''){
+  if(window.PX_MYPAGE?.html)return window.PX_MYPAGE.html(slug,sub)
   const sec=sectionOf(slug)
   return `${pageIntro('마이페이지',sec[3])}<p class="px-mp-help">마이페이지를 불러오는 중입니다.</p>`
  }
- function mountMypage(){
-  return window.PX_MYPAGE?.mount?window.PX_MYPAGE.mount():()=>{}
+ function mountMypage(slug='profile',sub=''){
+  return window.PX_MYPAGE?.mount?window.PX_MYPAGE.mount(slug,sub):()=>{}
  }
  return {
-  DEFAULTS,
   PRESETS,
-  SECTIONS,
-  GOOGLE_MARK,
+  GRADE_LABELS,
+  get SECTIONS(){return sections()},
+  sections,
+  sectionOf,
   get:getSnapshot,
+  hasPermission,
+  epoch:()=>sessionEpoch,
   isOpen:()=>menuOpen,
+  needsAuthGate,
+  start,
+  verifySessionOrRedirect:()=>verifySession('auth-check'),
+  setPendingCount,
+  saveUserLocal,
+  apiErrorMessage,
   avatarHTML,
   bellHTML,
   setUnreadCount,
@@ -612,11 +958,6 @@ const pxAccount=(()=>{
   syncHeaderButton,
   closeMenu,
   toggleMenu,
-  sectionOf,
-  loginUrl,
-  startLogin,
-  registerEmail,
-  loginEmail,
   mountTurnstile,
   logout,
   updateProfile,
@@ -624,7 +965,6 @@ const pxAccount=(()=>{
   syncNow:pushSync,
   scheduleSync,
   clearError(){auth.error='';emit()},
-  resetLocal(){saveLocal({...DEFAULTS})},
   mypageHTML,
   mountMypage,
   subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}

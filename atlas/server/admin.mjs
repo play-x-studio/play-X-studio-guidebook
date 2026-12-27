@@ -473,16 +473,20 @@ export const adminAudit = admin('GET', 'admin:view_audit', async ({ db, url }) =
   return jsonResp({ items: rows.results })
 })
 
-export const adminSummary = admin('GET', 'member:approve', async ({ db }) => {
-  const [a, r, l, rp] = await db.batch([
+export const adminSummary = admin('GET', 'member:approve', async ({ db, stamp }) => {
+  const [a, m, r, l, rp] = await db.batch([
     db.prepare(`SELECT count(*) AS cnt FROM approval_requests WHERE status='submitted'`),
+    db.prepare(`SELECT count(*) AS cnt FROM memberships WHERE status='pending' AND (expires_at IS NULL OR expires_at>?1)`).bind(stamp),
     db.prepare(`SELECT count(*) AS cnt FROM post_revisions pr JOIN posts p ON p.id=pr.post_id WHERE pr.review_status='pending' AND p.status!='deleted'`),
     db.prepare(`SELECT count(DISTINCT glr.post_id) AS cnt FROM game_link_reports glr JOIN game_contents gc ON gc.post_id=glr.post_id AND gc.link_rev=glr.link_rev JOIN posts p ON p.id=glr.post_id WHERE p.status='published' AND gc.link_hidden_at IS NULL`),
     db.prepare(`SELECT count(*) AS cnt FROM reports WHERE status IN ('open','reviewing')`)
   ])
+  const legacyApprovals = a.results[0]?.cnt ?? 0
+  const membershipPending = m.results[0]?.cnt ?? 0
   return jsonResp({
     counts: {
-      approvals: a.results[0]?.cnt ?? 0,
+      approvals: legacyApprovals + membershipPending,
+      membershipPending,
       reviews: r.results[0]?.cnt ?? 0,
       links: l.results[0]?.cnt ?? 0,
       reports: rp.results[0]?.cnt ?? 0

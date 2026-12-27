@@ -217,7 +217,11 @@ demo('max-width',{
  line:s=>['알림장 본문 영역을 화면 폭의 ',s.width+'%','로 잡고 ',s.limit?'최대 너비 제한 없이 글을 영역 전체에 펼쳐':'글의 최대 너비를 한글 열 글자 폭으로 제한해 가운데에 놓아',' 주세요.'],
  mount(box,api){
   const el=api.el('.ua-layout-read'),r=box.ownerDocument.createRange()
-  const watch=new ResizeObserver(()=>{
+  // 크기 관찰 중 설명 줄을 바꾸면 WebKit이 같은 프레임에 상위 무대를 다시 측정합니다.
+  let scheduled=false
+  const measure=()=>{
+   scheduled=false
+   if(!el.isConnected)return
    r.selectNodeContents(el)
    const first=r.getClientRects()[0]
    if(!first)return
@@ -229,6 +233,9 @@ demo('max-width',{
     n++
    }
    api.cap(`첫 줄에 공백을 포함해 ${n}자가 들어갑니다.`)
+  }
+  const watch=new ResizeObserver(()=>{
+   if(!scheduled){scheduled=true;api.after(0,measure)}
   })
   watch.observe(el)
   api.signal.addEventListener('abort',()=>watch.disconnect(),{once:true})

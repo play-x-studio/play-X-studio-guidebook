@@ -5,18 +5,18 @@ const progressStore=(()=>{
  const hash=list=>{let h=2166136261;const s=list.join('|');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
  const get=(id,list)=>{const d=read(),cur=d.items[id],h=hash(list);return cur&&cur.h===h&&Array.isArray(cur.c)?cur.c.filter(n=>Number.isInteger(n)&&n>=0&&n<list.length):[]}
  const set=(id,list,checked)=>{const d=read();d.items[id]={h:hash(list),c:[...new Set(checked)].sort((a,b)=>a-b)};const ok=saveStore('progress',d);window.PXAccount?.scheduleSync?.();return ok}
- const clear=()=>{const ok=saveStore('progress',{v:1,items:{}});window.PXAccount?.scheduleSync?.();return ok}
+ const clear=(sync=true)=>{const ok=saveStore('progress',{v:1,items:{}});if(sync)window.PXAccount?.scheduleSync?.();return ok}
  return {get,set,clear}
 })()
 const readingMemory=(()=>{
  const visits=new Map()
- let recent=readStore('recentV2',[])
- if(!Array.isArray(recent))recent=[]
- recent=recent.filter(s=>s&&typeof s.path==='string'&&s.path.startsWith('read/')&&item(s.path.slice(5))).slice(0,18)
+ const sanitizeRecent=raw=>(Array.isArray(raw)?raw:[]).filter(s=>s&&typeof s.path==='string'&&s.path.startsWith('read/')&&item(s.path.slice(5))).slice(0,18)
+ let recent=location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false?sanitizeRecent(readStore('recentV2',[])):[]
  let timer,ignoredKey
  const sections=()=>Array.from(main.querySelectorAll('article [data-rail]'))
  function remember(){
   clearTimeout(timer)
+  if(document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked'))return
   if(ignoredKey===entryKey||!pathNow||!entryKey||main.hasAttribute('aria-busy')||main.classList.contains('lost'))return
   const nodes=sections()
   const anchor=nodes.filter(n=>n.getBoundingClientRect().top<=112).pop()
@@ -26,6 +26,20 @@ const readingMemory=(()=>{
   if(!pathNow.startsWith('read/'))return
   recent=[state,...recent.filter(s=>s.path!==pathNow)].slice(0,18)
   saveStore('recentV2',recent)
+  window.PXAccount?.saveUserLocal?.('recentV2',recent)
+ }
+ function reload(nextRecent){
+  clearTimeout(timer)
+  ignoredKey=undefined
+  visits.clear()
+  recent=sanitizeRecent(nextRecent)
+ }
+ function wipeMemory(){
+  ignoredKey=entryKey
+  clearTimeout(timer)
+  recent=[]
+  visits.clear()
+  document.querySelectorAll('.resume').forEach(n=>n.remove())
  }
  function restore(key,path){
   const s=visits.get(key)||recent.find(o=>o.path===path)
@@ -50,13 +64,20 @@ const readingMemory=(()=>{
   const r=recent[0]
   return r?link(r.path,icon('rotate-ccw-clock',16)+'<span>이어 읽기　<b>'+esc(item(r.path.slice(5)).name)+'</b></span>'+icon('arrow-right',16),'resume'):''
  }
- const clear=()=>{ignoredKey=entryKey;clearTimeout(timer);recent=[];visits.clear();saveStore('recentV2',[]);saveStore('uiRecent',[]);progressStore.clear();document.querySelectorAll('.resume').forEach(n=>n.remove())}
+ const clear=(sync=true)=>{
+  ignoredKey=entryKey;clearTimeout(timer);recent=[];visits.clear()
+  saveStore('recentV2',[]);saveStore('uiRecent',[])
+  window.PXAccount?.saveUserLocal?.('recentV2',[])
+  window.PXAccount?.saveUserLocal?.('uiRecent',[])
+  progressStore.clear(sync)
+  document.querySelectorAll('.resume').forEach(n=>n.remove())
+ }
  function schedule(){clearTimeout(timer);timer=setTimeout(remember,180)}
  window.addEventListener('pagehide',remember)
  window.addEventListener('scroll',schedule,{passive:true})
  document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()})
  main.addEventListener('toggle',schedule,true)
- return {remember,restore,resume,clear,list:()=>recent,schedule}
+ return {remember,restore,resume,clear,reload,wipeMemory,list:()=>recent,schedule}
 })()
 const utility=document.createElement('aside')
 utility.id='utility';utility.hidden=true
@@ -105,7 +126,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!utility.hidden){e.preventDefault();closeUtility()}
 })
 document.addEventListener('click',e=>{
- const a=e.target.closest('a[href^="#"]')
+ const a=e.target.closest('a[href^="#"],a[href^="/guide/#"]')
  if(a){pendingContext=a.dataset.ctx??null;closeUtility(false)}
  if(e.target.closest('[data-map]'))openMap()
  if(e.target.closest('[data-action="menu"],[data-action="search"]'))closeUtility(false)

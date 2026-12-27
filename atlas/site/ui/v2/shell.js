@@ -1,152 +1,25 @@
 'use strict'
-// 수준 선택 게이트 · WAI Disclosure · 브레드크럼 · 수준 스위처 · 모바일 4탭 · WAAPI 스택 전환
+// 브레드크럼 · 현재 수준 표시 · 모바일 4탭 · WAAPI 스택 전환 · 가로 스냅 레일
 const LEVEL_LABELS={beginner:'초보자',intermediate:'중급자',expert:'전문가'}
-const STARTER_IDS=['vibe','introgenre','station']
-let currentPanelAnim=null,lastNavIndex=null,levelMenuOpen=false
+let currentPanelAnim=null,lastNavIndex=null
 
 function getLevel(){
- const savedLv=readStore('level','')
- if(savedLv==='expert')return 'expert'
- if(saved.size>0||readingMemory.list().length>0){
-  saveStore('level','expert')
-  return 'expert'
- }
- return ''
+ const lv=window.PXAccount?.get?.().level
+ return lv&&Object.hasOwn(LEVEL_LABELS,lv)?lv:'expert'
 }
-const shouldShowGate=key=>key==='home'&&!getLevel()
-
-function setLevel(lv){
- if(lv==='expert'){
-  saveStore('level','expert')
-  levelMenuOpen=false
-  window.PXAccount?.scheduleSync?.()
- }
-}
-
-function clearLevelAndOpenGate(){
- saveStore('level','')
- levelMenuOpen=false
- window.PXAccount?.scheduleSync?.()
- pathNow=''
- if(location.hash&&location.hash!=='#home'&&location.hash!=='#/'){
-  location.hash='home'
- }else{
-  render()
- }
-}
+const shouldShowGate=()=>false
 
 function mergeHistoryState(patch){
  const prev=history.state&&typeof history.state==='object'?history.state:{}
  try{history.replaceState({...prev,...patch},'')}catch{}
 }
 
-function getDisclosureState(){
- const d=history.state?.gateOpen
- return d&&typeof d==='object'?{beginner:!!d.beginner,intermediate:!!d.intermediate}:{beginner:false,intermediate:false}
-}
-
-function setDisclosureState(key,open){
- const next={...getDisclosureState(),[key]:open}
- mergeHistoryState({gateOpen:next})
-}
-
-function gateIcon(key){
- const src=ART[key]
- return src?`<span class="px-tier-icon"><img src="${src}" width="72" height="72" decoding="async" alt=""></span>`:''
-}
-
-function previewListHTML(trackKey,curriculum){
- const links=STARTER_IDS.map(id=>item(id)).filter(Boolean).map(o=>link('read/'+o.id,`${esc(o.name)}${icon('chevron-right',16)}`,'px-gate-starter')).join('')
- const items=curriculum.map(line=>`<li>${esc(line)}</li>`).join('')
- return `<div class="px-gate-panel-inner"><h4>공개 예정 커리큘럼</h4><ul>${items}</ul><h4>지금 먼저 읽을 수 있는 입문 글</h4><div class="px-gate-starters">${links}</div></div>`
-}
-
-function levelGateHTML(){
- const openState=getDisclosureState()
- return `<section class="px-gate" aria-labelledby="gateTitle">
-  <div class="px-gate-head">
-   <span class="px-gate-brand">${mark}<span><b>Play-X Studio</b><small>School-X 교사용 게임 제작 가이드북</small></span></span>
-   <h1 id="gateTitle">어느 단계부터 시작할까요?</h1>
-   <p>현재는 전문가 가이드북이 열려 있으며, 초보자·중급자 과정은 순차 공개 예정입니다.</p>
-  </div>
-  <div class="px-gate-grid">
-   <article class="px-gate-card is-soon">
-    <div class="px-gate-card-top">${gateIcon('t1-beginner')}<span class="px-badge-soon">준비 중</span></div>
-    <h2>초보자</h2>
-    <p>기초 이론과 배포 원리부터 2D·3D 첫 장면까지 단계별로 익힙니다.</p>
-    <button type="button" class="px-gate-toggle" aria-expanded="${openState.beginner}" aria-controls="gate-panel-beginner" data-gate-toggle="beginner">공개 예정 미리보기${icon('chevron-down',16)}</button>
-    <div id="gate-panel-beginner" class="px-gate-panel"${openState.beginner?'':' hidden'}>${previewListHTML('beginner',['01 기초이론 · 게임 루프와 AI 요청 기본','02 배포 원리 · 정적 링크와 저장소 기초','03 2D 기초 · 좌표·충돌·장면 전환','04 3D 기초 · 카메라·모델·정차 판정'])}</div>
-   </article>
-   <article class="px-gate-card is-soon">
-    <div class="px-gate-card-top">${gateIcon('t1-intermediate')}<span class="px-badge-soon">준비 중</span></div>
-    <h2>중급자</h2>
-    <p>엔진 선택 비교, 상태 관리, 서버 연동과 배포 자동화를 다룹니다.</p>
-    <button type="button" class="px-gate-toggle" aria-expanded="${openState.intermediate}" aria-controls="gate-panel-intermediate" data-gate-toggle="intermediate">공개 예정 미리보기${icon('chevron-down',16)}</button>
-    <div id="gate-panel-intermediate" class="px-gate-panel"${openState.intermediate?'':' hidden'}>${previewListHTML('intermediate',['01 엔진 비교 · Unity·Godot·웹 엔진','02 데이터 설계 · 로컬 저장과 BaaS','03 배포 구조 · Workers·R2·도메인','04 수업 적용 · 공동 플레이와 검증'])}</div>
-   </article>
-   <article class="px-gate-card is-active">
-    <div class="px-gate-card-top">${gateIcon('t1-expert')}<span class="px-badge-active">이용 가능</span></div>
-    <h2>전문가</h2>
-    <p>${items.length}편의 원고, 12종 엔진 시연, 52개 상황별 추천, 용어 백과 전체를 바로 봅니다.</p>
-    <button type="button" class="px-btn-primary px-gate-cta" data-choose-level="expert">전문가 가이드 시작하기${icon('arrow-right',16)}</button>
-   </article>
-  </div>
-  <div class="px-gate-foot">${footerCreators()}</div>
- </section>`
-}
-
 function levelSwitcherHTML(){
- const lv=getLevel()||'expert'
- return `<div class="px-level-wrap">
-  <button type="button" class="px-level-chip" aria-haspopup="listbox" aria-expanded="${levelMenuOpen}" aria-controls="levelPopover" data-level-toggle><span>수준: ${esc(LEVEL_LABELS[lv])}</span>${icon('chevron-down',16)}</button>
- </div>`
+ const lv=getLevel()
+ return `<div class="px-level-wrap"><span class="px-level-chip is-static" data-current-level><span>수준: ${esc(LEVEL_LABELS[lv]||'전문가')}</span></span></div>`
 }
 
-function toggleLevelPopover(btn){
- if(levelMenuOpen){closeLevelPopover(true);return}
- const lv=getLevel()||'expert'
- const trigger=btn||document.querySelector('[data-level-toggle]')
- if(!trigger)return
- if(window.PXPop?.open){
-  levelMenuOpen=true
-  trigger.setAttribute('aria-expanded','true')
-  window.PXPop.open({
-   trigger,
-   kind:'select',
-   id:'levelPopover',
-   label:'보기 수준',
-   align:'end',
-   width:260,
-   value:lv,
-   items:[
-    {value:'beginner',label:'초보자',desc:'기초 이론과 배포 원리 · 준비 중',action:'reset'},
-    {value:'intermediate',label:'중급자',desc:'엔진 비교와 서버 연동 · 준비 중',action:'reset'},
-    {value:'expert',label:'전문가',desc:'167편 원고·12종 시연 전체 열람',action:'expert'},
-    {sep:true},
-    {value:'__reset',label:'수준 다시 선택',icon:'rotate-ccw',action:'reset'}
-   ],
-   onSelect(it){
-    levelMenuOpen=false
-    if(it.action==='expert'){setLevel('expert');pathNow='';if(location.hash&&location.hash!=='#home'&&location.hash!=='#/')location.hash='home';else render()}
-    else clearLevelAndOpenGate()
-   },
-   onClose(){
-    levelMenuOpen=false
-    trigger.setAttribute('aria-expanded','false')
-   }
-  })
-  return
- }
- clearLevelAndOpenGate()
-}
-
-function closeLevelPopover(returnFocus=false){
- if(!levelMenuOpen)return
- levelMenuOpen=false
- if(window.PXPop?.close)window.PXPop.close(returnFocus)
- const chip=document.querySelector('[data-level-toggle]')
- if(chip){chip.setAttribute('aria-expanded','false');if(returnFocus)chip.focus({preventScroll:true})}
-}
+function closeLevelPopover(){}
 
 function breadcrumbHTML(key,c,o,sub){
  const parts=[['home','홈']]
@@ -203,13 +76,13 @@ function breadcrumbHTML(key,c,o,sub){
   const fromEnd=total-1-i
   const isLast=i===total-1
   const sep=i>0?icon('chevron-right',16):''
-  const inner=isLast?`<span aria-current="page">${esc(label)}</span>`:`<a href="#${to}">${esc(label)}</a>`
+  const inner=isLast?`<span aria-current="page">${esc(label)}</span>`:`<a href="${guideHref(to)}">${esc(label)}</a>`
   return `<li data-from-end="${fromEnd}">${sep}${inner}</li>`
  }).join('')
  return `<nav class="px-crumb" aria-label="현재 위치"><ol>${itemsHTML}</ol></nav>`
 }
 
-function renderTabBar(key,isGate){
+function renderTabBar(key,hidden=false){
  let barEl=document.getElementById('tabbar')
  if(!barEl){
   barEl=document.createElement('nav')
@@ -218,8 +91,9 @@ function renderTabBar(key,isGate){
   barEl.setAttribute('aria-label','하단 빠른 탐색')
   document.body.append(barEl)
  }
- barEl.hidden=isGate
- if(isGate)return
+ const hide=hidden||document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked')
+ barEl.hidden=hide
+ if(hide)return
  const tabs=[
   ['home','house','홈',key==='home'],
   ['contents','list-tree','목차',key==='contents'||key==='topic'||key==='read'],
@@ -227,7 +101,7 @@ function renderTabBar(key,isGate){
   ['lexicon','library-big','용어',key==='lexicon'||key==='errors'||key==='ui'],
   ['saved','bookmark','보관함',key==='saved']
  ]
- barEl.innerHTML=tabs.map(([to,i,label,active])=>`<a href="#${to}"${active?' aria-current="page"':''}>${icon(i,20)}<span>${label}</span></a>`).join('')
+ barEl.innerHTML=tabs.map(([to,i,label,active])=>`<a href="${guideHref(to)}"${active?' aria-current="page"':''}>${icon(i,20)}<span>${label}</span></a>`).join('')
 }
 
 function resolveNavDirection(){

@@ -21,7 +21,7 @@ import {
   divisionNotificationPrefs
 } from '../division.mjs'
 
-test('0002 스냅샷에서 일반 회원만 전환하고 글, 댓글, 첨부, 진도, 참조를 유지한다', (t) => {
+test('0002 스냅샷에서 기존 회원과 글, 댓글, 첨부, 진도, 참조를 유지하고 5개 분과 게시판으로 전환한다', (t) => {
   const d = new FakeD1(2)
   t.after(() => d.db.close())
   d.db.exec(`
@@ -39,7 +39,7 @@ test('0002 스냅샷에서 일반 회원만 전환하고 글, 댓글, 첨부, �
       .rows('users')
       .map((u) => u.role_id)
       .sort(),
-    ['moderator', 'pending', 'super_admin', 'verified_teacher']
+    ['member', 'moderator', 'super_admin', 'verified_teacher']
   )
   assert.deepEqual(
     d.rows('posts').map((p) => [p.board_id, p.category, p.pin_level, p.is_legacy]),
@@ -137,7 +137,7 @@ test('필독 원자 교체, 버전 경합과 방송 월 4회, 본문만 수정 �
   assert.equal(db.rows('posts')[1].version, 7)
 })
 
-test('홈과 검색은 권한을 필터링하고 공지에서 비공개 원문 주소를 숨긴다', async (t) => {
+test('홈과 검색은 비회원 401 차단 및 회원 권한을 필터링하고 공지에서 원문 주소를 제어한다', async (t) => {
   const { call } = await fixture(t, 'member', 'moderator')
   const source = (
     await call(postsCollection, 0, 'posts', 'POST', { boardId: 'free', title: '비공개 제목', content: '회원 본문' })
@@ -148,23 +148,13 @@ test('홈과 검색은 권한을 필터링하고 공지에서 비공개 원문 �
     title: '운영 공지',
     content: '공개 요약'
   })
-  const guest = await call(divisionHome, null, 'division/home')
-  assert.equal(guest.tabs.length, 5)
-  assert.deepEqual(
-    guest.tabs.filter((b) => b.locked),
-    [
-      { tab: 'free', boardId: 'free', locked: true },
-      { tab: 'ideas', boardId: 'ideas', locked: true }
-    ]
-  )
-  assert.deepEqual(
-    guest.recentFeed.map((p) => p.id),
-    [post.id]
-  )
-  assert.equal(
-    (await call(postItem, null, 'posts/' + post.id, 'GET', undefined, { id: post.id })).post.sourcePostId,
-    null
-  )
+  assert.equal((await call(divisionHome, null, 'division/home')).status, 401)
+  assert.equal((await call(divisionSearch, null, 'division/search?scope=all&q=비공개')).status, 401)
+  assert.equal((await call(postItem, null, 'posts/' + post.id, 'GET', undefined, { id: post.id })).status, 401)
+
+  const home = await call(divisionHome, 0, 'division/home')
+  assert.equal(home.tabs.length, 5)
+  assert.equal(home.tabs.filter((b) => b.locked).length, 0)
   assert.equal(
     (await call(postItem, 0, 'posts/' + post.id, 'GET', undefined, { id: post.id })).post.sourcePostId,
     source.id
@@ -176,7 +166,6 @@ test('홈과 검색은 권한을 필터링하고 공지에서 비공개 원문 �
     ['all', '비공개']
   ]) {
     const url = 'division/search?scope=' + scope + '&q=' + q
-    assert.equal((await call(divisionSearch, null, url)).total, 0)
     assert.equal((await call(divisionSearch, 0, url)).total, 1)
   }
   assert.equal((await call(divisionSearch, 0, 'division/search?q=x')).status, 400)

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setup, createUser, approve, ORIGIN, cookieFrom } from './helpers.mjs'
-import { authDeleteAccount, authRegister } from '../auth.mjs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { authDeleteAccount, membershipSession, sessionValues, purgeRemovedMedia } from '../auth.mjs'
 import {
   postCommentItem,
   postComments,
@@ -13,27 +14,124 @@ import {
 } from '../posts.mjs'
 import { mediaItem, mediaUpload } from '../media.mjs'
 
+const appMigration1 = readFileSync(new URL('../../../migrations/app/0001_community_core.sql', import.meta.url), 'utf8')
+const appMigration2 = readFileSync(new URL('../../../migrations/app/0002_auth_unified_and_attachments.sql', import.meta.url), 'utf8')
+const ORIGIN = 'https://play-x-studio.pages.dev'
+const AUTH_SECRET = '0123456789abcdef0123456789abcdef'
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
 const PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n')
+
+class FakeD1 {
+  db = new DatabaseSync(':memory:')
+  constructor() {
+    this.db.exec('PRAGMA foreign_keys = ON;')
+    const dir = new URL('../../../migrations/app/', import.meta.url)
+    for (const name of readdirSync(dir).filter(f => /^\d+.*\.sql$/.test(f)).sort()) {
+      this.db.exec(readFileSync(new URL(name, dir), 'utf8'))
+    }
+  }
+  prepare(sql) {
+    const bind = (...values) => {
+      const args = []
+      const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
+        args.push(values[i ? Number(i) - 1 : args.length])
+        return '?'
+      }))
+      const all = () => {
+        const results = stmt.all(...args)
+        const meta = this.db.prepare('SELECT changes() AS changes').get()
+        return { success: true, results, meta }
+      }
+      return {
+        bind,
+        first: () => stmt.get(...args) ?? null,
+        all,
+        run: all
+      }
+    }
+    return { bind, first: () => bind().first(), all: () => bind().all(), run: () => bind().run() }
+  }
+  async batch(commands) {
+    this.db.exec('BEGIN')
+    try {
+      const out = commands.map(q => q.all())
+      this.db.exec('COMMIT')
+      return out
+    } catch (err) {
+      this.db.exec('ROLLBACK')
+      throw err
+    }
+  }
+  rows(table) {
+    return this.db.prepare('SELECT * FROM ' + table).all()
+  }
+}
+
+class FakeR2 {
+  store = new Map()
+  async put(key, value, opts = {}) {
+    const bytes = value instanceof Uint8Array ? new Uint8Array(value) : new Uint8Array(await value.arrayBuffer())
+    this.store.set(key, { bytes, opts })
+  }
+  async get(key) {
+    const entry = this.store.get(key)
+    if (!entry) return null
+    return { body: entry.bytes, size: entry.bytes.length, httpMetadata: entry.opts.httpMetadata }
+  }
+  async delete(key) {
+    this.store.delete(key)
+  }
+}
+
+async function createUser(env, { email, name, nickname, roleId = 'member', now }) {
+  const db = env.APP_DB.db
+  const id = crypto.randomUUID()
+  const stamp = new Date(now).toISOString()
+  const session = await sessionValues(env,new Request(ORIGIN),now)
+  db.prepare(`INSERT INTO users (id,email,email_verified,auth_provider,auth_subject,nickname,display_name,role_id)
+    VALUES(?,?,1,'google',?,?,?,?)`).run(id,email,id,nickname,name,roleId)
+  db.prepare(`INSERT INTO memberships (user_id,status,terms_version,privacy_version,applied_at)
+    VALUES(?,'approved','test','test',?)`).run(id,stamp)
+  db.prepare(`INSERT INTO user_state (user_id,level,level_selected_at,updated_at)
+    VALUES(?,'expert',?,?)`).run(id,stamp,now)
+  db.prepare(`INSERT INTO user_sessions (id,user_id,token_hash,access_scope,expires_at,created_at,last_seen_at)
+    VALUES(?,?,?,'guide',?,?,?)`).run(crypto.randomUUID(),id,session.hash,session.expires,stamp,stamp)
+  return {user:{id},cookie:session.cookie[1].split(';')[0]}
+}
+
+function setup(t, envOverrides = {}) {
+  const db = new FakeD1()
+  const bucket = new FakeR2()
+  t.after(() => db.db.close())
+  const env = {
+    AUTH_ENABLED: '1',
+    AUTH_SECRET,
+    APP_DB: db,
+    MEDIA_BUCKET: bucket,
+    ...envOverrides
+  }
+  return { db, bucket, env }
+}
 
 test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 흐름', async t => {
   const { db, env } = setup(t)
   const now = 1_766_300_000_000
 
-  // 비로그인 게시판 조회: 공개 3개 게시판 조회 가능, canWrite는 모두 false
-  const guestBoards = await (await postsBoards({ request: new Request(`${ORIGIN}/api/posts/boards`), env }, { now })).json()
-  assert.deepEqual(guestBoards.boards.map(b => b.id), ['notice', 'training', 'showcase'])
-  assert.ok(guestBoards.boards.every(b => b.canWrite === false))
+  const guestBoards = await postsBoards({ request: new Request(`${ORIGIN}/api/posts/boards`), env }, { now })
+  assert.equal(guestBoards.status,401)
 
   const member = await createUser(env, { email: 'm1@school.kr', name: '김회원', nickname: '김회원', now })
   const other = await createUser(env, { email: 'm2@school.kr', name: '이회원', nickname: '이회원', now: now + 10 })
   const mod = await createUser(env, { email: 'mod@school.kr', name: '박운영', nickname: '박운영', roleId: 'moderator', now: now + 20 })
+  const legacy = await membershipSession(new Request(ORIGIN,{headers:{Cookie:mod.cookie}}),env,now+30)
+  assert.equal(legacy.canAdmin,false,'기존 게시판 운영자에게 회원 관리 권한이 자동 부여되었습니다.')
 
-  // 일반 회원 게시판 권한: notice는 작성 불가, free/showcase/training는 작성 가능
+  // 일반 회원 게시판 권한: notice는 작성 불가, free/ideas/training/showcase는 작성 가능
   const mBoards = await (await postsBoards({
     request: new Request(`${ORIGIN}/api/posts/boards`, { headers: { Cookie: member.cookie } }),
     env
   }, { now })).json()
+  assert.equal(mBoards.boards.length,5)
   assert.equal(mBoards.boards.find(b => b.id === 'notice').canWrite, false)
   assert.equal(mBoards.boards.find(b => b.id === 'free').canWrite, true)
 
@@ -80,7 +178,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
 
   // 목록 조회 & 검색
   const listRes = await postsCollection({
-    request: new Request(`${ORIGIN}/api/posts?board=free&q=Phaser`, { headers: { Cookie: member.cookie } }),
+    request: new Request(`${ORIGIN}/api/posts?board=free&q=Phaser`, {headers:{Cookie:other.cookie}}),
     env
   }, { now: now + 200 })
   const listBody = await listRes.json()
@@ -89,7 +187,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
 
   // 상세 조회 시 조회수 증가
   const detailRes = await postItem({
-    request: new Request(`${ORIGIN}/api/posts/${post.id}`, { headers: { Cookie: other.cookie } }),
+    request: new Request(`${ORIGIN}/api/posts/${post.id}`, {headers:{Cookie:other.cookie}}),
     env,
     params: { id: post.id }
   }, { now: now + 300 })
@@ -138,12 +236,12 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
   assert.equal(audits[0].reason, '검토 필요')
 
   // 숨김 글은 일반 회원에게 404, 운영자에게는 200
-  const hiddenGuest = await postItem({
-    request: new Request(`${ORIGIN}/api/posts/${post.id}`, { headers: { Cookie: other.cookie } }),
+  const hiddenForMember = await postItem({
+    request: new Request(`${ORIGIN}/api/posts/${post.id}`, {headers:{Cookie:other.cookie}}),
     env,
     params: { id: post.id }
   }, { now: now + 700 })
-  assert.equal(hiddenGuest.status, 404)
+  assert.equal(hiddenForMember.status, 404)
 
   const hiddenMod = await postItem({
     request: new Request(`${ORIGIN}/api/posts/${post.id}`, { headers: { Cookie: mod.cookie } }),
@@ -182,18 +280,7 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
     return Response.json({ success: true, action: token, hostname: 'play-x-studio.pages.dev' })
   }
 
-  // 가입(Turnstile action='register')
-  const reg = await authRegister({
-    request: new Request(`${ORIGIN}/api/auth/register`, {
-      method: 'POST',
-      headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'u1@school.kr', password: 'PlayX2026!password', name: '최교사', turnstileToken: 'register' })
-    }),
-    env
-  }, { now, fetch: okTs })
-  assert.equal(reg.status, 201)
-  const cookie = cookieFrom(reg)
-  approve(db, (await reg.json()).user.id)
+  const {cookie} = await createUser(env,{email:'u1@school.kr',name:'최교사',nickname:'최교사',now})
 
   // 게시글 작성(Turnstile action='post_create')
   const pRes = await postsCollection({
@@ -268,7 +355,7 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
   assert.equal(db.db.prepare('SELECT comment_count FROM posts WHERE id = ?').get(postId).comment_count, 1)
 
   const listC = await (await postComments({
-    request: new Request(`${ORIGIN}/api/posts/${postId}/comments`, { headers: { Cookie: cookie } }),
+    request: new Request(`${ORIGIN}/api/posts/${postId}/comments`, {headers:{Cookie:cookie}}),
     env,
     params: { id: postId }
   }, { now: now + 70 })).json()
@@ -323,9 +410,9 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
 })
 
 test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게시글 연결, 안전 헤더 스트리밍, 삭제', async t => {
-  const { bucket, env } = setup(t)
+  const { db, bucket, env } = setup(t)
   const now = 1_766_500_000_000
-  const author = await createUser(env, { email: 'up@school.kr', name: '업로더', nickname: '업로더', roleId: 'verified_teacher', now })
+  const author = await createUser(env, { email: 'up@school.kr', name: '업로더', nickname: '업로더', now })
   const viewer = await createUser(env, { email: 'vw@school.kr', name: '방문자', nickname: '방문자', now: now + 10 })
 
   // 1. 위조된 PNG (HTML 내용에 image/png 선언) -> 415 차단
@@ -392,13 +479,13 @@ test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게
   }, { now })
   assert.equal(pendingOther.status, 404)
 
-  // 4. 게시글에 첨부 연결 -> 공개 스트리밍 및 안전 헤더 확인
+  // 4. 게시글에 첨부 연결(즉시 공개되는 자유 게시판) -> 보호 스트리밍 및 안전 헤더 확인
   const pRes = await postsCollection({
     request: new Request(`${ORIGIN}/api/posts`, {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: author.cookie },
       body: JSON.stringify({
-        boardId: 'showcase',
+        boardId: 'free',
         title: '사진 첨부 테스트',
         content: '첨부 확인용',
         attachmentIds: [pngAtt.id, pdfAtt.id]
@@ -409,13 +496,16 @@ test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게
   assert.equal(pRes.status, 201)
   assert.equal((await pRes.json()).post.attachments.length, 2)
 
+  const guest = await mediaItem({request:new Request(`${ORIGIN}/api/media/${pngAtt.id}`),env,params:{id:pngAtt.id}},{now:now+59})
+  assert.equal(guest.status,401)
   // PNG는 inline + sandbox CSP + nosniff
   const getPng = await mediaItem({
-    request: new Request(`${ORIGIN}/api/media/${pngAtt.id}`),
+    request: new Request(`${ORIGIN}/api/media/${pngAtt.id}`, {headers:{Cookie:viewer.cookie}}),
     env,
     params: { id: pngAtt.id }
   }, { now: now + 60 })
   assert.equal(getPng.status, 200)
+  assert.equal(getPng.headers.get('Cache-Control'),'private, no-store')
   assert.equal(getPng.headers.get('Content-Type'), 'image/png')
   assert.match(getPng.headers.get('Content-Disposition'), /^inline;/)
   assert.equal(getPng.headers.get('Content-Security-Policy'), "default-src 'none'; sandbox")
@@ -423,7 +513,7 @@ test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게
 
   // PDF는 attachment 강제 다운로드
   const getPdf = await mediaItem({
-    request: new Request(`${ORIGIN}/api/media/${pdfAtt.id}`),
+    request: new Request(`${ORIGIN}/api/media/${pdfAtt.id}`, {headers:{Cookie:viewer.cookie}}),
     env,
     params: { id: pdfAtt.id }
   }, { now: now + 60 })
@@ -451,4 +541,20 @@ test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게
   }, { now: now + 80 })
   assert.equal(delOwn.status, 200)
   assert.equal(bucket.store.size, 1)
+
+  // R2 장애가 나도 회원 자료와 첨부 접근은 즉시 제거하고 저장소 정리를 재시도합니다.
+  const originalDelete=bucket.delete.bind(bucket)
+  bucket.delete=async()=>{throw Error('offline')}
+  const withdraw=await authDeleteAccount({
+    request:new Request(`${ORIGIN}/api/auth/account`,{method:'DELETE',
+      headers:{Origin:ORIGIN,'Content-Type':'application/json',Cookie:author.cookie},body:JSON.stringify({confirm:true})}),env
+  },{now:now+90})
+  assert.equal(withdraw.status,200)
+  assert.equal(db.rows('post_attachments').length,0)
+  assert.equal(db.rows('media_removals')[0].attempts,1)
+  assert.equal(bucket.store.size,1)
+  bucket.delete=originalDelete
+  await purgeRemovedMedia(env)
+  assert.equal(db.rows('media_removals').length,0)
+  assert.equal(bucket.store.size,0)
 })

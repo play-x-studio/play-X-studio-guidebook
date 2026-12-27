@@ -1,3 +1,4 @@
+-- 게임 분과 게시글 버전·pm1 본문·2단 고정·심사 리비전·초안·댓글 반응·스크랩 묶음·10초 삭제 되돌리기
 ALTER TABLE posts ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE posts ADD COLUMN content_format TEXT NOT NULL DEFAULT 'plain' CHECK(content_format IN ('plain','pm1'));
 ALTER TABLE posts ADD COLUMN content_json TEXT;
@@ -13,17 +14,19 @@ ALTER TABLE posts ADD COLUMN content_edited_at TEXT;
 ALTER TABLE posts ADD COLUMN last_activity_at TEXT;
 UPDATE posts SET pin_level=1 WHERE is_pinned=1;
 UPDATE posts SET bookmark_count=(SELECT count(*) FROM post_reactions WHERE post_id=posts.id AND kind='bookmark');
-CREATE UNIQUE INDEX notice_required ON posts(board_id) WHERE board_id='notice' AND status='published' AND pin_level=2;
-CREATE INDEX division_feed ON posts(board_id,status,pin_level DESC,created_at DESC,id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS notice_required ON posts(board_id) WHERE board_id='notice' AND status='published' AND pin_level=2;
+CREATE INDEX IF NOT EXISTS division_feed ON posts(board_id,status,pin_level DESC,created_at DESC,id DESC);
 ALTER TABLE comments ADD COLUMN content_edited_at TEXT;
-CREATE TABLE notice_reads (
+
+CREATE TABLE IF NOT EXISTS notice_reads (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   announce_rev INTEGER NOT NULL DEFAULT 1,
   read_at TEXT NOT NULL,
   PRIMARY KEY(user_id,post_id)
 );
-CREATE TABLE post_revisions (
+
+CREATE TABLE IF NOT EXISTS post_revisions (
   post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   version INTEGER NOT NULL,
   base_version INTEGER,
@@ -43,9 +46,10 @@ CREATE TABLE post_revisions (
   reviewed_at TEXT,
   PRIMARY KEY(post_id,version)
 );
-CREATE UNIQUE INDEX revision_pending ON post_revisions(post_id) WHERE review_status='pending';
-CREATE INDEX revision_queue ON post_revisions(review_status,submitted_at,post_id);
-CREATE TABLE post_drafts (
+CREATE UNIQUE INDEX IF NOT EXISTS revision_pending ON post_revisions(post_id) WHERE review_status='pending';
+CREATE INDEX IF NOT EXISTS revision_queue ON post_revisions(review_status,submitted_at,post_id);
+
+CREATE TABLE IF NOT EXISTS post_drafts (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   post_id TEXT,
   draft_key TEXT NOT NULL,
@@ -55,14 +59,16 @@ CREATE TABLE post_drafts (
   updated_at TEXT NOT NULL,
   PRIMARY KEY(user_id,draft_key)
 );
-CREATE TABLE comment_reactions (
+
+CREATE TABLE IF NOT EXISTS comment_reactions (
   comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK(kind='like'),
   created_at TEXT NOT NULL,
   PRIMARY KEY(comment_id,user_id,kind)
 );
-CREATE TABLE collections (
+
+CREATE TABLE IF NOT EXISTS collections (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -70,14 +76,16 @@ CREATE TABLE collections (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE INDEX collections_owner ON collections(user_id,sort_order);
-CREATE TABLE collection_items (
+CREATE INDEX IF NOT EXISTS collections_owner ON collections(user_id,sort_order);
+
+CREATE TABLE IF NOT EXISTS collection_items (
   collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
   post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   created_at TEXT NOT NULL,
   PRIMARY KEY(collection_id,post_id)
 );
-CREATE TABLE soft_delete_undo (
+
+CREATE TABLE IF NOT EXISTS soft_delete_undo (
   post_id TEXT PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   prev_status TEXT NOT NULL,

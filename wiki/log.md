@@ -118,3 +118,14 @@
 - `atlas/site/ui/design-lab.html` 내부 전용 라이브 폰트·토큰 교정 데모 페이지 추가
 - `.gitignore` 허용 목록에 공개 규약·위키·검증 스크립트 등록 (`wiki/_private/` 비추적 유지)
 - 기존 병행 작업 파일(원고·빌드·기존 UI 11개)은 무수정 보존
+
+## [2026-12-27] propose | School-X · Play-X Studio 분과 가입과 첫 방문
+- [랜딩 PRD](design/landing.md), [가입 전 안내와 정책 검토](design/landing-policy.md), [승인제 구현 명세](architecture/membership.md)를 작성했습니다. 서비스와 회원 데이터는 변경하지 않았습니다.
+
+## [2026-12-27] propose | School-X 연구회와 Play-X Studio 분과 랜딩 PRD v2
+- [랜딩 설계와 조작 시안](design/landing.md)에 연구회와 분과의 위계, 바이브냥의 바이브 코딩 6단계 카드, 한 화면씩 이동하는 가입·승인 흐름과 푸터를 반영했습니다.
+- [접근 제어](architecture/membership.md)와 [개인정보 처리 검토](design/landing-policy.md)에 공개 카드의 범위와 입력 초기화를 명시했습니다. 제품과 운영 계정은 변경하지 않았습니다.
+
+## [2026-12-27] propose | Play-X Studio 분과 랜딩 PRD v3
+- [랜딩 PRD와 시안](design/landing.md)에 나란한 가입·로그인, 반투명 상단 도구 막대, 카드 모아보기, 가로·세로 주야간 배경을 반영했습니다.
+- 문서에서만 동작하는 화면 설정과 운영용 정적 자산 범위를 정리했습니다. 기존 제품, 회원 계정, 운영 권한은 변경하지 않았습니다.

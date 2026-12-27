@@ -346,7 +346,7 @@ test('아이디어→게임 다중 연결(비공개 초안 은닉) · 연수 시
 
   // 단일 CTE 교차 건수: sl=e & ge=quiz 일 때 결과는 g1(1건), 그러나 ge 축의 교차 건수에는 puzzle도 1건으로 집계되어야 함!
   const catRes = await (await postsCollection({
-    request: req('/api/posts?board=showcase&facets=1&sl=e&ge=quiz', 'GET'),
+    request: req('/api/posts?board=showcase&facets=1&sl=e&ge=quiz', 'GET', undefined, m1.cookie),
     env
   }, { now: NOW + 130 })).json()
   assert.equal(catRes.total, 1)
@@ -374,7 +374,7 @@ test('아이디어→게임 다중 연결(비공개 초안 은닉) · 연수 시
 
   // 15일 경과 후 카탈로그 조회 시 미해결 깨진 게임(g1) 자동 숨김
   const after15d = await (await postsCollection({
-    request: req('/api/posts?board=showcase&facets=1&sl=e', 'GET'),
+    request: req('/api/posts?board=showcase&facets=1&sl=e', 'GET', undefined, m1.cookie),
     env
   }, { now: NOW + 15 * 86_400_000 })).json()
   assert.equal(after15d.items.some(x => x.id === g1.id), false, '14일 미해결 깨진 링크 게임은 카탈로그에서 제외되어야 합니다.')
@@ -396,14 +396,14 @@ test('아이디어→게임 다중 연결(비공개 초안 은닉) · 연수 시
     params: { id: g1.id }
   }, { now: NOW + 16 * 86_400_000 })
   assert.equal(fixedRes.status, 200)
-  const fixedDetail = await (await postItem({ request: req(`/api/posts/${g1.id}`, 'GET'), env, params: { id: g1.id } }, { now: NOW + 16 * 86_400_000 })).json()
+  const fixedDetail = await (await postItem({ request: req(`/api/posts/${g1.id}`, 'GET', undefined, m1.cookie), env, params: { id: g1.id } }, { now: NOW + 16 * 86_400_000 })).json()
   assert.equal(fixedDetail.post.game.linkStatus, 'ok')
   assert.equal(fixedDetail.post.game.linkRev, 2)
 
   // 6) 공개 작업실 + 대표작 3슬롯 + 내 자료함 인라인 일괄 변경 + 10초 되돌리기(만료 409)
   const featPut = await divisionMeFeatures({ request: req('/api/division/me/features', 'PUT', { postIds: [g1.id, g2.id] }, vt.cookie), env }, { now: NOW + 16 * 86_400_000 })
   assert.equal(featPut.status, 200)
-  const studio = await (await divisionStudio({ request: req(`/api/division/studios/${vt.user.id}`), env, params: { id: vt.user.id } }, { now: NOW + 16 * 86_400_000 })).json()
+  const studio = await (await divisionStudio({ request: req(`/api/division/studios/${vt.user.id}`, 'GET', undefined, m1.cookie), env, params: { id: vt.user.id } }, { now: NOW + 16 * 86_400_000 })).json()
   assert.equal(studio.featured.length, 2)
   assert.equal(studio.featured[0].id, g1.id)
 
@@ -460,12 +460,12 @@ test('아이디어→게임 다중 연결(비공개 초안 은닉) · 연수 시
     params: { id: subRes.post.id }
   }, { now: NOW + 50 })
   assert.equal(approveRes.status, 200)
-  const approvedPost = await (await postItem({ request: req(`/api/posts/${subRes.post.id}`, 'GET'), env, params: { id: subRes.post.id } }, { now: NOW + 60 })).json()
+  const approvedPost = await (await postItem({ request: req(`/api/posts/${subRes.post.id}`, 'GET', undefined, m1.cookie), env, params: { id: subRes.post.id } }, { now: NOW + 60 })).json()
   assert.equal(approvedPost.post.status, 'published')
   assert.equal(approvedPost.post.game.playUrl, 'https://games.example.com/reviewed-game')
   assert.deepEqual(approvedPost.post.game.facets.sl, ['m'])
 
-  // 8) F12 탈퇴 시 R2 삭제 실패 → r2_delete_queue 원장 기록 + 공개 게임 기본 숨김
+  // 8) F12 탈퇴 시 R2 삭제 실패 → media_removals 원장 기록 + 공개 게임 기본 숨김
   const imgIntent = await (await mediaIntentCreate({
     request: req('/api/media/intents', 'POST', { originalName: 'shot.png', mimeType: 'image/png', sizeBytes: PNG_BYTES.byteLength }, m1.cookie),
     env
@@ -479,7 +479,7 @@ test('아이디어→게임 다중 연결(비공개 초안 은닉) · 연수 시
     env
   }, { now: NOW + 80 })
   assert.equal(delAcc.status, 200)
-  assert.equal(db.rows('r2_delete_queue').length, 1, 'R2 삭제 실패 시 r2_delete_queue에 기록되어야 합니다.')
+  assert.equal(db.rows('media_removals').length, 1, 'R2 삭제 실패 시 media_removals에 기록되어야 합니다.')
   const hiddenGame = db.db.prepare('SELECT status FROM posts WHERE id = ?').get(subRes.post.id)
   assert.equal(hiddenGame.status, 'hidden', '탈퇴 시 공개 게임은 기본 숨김 처리되어야 합니다.')
 })

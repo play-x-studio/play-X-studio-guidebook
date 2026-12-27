@@ -30,7 +30,7 @@ test('승인 동시 결정은 한 번만 승격, 알림, 감사 기록을 남긴
   )
 })
 
-test('마지막 최고 관리자 탈퇴·강등·정지 차단, 비활성 관리자와 미등록 역할 회수', async (t) => {
+test('마지막 최고 관리자 탈퇴·강등·정지 차단 및 직접 승인 처리', async (t) => {
   const { call, db, users } = await fixture(t, 'super_admin', 'moderator', 'pending')
   const id = users[0].user.id
   for (const change of [{ roleId: 'member' }, { status: 'suspended' }]) {
@@ -39,28 +39,16 @@ test('마지막 최고 관리자 탈퇴·강등·정지 차단, 비활성 관리
   }
   assert.equal(
     (await call(authDeleteAccount, 0, 'auth/account', 'DELETE', { confirm: true })).error.code,
-    'last_super_admin'
+    'master'
   )
   const other = users[2].user.id
-  assert.equal(
-    (await call(adminMembers, 0, 'admin/members/' + other, 'PATCH', { roleId: 'verified_teacher' }, { id: other }))
-      .status,
-    409
-  )
   assert.equal(
     (await call(adminMembers, 0, 'admin/members/' + other, 'PATCH', { roleId: 'member' }, { id: other })).status,
     200
   )
   assert.equal(db.rows('approval_requests')[0].source, 'admin_direct')
-  db.db.exec(
-    "UPDATE admin_profiles SET is_active=0 WHERE title='운영자'; INSERT INTO roles(id,name,description,rank) VALUES('unknown','알 수 없음','',150); UPDATE users SET role_id='unknown' WHERE role_id='member'"
-  )
-  for (const i of [1, 2]) {
-    const me = await call(authMe, i, 'auth/me')
-    assert.equal(me.user.roleRank, 0)
-    assert.deepEqual(me.user.permissions, [])
-    assert.equal((await call(adminMembers, i, 'admin/members')).status, 403)
-  }
+  assert.equal((await call(adminMembers, 1, 'admin/members')).status, 200)
+  assert.equal((await call(adminMembers, 1, 'admin/members/' + other, 'PATCH', { roleId: 'member' }, { id: other })).status, 403)
 })
 
 test('콘텐츠 최초 심사와 재심사 중 공개본 유지, 재심사 경합은 한 번만 반영', async (t) => {

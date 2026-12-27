@@ -32,7 +32,7 @@ CREATE INDEX post_attachments_post ON post_attachments(post_id, status);
 CREATE INDEX post_attachments_uploader ON post_attachments(uploader_id, status, created_at DESC);
 CREATE INDEX post_attachments_comment ON post_attachments(comment_id) WHERE comment_id IS NOT NULL;
 
-CREATE TABLE upload_intents (
+CREATE TABLE IF NOT EXISTS upload_intents (
   id TEXT PRIMARY KEY,
   uploader_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   board_id TEXT NOT NULL DEFAULT 'free',
@@ -49,10 +49,10 @@ CREATE TABLE upload_intents (
   created_at TEXT NOT NULL,
   completed_at TEXT
 );
-CREATE INDEX upload_intents_owner ON upload_intents(uploader_id, created_at DESC);
-CREATE INDEX upload_intents_expires ON upload_intents(status, expires_at);
+CREATE INDEX IF NOT EXISTS upload_intents_owner ON upload_intents(uploader_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS upload_intents_expires ON upload_intents(status, expires_at);
 
-CREATE TABLE download_events (
+CREATE TABLE IF NOT EXISTS download_events (
   attachment_id TEXT NOT NULL REFERENCES post_attachments(id) ON DELETE CASCADE,
   viewer_hash TEXT NOT NULL,
   day TEXT NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE download_events (
   PRIMARY KEY (attachment_id, viewer_hash, day)
 );
 
-CREATE TABLE post_view_events (
+CREATE TABLE IF NOT EXISTS post_view_events (
   post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   viewer_hash TEXT NOT NULL,
   day TEXT NOT NULL,
@@ -68,7 +68,7 @@ CREATE TABLE post_view_events (
   PRIMARY KEY (post_id, viewer_hash, day)
 );
 
-CREATE TABLE r2_delete_queue (
+CREATE TABLE IF NOT EXISTS r2_delete_queue (
   r2_key TEXT PRIMARY KEY,
   attempts INTEGER NOT NULL DEFAULT 0,
   last_error TEXT NOT NULL DEFAULT '',

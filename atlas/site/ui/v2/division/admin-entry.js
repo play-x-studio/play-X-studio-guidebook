@@ -3,11 +3,10 @@ import { api, currentUser, escHtml, ico, relTime, dictLabel, SCHOOL_LEVELS, REJE
 import { renderPostContent } from './pm-render.js'
 
 const QUEUES = [
-  { id: 'approvals', label: '회원 승인', icon: 'user-check', url: q => `/api/admin/approvals?filter=${q.filter}` },
   { id: 'reviews', label: '콘텐츠 심사', icon: 'file-check', url: () => '/api/admin/reviews' },
   { id: 'links', label: '링크 제보', icon: 'link-horizontal-off', url: () => '/api/admin/link-reports' },
   { id: 'reports', label: '신고 처리', icon: 'flag', url: () => '/api/admin/reports' },
-  { id: 'members', label: '회원 관리', icon: 'users', url: q => `/api/admin/members${q.q ? `?q=${encodeURIComponent(q.q)}` : ''}`, rank: 100 },
+  { id: 'approvals', label: '분과 승인', icon: 'user-check', url: q => `/api/admin/approvals?filter=${q.filter}` },
   { id: 'audit', label: '감사 로그', icon: 'scroll-text', url: () => '/api/admin/audit', rank: 100 },
 ]
 const APPROVAL_FILTERS = [{ value: 'pending', label: '대기' }, { value: 'legacy', label: '전환 전 기존 회원' }, { value: 'google', label: 'Google 연결' }]
@@ -147,9 +146,9 @@ function actsHTML(q, extra = '') {
   return `<div class="px-adm-acts">${Object.entries(map).map(([k, [label, , primary]]) => `<button type="button" class="${primary ? 'px-dv-btn-primary' : k === 'h' ? 'px-dv-btn-ghost is-danger' : 'px-dv-btn-ghost'}" data-adm-key="${k}"${k === 'r' && (q === 'reviews' || q === 'approvals') ? ' aria-haspopup="menu"' : ''}><span>${label}</span><kbd class="px-adm-kbd" aria-hidden="true">${k.toUpperCase()}</kbd></button>`).join('')}${extra}</div>`
 }
 
-async function mount(host, { subtab = 'approvals', signal } = {}) {
+async function mount(host, { subtab = 'reviews', signal } = {}) {
   const user = currentUser()
-  if (!user.signedIn || user.roleRank < 50) {
+  if (!user.signedIn || (user.roleRank < 50 && !user.canAdmin)) {
     host.innerHTML = `<div class="px-dv-wrap"><div class="px-dv-locked">${ico('shield', 28)}<h2>운영진 전용 화면입니다</h2><p>운영자 이상 권한이 있는 계정으로 로그인해 주십시오.</p><a class="px-dv-btn-primary" href="#division">게임 분과로 돌아가기</a></div></div>`
     return
   }
@@ -158,10 +157,10 @@ async function mount(host, { subtab = 'approvals', signal } = {}) {
   const st = { filter: 'pending', q: '', items: [], selId: '', checked: new Set(), counts: {}, detail: null, diffTab: 'diff' }
 
   host.innerHTML = `<div class="px-dv-wrap is-wide px-adm-root" data-queue="${queue.id}">
-    <header class="px-dv-qhead"><div><h1>운영 콘솔</h1><p>회원 승인과 콘텐츠 심사, 실행 제보와 신고를 한 흐름으로 처리합니다.</p></div>
+    <header class="px-dv-qhead"><div><h1>운영 콘솔</h1><p>콘텐츠 심사, 실행 제보와 신고를 한 흐름으로 처리합니다. 가입 신청과 등급 관리는 <a class="px-dv-text-link" href="#mypage/admin">회원 관리 페이지</a>에서 바로 처리합니다.</p></div>
       <p class="px-adm-keys" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> 이동 · <kbd>A</kbd> 승인 · <kbd>R</kbd> 반려 · <kbd>H</kbd> 숨김</p></header>
     <div class="px-adm-shell">
-      <nav class="px-adm-rail" aria-label="운영 큐">${queues.map(q => `<a href="#division/admin/${q.id}"${q.id === queue.id ? ' aria-current="page"' : ''}>${ico(q.icon, 16)}<span>${q.label}</span><em class="num" data-adm-count="${q.id}"></em></a>`).join('')}</nav>
+      <nav class="px-adm-rail" aria-label="운영 큐">${queues.map(q => `<a href="#division/admin/${q.id}"${q.id === queue.id ? ' aria-current="page"' : ''}>${ico(q.icon, 16)}<span>${q.label}</span><em class="num" data-adm-count="${q.id}"></em></a>`).join('')}<a href="#mypage/admin">${ico('users', 16)}<span>회원·등급 관리</span></a></nav>
       <section class="px-adm-list" aria-label="${queue.label} 목록">
         <div class="px-adm-lhead">
           <label class="px-adm-qsel"><span class="px-dv-sr">운영 큐</span><select data-adm-qsel>${queues.map(q => `<option value="${q.id}"${q.id === queue.id ? ' selected' : ''}>${q.label}</option>`).join('')}</select></label>

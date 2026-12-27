@@ -225,6 +225,7 @@ export async function postsBoards(context, opts = {}) {
 
   try {
     const auth = await authenticateRequest(request, env, url, now)
+    if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
     const viewerRank = auth?.row?.role_rank ?? 0
     const canCreatePost = hasPermission(auth, 'post:create')
     const rows = await db.prepare(`
@@ -283,6 +284,7 @@ async function listPosts(context, opts = {}) {
 
   try {
     const auth = await authenticateRequest(request, env, url, now)
+    if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
     const viewerRank = auth?.row?.role_rank ?? 0
     const isMod = hasPermission(auth, 'post:moderate')
 
@@ -447,6 +449,7 @@ async function getPost(context, opts = {}) {
       authenticateRequest(request, env, url, now),
       loadPostRow(db, postId)
     ])
+    if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
     if (!canReadPost(post, auth)) return fail(404, 'not_found', '게시글을 찾을 수 없습니다.')
 
     if (post.source_post_id && !canReadPost(await loadPostRow(db, post.source_post_id), auth)) post.source_post_id = null
@@ -572,6 +575,7 @@ async function listComments(context, opts = {}) {
       authenticateRequest(request, env, url, now),
       loadPostRow(db, postId)
     ])
+    if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
     if (!canReadPost(post, auth)) return fail(404, 'not_found', '게시글을 찾을 수 없습니다.')
 
     const isMod = hasPermission(auth, 'comment:moderate')

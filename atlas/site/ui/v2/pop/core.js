@@ -2,7 +2,7 @@
 // reader.js에 결합되어 식별자 축약 없이 압축되므로 내부 이름을 짧게 씁니다. 공개 API는 window.PXPop 하나입니다.
 ;(()=>{'use strict'
 const W=window,D=document
-if(W.PXPop)return
+if(W.PXPop&&!W.PXPop._lazy)return
 // 전역 esc·icon은 호출 시점에 찾습니다(결합 순서와 무관, 없으면 자체 처리).
 const ES=s=>typeof esc=='function'?esc(s??''):String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const IC=(n,z=16)=>typeof W.icon=='function'?W.icon(n,z):''
@@ -46,7 +46,13 @@ const sch=x=>x.raf||(x.raf=requestAnimationFrame(()=>{x.raf=0;cur==x&&lay(x)}))
 function draw(x){
  const S=x.o.kind=='select',id=x.p.id
  x.it=x.o.items||[]
- x.L.innerHTML=x.it.map((it,i)=>it.sep?'<div class="px-pop-sep" role="separator"></div>':it.head!=null?'<div class="px-pop-gh" role="presentation">'+ES(it.head)+'</div>':'<div class="px-pop-item'+(it.danger?' is-danger':'')+'" id="'+id+'-'+i+'" data-i="'+i+'" role="'+(S?'option" aria-selected="'+isSel(x,it):'menuitem')+'"'+(it.disabled?' aria-disabled="true"':'')+'>'+(it.icon?sp('ic',IC(it.icon)):'')+sp('tx',sp('lb',ES(it.label))+(it.desc?sp('ds',ES(it.desc)):''))+(it.count!=null?sp('ct',ES(it.count)):'')+(it.kbd?sp('kb',ES(it.kbd),'kbd'):'')+(S&&isSel(x,it)?sp('ck',IC('check')):'')+'</div>').join('')
+ x.L.innerHTML=x.it.map((it,i)=>{
+  if(it.sep)return '<div class="px-pop-sep" role="separator"></div>'
+  if(it.head!=null)return '<div class="px-pop-gh" role="presentation">'+ES(it.head)+'</div>'
+  const tg=it.href?'a':'div',hf=it.href?' href="'+ES(it.href)+'"':''
+  const ex=it.attrs?Object.entries(it.attrs).map(([k,v])=>v===''?' '+k:' '+k+'="'+ES(v)+'"').join(''):''
+  return '<'+tg+hf+ex+' class="px-pop-item'+(it.danger?' is-danger':'')+'" id="'+id+'-'+i+'" data-i="'+i+'" role="'+(S?'option" aria-selected="'+isSel(x,it):'menuitem')+'"'+(it.disabled?' aria-disabled="true"':'')+'>'+(it.icon?sp('ic',IC(it.icon)):'')+sp('tx',sp('lb',ES(it.label))+(it.desc?sp('ds',ES(it.desc)):''))+(it.count!=null&&it.count!==''?'<span class="px-pop-ct"'+(it.countAttr?' '+it.countAttr:'')+'>'+ES(it.count)+'</span>':'')+(it.kbd?sp('kb',ES(it.kbd),'kbd'):'')+(S&&isSel(x,it)?sp('ck',IC('check')):'')+'</'+tg+'>'
+ }).join('')
 }
 function act(x,i,s){
  x.L.querySelector('[data-active]')?.removeAttribute('data-active')
@@ -67,7 +73,7 @@ function pick(x,i){
  close(1)
  if(o.kind=='select')o.value=it.value
  o.onSelect?.(it,i);it.onSelect?.(it)
- if(it.href)location.href=it.href
+ if(it.href&&!o.onSelect&&!it.onSelect)location.href=it.href
 }
 const NAV={ArrowDown:x=>mv(x,x.a,1),ArrowUp:x=>mv(x,x.a<0?0:x.a,-1),Home:x=>mv(x,-1,1),End:x=>mv(x,0,-1)}
 // IME 조합 중에는 Enter·Esc를 건드리지 않습니다. Esc는 열린 팝오버 하나만 닫고 트리거로 초점을 돌립니다.
@@ -115,7 +121,7 @@ async function open(o){
   const L=x.L=D.createElement('div')
   L.className='px-pop-list';L.id=p.id+'l';L.tabIndex=-1;att(L,{role:o.kind=='select'?'listbox':'menu','aria-label':o.label||''})
   x.b.append(L);draw(x)
-  L.addEventListener('click',e=>{const c=e.target.closest('[data-i]');c&&pick(x,+c.dataset.i)})
+  L.addEventListener('click',e=>{const c=e.target.closest('[data-i]');if(c){e.preventDefault();pick(x,+c.dataset.i)}})
   L.addEventListener('pointermove',e=>{const i=+e.target.closest('[data-i]')?.dataset.i;i!=x.a&&ok(x,i)&&act(x,i)})
  }
  // 767px 이하·가로 스마트폰·위아래 모두 헤더+푸터+2행이 안 들어가면 바텀 시트로 승격합니다.

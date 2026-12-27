@@ -5,11 +5,21 @@
   stroke-width: var(--px-icon-stroke);
 }
 
-/* 게이트 모드: 사이드바·하단 탭·풀블리드 푸터 숨김, 한 화면 한 과업 */
+/* 게이트·인증 확인·잠금 모드: 보호 UI 비표시 */
 body.gate-open #nav,
 body.gate-open #bar,
 body.gate-open #tabbar,
-body.gate-open #siteFooter {
+body.gate-open #siteFooter,
+body.px-auth-checking #nav,
+body.px-auth-checking #bar,
+body.px-auth-checking #main,
+body.px-auth-checking #tabbar,
+body.px-auth-checking #siteFooter,
+body.px-auth-locked #nav,
+body.px-auth-locked #bar,
+body.px-auth-locked #main,
+body.px-auth-locked #tabbar,
+body.px-auth-locked #siteFooter {
   display: none;
 }
 

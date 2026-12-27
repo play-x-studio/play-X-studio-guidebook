@@ -534,6 +534,7 @@ async function getMedia(context, opts = {}) {
         WHERE a.id = ?1
       `).bind(id).first()
     ])
+    if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
     if (!row || row.status === 'deleted' || row.scan_status === 'blocked') {
       return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
     }
@@ -542,15 +543,13 @@ async function getMedia(context, opts = {}) {
     const isAuthor = Boolean(auth && auth.row.user_id === row.post_author_id)
     const isMod = hasPermission(auth, 'post:moderate') || hasPermission(auth, 'content:review')
     const viewerRank = auth?.row?.role_rank ?? 0
-    let isPubliclyCacheable = false
 
     // F5: 미승인(pending) 첨부와 비공개·심사 대기 글 첨부는 작성자·업로더·운영자 외 전면 404 차단
     if (row.status === 'pending') {
       if (!isUploader && !isMod) return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
     } else if (row.status === 'attached') {
-      if (row.post_status === 'published' && viewerRank >= (row.board_read_min_rank ?? 0)) {
-        isPubliclyCacheable = (row.board_read_min_rank ?? 0) === 0
-      } else if (!isUploader && !isAuthor && !isMod) {
+      const readable = row.post_status === 'published' && viewerRank >= (row.board_read_min_rank ?? 0)
+      if (!readable && !isUploader && !isAuthor && !isMod) {
         return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
       }
     }
@@ -583,7 +582,7 @@ async function getMedia(context, opts = {}) {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Cache-Control': isPubliclyCacheable ? 'public, max-age=3600' : 'private, no-store'
+      'Cache-Control': 'private, no-store'
     })
     return new Response(obj.body, { status: 200, headers })
   } catch {
