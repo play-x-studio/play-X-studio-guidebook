@@ -30,9 +30,16 @@ function fixGuideLinks(root=document){
 function getGuideToken(){
  return document.querySelector('meta[name="px-guide-token"]')?.getAttribute('content')?.trim()||''
 }
-function guideHeaders(extra={}){
+async function guideHeaders(extra={}){
  const out={...extra}
- const token=getGuideToken()
+ let token=getGuideToken()
+ if(token&&Number(token.split('.')[0])<Date.now()+60000){
+  const renewal=await fetch('/guide/',{method:'HEAD',credentials:'same-origin',cache:'no-store',
+    headers:{'X-PX-Guide':token},signal:AbortSignal.timeout(5000)})
+  const fresh=renewal.headers.get('X-PX-Guide')
+  if(!renewal.ok||!fresh)throw Error('가이드북을 다시 열어 주십시오.')
+  document.querySelector('meta[name="px-guide-token"]').content=token=fresh
+ }
  if(token)out['X-PX-Guide']=token
  return out
 }

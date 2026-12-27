@@ -168,7 +168,7 @@ const guideChat=(()=>{
  async function status(){
   if(location.protocol==='file:'||window.PX_ASK_ENDPOINT===false)return
   try{
-   const r=await fetch('/api/ask',{credentials:'same-origin',headers:guideHeaders({'X-PX-Device':S.settings.device}),signal:AbortSignal.timeout(4000)})
+   const r=await fetch('/api/ask',{credentials:'same-origin',headers:await guideHeaders({'X-PX-Device':S.settings.device}),signal:AbortSignal.timeout(4000)})
    if(r.status===401||r.status===403){window.PXAccount?.verifySessionOrRedirect?.();server={provider:'off'};refreshUsage();return}
    if(r.ok&&r.headers.get('content-type')?.includes('json'))server=await r.json()
   }catch{server={provider:'off'}}
@@ -186,7 +186,7 @@ const guideChat=(()=>{
  async function meaning(question,history,r,job){
   if(location.protocol==='file:'||!navigator.onLine||!PX_CHAT_INDEX.rev)return
   try{
-   const res=await fetch('/api/find',{method:'POST',credentials:'same-origin',headers:guideHeaders({'Content-Type':'application/json'}),body:JSON.stringify({v:1,question,previous:history.at(-1)?.q||'',rev:PX_CHAT_INDEX.rev,lexical:r.lexical||[]}),signal:AbortSignal.any([job.ctrl.signal,AbortSignal.timeout(9000)])})
+   const res=await fetch('/api/find',{method:'POST',credentials:'same-origin',headers:await guideHeaders({'Content-Type':'application/json'}),body:JSON.stringify({v:1,question,previous:history.at(-1)?.q||'',rev:PX_CHAT_INDEX.rev,lexical:r.lexical||[]}),signal:AbortSignal.any([job.ctrl.signal,AbortSignal.timeout(9000)])})
    if(res.status===401||res.status===403){window.PXAccount?.verifySessionOrRedirect?.();return}
    if(!res.ok||!res.headers.get('content-type')?.includes('json'))return
    const d=await res.json(),pick=i=>engineHits.at(i);if(d.outside){r.route='outside';return}
@@ -236,7 +236,7 @@ const guideChat=(()=>{
   }
  }
  async function stream(body,m,job,done){
-  const r=await fetch('/api/ask',{method:'POST',credentials:'same-origin',headers:guideHeaders({'Content-Type':'application/json','X-PX-Device':S.settings.device}),body:JSON.stringify({v:1,...body}),signal:job.ctrl.signal})
+  const r=await fetch('/api/ask',{method:'POST',credentials:'same-origin',headers:await guideHeaders({'Content-Type':'application/json','X-PX-Device':S.settings.device}),body:JSON.stringify({v:1,...body}),signal:job.ctrl.signal})
   if(!r.ok||!r.body){
    const fail=(await r.json().catch(()=>null))?.error
    if(r.status===401||r.status===403){window.PXAccount?.verifySessionOrRedirect?.();throw Error(fail?.message||'이용 권한을 다시 확인해 주십시오.')}

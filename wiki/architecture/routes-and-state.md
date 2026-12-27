@@ -2,7 +2,7 @@
 id: arch-routes-and-state
 category: architecture
 status: active
-updated: 2026-12-22
+updated: 2026-12-27
 code_refs:
   - atlas/site/ui/app.js
   - atlas/site/ui/catalog.js
@@ -13,7 +13,12 @@ code_refs:
 
 # 해시 라우트 & 상태 관리 계약
 
-## 현행 라우트 (`app.js`)
+## 공개 진입과 회원 자료
+
+- 공개 소개는 `/`에서 열립니다. `#home`, `#cards`, `#apply`, `#login` 등은 소개 화면에서만 처리합니다. `/guide/`는 서버에서 승인과 최초 설정을 확인합니다.
+- 예전 `/#read/jump`, `/#lexicon/…` 등 허용한 가이드 주소는 같은 탭의 `sessionStorage`에 잠시 보관합니다. 복귀할 때 다시 검증하고 지웁니다. [회원 접근 조건](membership.md)과 [공개 진입 코드](../../atlas/site/ui/landing/landing.js)를 함께 봅니다.
+
+## 현행 회원 라우트 (`app.js`)
 - `home`, `scenes`, `contents`, `paths`, `saved`, `compare`, `sources`, `lexicon`, `errors`, `recommend`, `read`, `topic`
 - `shell` 객체에 등록된 키만 정상 라우트로 처리하며 나머지는 `missing`으로 분기합니다.
 
@@ -39,7 +44,7 @@ code_refs:
 - `1024–1279px`의 목차 칩(`.px-inline-toc`)과 `≥1280px`의 우측 목차는 같은 선별 결과를 씁니다.
 
 ## Phase 1·3 예약 라우트 & 저장소 키
-- `#level`: 수준 재선택 화면
+- 회원용 수준 재선택 경로는 사용하지 않습니다. 최초 선택은 `POST /api/onboarding/level`로 확정합니다.
 - `#learn/basic/...`, `#learn/mid/...`: 초·중급자 커리큘럼 네임스페이스 예약
 - 저장소 키(반드시 `try/catch` 래퍼 `readStore`/`saveStore` 경유):
   - 기존: `px-guide-save`, `px-guide-large`, `px-guide-recentV2`, `px-guide-navClosed`
@@ -48,9 +53,9 @@ code_refs:
 - 전역 확장(ADR-0007)은 새 저장소 키를 만들지 않습니다.
 
 ## 딥링크 공존 & 알려진 선행 수정 항목
-1. **게이트 표시 조건**: `home` 경로이면서 `px-guide-level`이 없을 때만 표시. `#read/…` 같은 공유 링크에는 절대 띄우지 않으며, 기존 `save`/`recentV2` 사용자는 자동으로 `expert`를 부여해 게이트를 건너뜁니다.
-2. **전문가 버튼 렌더 & `#main` 조기 반환 순서** (Phase 1 반영): `#home` 게이트의 「전문가」 선택은 `<a href="#home">`가 아닌 `<button>`으로 구현해 `pathNow=''` 후 명시적으로 `render()`합니다. 스택 전환 시 `#main` 조기 반환을 `++revision` 앞으로 옮겨 진행 중 글 로딩 무효화·`aria-busy` 잔류 버그를 막습니다.
-3. **`history.state` 병합 규칙**: 준비 중 카드의 Disclosure 펼침 상태를 홈 방문 기록에 저장할 때 기존 `history.state.context`(추천 선택 문맥)를 덮어쓰지 않고 병합합니다.
+1. 첫 설정 화면은 서버가 `level` 단계를 돌려줄 때 표시합니다. 글을 보관하거나 읽었던 기록은 최초 설정의 근거로 사용하지 않습니다.
+2. `#main` 처리는 `++revision`보다 먼저 수행합니다. 진행 중인 글 로딩을 무효화하지 않고 본문에 초점을 옮깁니다.
+3. 가이드 내부 이동과 방문 기록 복원에는 `guideHref`를 사용합니다. `<base href="/">`를 기준으로 단순 해시 링크를 열면 공개 소개로 이동할 수 있습니다.
 4. **`px-guide-follow` 상태 스키마**: `{ v: 1, shownAt: ms|null, dismissedAt: ms|null, engagedAt: ms|null, optOut: false }`. `recentV2`는 읽기 위치 저장소이므로 3편 방문 조건은 제외하고, 실제 퀴즈 완료 이벤트·`max(shownAt, dismissedAt)` + 30일·`engagedAt` + 180일·`!optOut` 조건으로 제어합니다. 저장 실패 시 현재 페이지 실행 중 1회로 제한합니다.
 5. **퀴즈 근거 앵커 우선순위**: `#read/<id>` 뒤에 붙일 독립 안정 앵커 ID 계약과 `readingMemory.restore()`와의 스크롤 우선순위를 Phase 3에서 확정합니다.
 6. **`px-guide-progress` 체크리스트 저장 스키마**: `{ v: 1, items: { [id]: { h: fnvHash, c: number[] } } }`. 완료 확인표(`playcheck`, `safecheck`, `handoff` 등)의 체크 상태를 기기 안에 보관합니다. 항목 문구가 바뀌어 해시(`h`)가 달라지면 기존 체크 배열을 무시하며, `readingMemory.clear()`(읽기 기록 지우기)를 부르면 함께 초기화됩니다.
