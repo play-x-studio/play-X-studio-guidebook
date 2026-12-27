@@ -136,7 +136,9 @@ body.gate-open #work {
 #nav .navlinks {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0 var(--px-raw-space-2) var(--px-raw-space-4);
+  padding: 0 var(--px-raw-space-2) var(--px-raw-space-6);
+  -webkit-mask-image: var(--px-nav-fade);
+  mask-image: var(--px-nav-fade);
 }
 
 #nav .navlinks section {
@@ -547,6 +549,11 @@ select.px-pop-native-hidden {
   outline-offset: 2px;
 }
 
+#main:focus,
+#main:focus-visible {
+  outline: none;
+}
+
 /* 모바일 4탭 하단 내비게이션 (767px 이하) */
 .px-tabbar {
   display: none;
@@ -626,10 +633,8 @@ select.px-pop-native-hidden {
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);
-    background: var(--px-bg-topbar);
+    background: var(--px-bg-canvas);
     border-top: 1px solid var(--px-line-hairline);
-    -webkit-backdrop-filter: blur(var(--px-blur-chrome));
-    backdrop-filter: blur(var(--px-blur-chrome));
   }
 
   .px-tabbar[hidden] {
@@ -655,7 +660,7 @@ select.px-pop-native-hidden {
   }
 
   #main {
-    padding-bottom: var(--px-raw-space-8);
+    padding-bottom: calc(var(--px-tabbar-h) + env(safe-area-inset-bottom) + var(--px-raw-space-10));
   }
 
   /* 토스형 바텀 시트 (#utility) */

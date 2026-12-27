@@ -83,11 +83,76 @@ function topicRow(o,label,steps){
  return `<div class="px-step-row">${link('read/'+o.id,`<span class="px-row-body"><strong>${esc(o.name)}${flagBadges(o)}${live}${tag}</strong><small>${esc(o.depth==='C'&&o.scope?o.scope:o.lead)}</small>${rowFact(o)}</span>${icon('chevron-right',17)}`)}${bookmark(o.id)}</div>`
 }
 
-// 9개 분야가 함께 쓰는 첫 화면: 이동 단추 → 고르기 상자 → 묶음 띠(설명 · 판단 문장 · 글 목록)
+function lpStepHref(catId,step){
+ const firstGo=step.go?.[0]
+ if(firstGo&&item(firstGo))return 'read/'+firstGo
+ if(cat(catId)?.subs?.some(s=>s[0]===(step.slug||step.id)))return 'topic/'+catId+'/'+(step.slug||step.id)
+ return 'topic/'+catId
+}
+
+function renderLearningPathBody(c,lp){
+ const signedIn=Boolean(window.PXAccount?.get?.().signedIn)
+ const syncLabel=signedIn?'계정에 자동 저장':'이 기기에 저장'
+ const ratio=lp.total?Math.min(1,lp.done/lp.total):0
+ const stepRow=(st,idx,isOpt)=>{
+  const href=lpStepHref(c.id,st)
+  const label=isOpt?'선택':`${idx+1}`
+  return `<li class="px-lp-step${st.doneState?' is-done':''}${isOpt?' is-opt':''}">
+   <button type="button" class="px-lp-check" role="checkbox" aria-checked="${st.doneState}" data-lp-toggle="${esc(st.id)}" aria-label="${esc(st.title)} 완료 표시">
+    <span class="px-lp-box" aria-hidden="true">${st.doneState?icon('check',14):`<i>${label}</i>`}</span>
+   </button>
+   <div class="px-lp-body">
+    <div class="px-lp-title-row"><b>${esc(st.title)}</b>${st.doneState?'<span class="px-lp-done-tag">완료</span>':''}</div>
+    ${st.done?`<p>${esc(st.done)}</p>`:''}
+   </div>
+   <a href="${guideHref(href)}" class="px-lp-go" aria-label="${esc(st.title)} 바로 보기"><span>열기</span>${icon('arrow-right',14)}</a>
+  </li>`
+ }
+ const optHTML=lp.optional?.length
+  ?`<details class="px-lp-opt"><summary><span>더 해 볼 것 (선택 · ${lp.optDone} / ${lp.optTotal})</span>${icon('chevron-down',15)}</summary><ol class="px-lp-steps">${lp.optional.map((st,i)=>stepRow(st,i,true)).join('')}</ol></details>`
+  :''
+ const bannerHTML=lp.allDone
+  ?`<div class="px-lp-celebrate" role="status">${icon('circle-check',18)}<div><b>이 분야 필수 미션을 모두 마쳤어요!</b><span>${esc(lp.goal||'다음 분야로 넘어가 게임을 한 단계 더 발전시켜 보세요.')}</span></div></div>`
+  :''
+ const goalText=lp.goal&&lp.goal.trim()!==(c.lead||'').trim()?lp.goal:''
+ return `<div class="px-lp-head">
+  <div class="px-lp-head-main">
+   <div class="px-lp-kicker">${icon('target',15)}<span>단계별 러닝패스</span><em class="px-lp-sync${signedIn?' is-account':''}">${icon(signedIn?'shield-check':'hard-drive',12)}<span>${syncLabel}</span></em></div>
+   ${goalText?`<p class="px-lp-goal">${esc(goalText)}</p>`:''}
+  </div>
+  <div class="px-lp-head-side">
+   <span class="px-lp-count tabular"><b>${lp.done}</b> / ${lp.total}</span>
+   ${lp.done||lp.optDone?`<button type="button" class="px-lp-reset" data-lp-reset="${esc(c.id)}">${icon('refresh-cw',13)}<span>초기화</span></button>`:''}
+  </div>
+ </div>
+ <div class="px-lp-track" aria-hidden="true"><div class="px-lp-fill" style="transform:scaleX(${ratio})"></div></div>
+ ${bannerHTML}
+ <ol class="px-lp-steps">${lp.required.map((st,i)=>stepRow(st,i,false)).join('')}</ol>
+ ${optHTML}`
+}
+
+function renderLearningPathPanel(c){
+ if(!window.PX_LEARNING_PATH)return ''
+ const lp=window.PX_LEARNING_PATH.get(c.id)
+ if(!lp||!lp.steps?.length)return ''
+ return `<section class="px-lp-panel" data-lp-cat="${esc(c.id)}" aria-label="${esc(c.name)} 단계별 러닝패스">${renderLearningPathBody(c,lp)}</section>`
+}
+
+function renderTopicGlossary(c){
+ const list=c?.easyTerms
+ if(!list?.length||typeof termCardHTML!=='function')return ''
+ return `<section class="definitions px-gloss-section px-topic-gloss" aria-label="${esc(c.name)} 핵심 용어">
+  <div class="px-gloss-head"><h2>${esc(c.name)} 핵심 용어 · OO이란?</h2><span>어려운 실무 용어를 교실 비유로 먼저 짚고 시작해요. 카드를 눌러 예시와 AI 요청문까지 봅니다.</span></div>
+  <div class="px-gloss-grid">${list.map(t=>termCardHTML(t,'')).join('')}</div>
+ </section>`
+}
+
+// 9개 분야가 함께 쓰는 첫 화면: 러닝패스 → 이동 단추 → 고르기 상자 → 묶음 띠 → 분야 핵심 용어 OO이란?
 function renderTopicCategory(c,group){
  const subs=allSubs(c.id),all=members(c.id),activeGroup=+group||0,steps=c.steps
  const numbered=steps||c.id==='deploy'
  const pair=steps?-1:PAIRS.findIndex(([,ids])=>ids.some(i=>item(i).cat===c.id))
+ const lpPanel=activeGroup?'':renderLearningPathPanel(c)
  const tabs=steps
   ?`<nav class="px-stepper" aria-label="단계별 이동">
    <div class="px-stepper-head">
@@ -97,7 +162,8 @@ function renderTopicCategory(c,group){
    <ol class="px-stepper-track">${subs.map((t,i)=>{
     const stepNum=i+1,slug=c.subs[i][0]
     const count=all.filter(o=>o.sub===t).length
-    const isActive=activeGroup===stepNum,isPassed=activeGroup>stepNum
+    const lpDone=window.PX_LEARNING_PATH?.get?.(c.id)?.completed?.includes(slug)
+    const isActive=activeGroup===stepNum,isPassed=Boolean(lpDone)||activeGroup>stepNum
     const stateCls=isActive?' is-active':isPassed?' is-passed':''
     return `<li class="px-stepper-item${stateCls}">${link('topic/'+c.id+'/'+slug,`<span class="px-stepper-dot" aria-hidden="true">${isPassed?icon('check',14):stepNum}</span><span class="px-stepper-label">${esc(t)}</span><small class="px-stepper-count">${count}편</small>`,'px-stepper-node'+(isActive?' chosen':''))}</li>`
    }).join('')}</ol>
@@ -132,7 +198,7 @@ function renderTopicCategory(c,group){
  }).join('')
 
  const checked=c.checked?`<p class="px-topic-checked">${icon('clock-3',15)}<span><b>무료 한도와 요금 확인일</b> ${c.checked[0]===c.checked[1]?c.checked[0]:c.checked.join(' ~ ')} · 학기를 시작하기 전에 각 글의 공식 문서에서 다시 확인합니다.</span></p>`:''
- return `<div class="category px-step-cat">${pageIntro(c.name,c.lead,pair===-1?'':link('compare/'+pair,icon('columns-2',17)+'비교하기','soft'))}${checked}${tabs}${activeGroup?'':renderEntryBox(c)}<div class="px-step-flow">${bands}</div></div>`
+ return `<div class="category px-step-cat">${pageIntro(c.name,c.lead,pair===-1?'':link('compare/'+pair,icon('columns-2',17)+'비교하기','soft'))}${checked}${lpPanel}${tabs}${activeGroup?'':renderEntryBox(c)}<div class="px-step-flow">${bands}</div>${renderTopicGlossary(c)}</div>`
 }
 
 function renderHybridBanners(o){
@@ -216,7 +282,7 @@ function clinicCaseHTML(cs,mode='request'){
   <div class="px-clinic-col is-bad">
    <div class="px-col-label">${icon('circle-x',16)}<span>${isMyth?'흔한 오해':'모호한 시도'}</span></div>
    <p class="px-bad-quote">${esc(cs.bad)}</p>
-   <div class="px-col-sub">${isMyth?'왜 어긋납니까':'이렇게 두면 생기는 문제'}</div>
+   <div class="px-col-sub">${isMyth?'왜 어긋날까요?':'이렇게 두면 생기는 문제'}</div>
    <ul class="px-col-list">${(cs.bugs||[]).map(b=>`<li>${rich(b)}</li>`).join('')}</ul>
   </div>
   <div class="px-clinic-col is-good">
@@ -290,7 +356,8 @@ function renderTrapItem(title,cause,fix,verify,linkId,openFirst,singleText){
   return `<details class="px-trap"${openFirst?' open':''}><summary><span>${esc(title)}</span>${icon('chevron-down',17)}</summary><p class="px-trap-single">${rich(singleText||'')}</p></details>`
  }
  const refLink=linkId&&item(linkId)?textAction('read/'+linkId,item(linkId).name+' 보기'):''
- return `<details class="px-trap"${openFirst?' open':''}><summary><span>${esc(title)}</span>${icon('chevron-down',17)}</summary><div class="px-trap-grid"><div class="px-trap-cause"><b>원인</b><p>${rich(cause)}</p></div><div class="px-trap-fix"><b>바로 푸는 방법</b><p>${rich(fix)}</p>${verify?`<p class="px-trap-verify"><strong>고쳐졌는지 확인</strong> ${rich(verify)}</p>`:''}${refLink}</div></div></details>`
+ const showLead=singleText&&singleText.trim()&&singleText.trim()!==cause.trim()&&!cause.includes(singleText.trim())
+ return `<details class="px-trap"${openFirst?' open':''}><summary><span>${esc(title)}</span>${icon('chevron-down',17)}</summary>${showLead?`<p class="px-trap-lead">${rich(singleText)}</p>`:''}<div class="px-trap-grid"><div class="px-trap-cause"><b>원인</b><p>${rich(cause)}</p></div><div class="px-trap-fix"><b>바로 푸는 방법</b><p>${rich(fix)}</p>${verify?`<p class="px-trap-verify"><strong>고쳐졌는지 확인</strong> ${rich(verify)}</p>`:''}${refLink}</div></div></details>`
 }
 
 function renderHybridTraps(o){
@@ -314,11 +381,12 @@ function renderHybridTraps(o){
 function renderHybridHowto(o){
  const h=o.howto
  if(!h)return ''
- const checkHtml=renderHybridChecklist(o)||`<p class="howdone">${icon('circle-check',18)}<span><b>다 됐는지 확인</b>${esc(h.done)}</span></p>`
+ const doneHtml=h.done?`<p class="howdone">${icon('circle-check',18)}<span><b>다 됐는지 확인</b>${esc(h.done)}</span></p>`:''
+ const checkHtml=renderHybridChecklist(o)
  return `<section class="howto px-howto" data-rail="하는 순서">
   <h2>${icon('list-checks',19)} 하는 순서</h2>
   <ol>${h.steps.map(([title,text])=>`<li><h3>${esc(title)}</h3><p>${rich(text)}</p></li>`).join('')}</ol>
-  ${checkHtml}
+  ${checkHtml}${doneHtml}
  </section>${renderHybridTraps(o)}`
 }
 
@@ -330,17 +398,36 @@ function renderHybridStandalone(o){
  return chk+trp
 }
 
+function collectArticlePrompts(o){
+ const raw=[
+  o.practice?.prompt&&['실무 요청문',o.practice.prompt,o.extras?.promptCheck||o.practice?.check||''],
+  o.prompt&&['기본 요청문',o.prompt,o.extras?.promptCheck||''],
+  o.project?.prompt&&['사례 요청문',o.project.prompt,'']
+ ].filter(Boolean)
+ const out=[],seen=new Set()
+ for(const [label,text,check] of raw){
+  const k=text.trim()
+  if(!k||seen.has(k))continue
+  seen.add(k)
+  out.push({label,text,check})
+ }
+ return out
+}
+
 function renderHybridPrompt(o){
- const example=o.practice?.prompt||o.prompt||o.project?.prompt
- if(!example)return ''
- const check=o.extras?.promptCheck||o.practice?.check||''
- return `<section class="px-hsec px-prompt-sec" data-rail="요청 예시">
-  <div class="px-hsec-head"><h2>AI에 바로 건네는 요청문</h2></div>
-  <div class="px-stage-code">
-   <div class="px-stage-bar"><span>요청 예시</span><button type="button" class="px-stage-copy" data-action="copy" data-copy-text="${esc(example)}" aria-label="요청 예시 복사">${icon('copy',14)}<span>복사</span></button></div>
-   <p class="px-stage-text">${esc(example)}</p>
-  </div>
-  ${check?`<p class="px-prompt-check"><b>확인할 점</b>${rich(check)}</p>`:''}
+ const list=collectArticlePrompts(o)
+ if(!list.length)return ''
+ const first=list[0]
+ const tabs=list.length>1?`<div class="px-utabs px-prompt-tabs" role="group" aria-label="요청문 종류 선택">${list.map((p,i)=>`<button type="button" data-prompt-idx="${i}" aria-pressed="${i===0}">${esc(p.label)}</button>`).join('')}</div>`:''
+ return `<section class="px-hsec px-prompt-sec" data-rail="요청 예시" data-prompt-count="${list.length}">
+  <div class="px-hsec-head"><h2>AI에 바로 건네는 요청문</h2>${tabs}</div>
+  ${list.map((p,i)=>`<div class="px-prompt-pane" data-prompt-pane="${i}"${i?' hidden':''}>
+   <div class="px-stage-code">
+    <div class="px-stage-bar"><span>${esc(p.label)}</span><button type="button" class="px-stage-copy" data-action="copy" data-copy-text="${esc(p.text)}" aria-label="${esc(p.label)} 복사">${icon('copy',14)}<span>복사</span></button></div>
+    <p class="px-stage-text">${esc(p.text)}</p>
+   </div>
+   ${p.check?`<p class="px-prompt-check"><b>확인할 점</b>${rich(p.check)}</p>`:''}
+  </div>`).join('')}
  </section>`
 }
 
@@ -457,9 +544,47 @@ function mountHybrid(o,c){
    checked=new Set()
    progressStore.set(o.id,keys,[])
    draw()
-   say('확인표를 초기화했습니다.')
+   say('확인표를 초기화했어요.')
   }
   draw()
+ }
+
+ // 5. 다중 프롬프트 탭 전환 (49편 복원)
+ const pSec=main.querySelector('.px-prompt-sec')
+ if(pSec){
+  const pBtns=[...pSec.querySelectorAll('[data-prompt-idx]')],pPanes=[...pSec.querySelectorAll('[data-prompt-pane]')]
+  pBtns.forEach(b=>{b.onclick=()=>{
+   pBtns.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
+   pPanes.forEach(p=>{p.hidden=p.dataset.promptPane!==b.dataset.promptIdx})
+  }})
+ }
+
+ // 6. 분야 상단 계정 연동 러닝패스 미션 패널
+ const lpHost=main.querySelector('.px-lp-panel')
+ if(lpHost&&c&&window.PX_LEARNING_PATH){
+  const bindLP=()=>{
+   lpHost.querySelectorAll('[data-lp-toggle]').forEach(btn=>{
+    btn.onclick=()=>{
+     const stepId=btn.dataset.lpToggle
+     const next=window.PX_LEARNING_PATH.toggle(c.id,stepId)
+     const doneNow=next.completed.includes(stepId)
+     lpHost.innerHTML=renderLearningPathBody(c,next)
+     fixGuideLinks(lpHost)
+     bindLP()
+     lpHost.querySelector(`[data-lp-toggle="${stepId}"]`)?.focus({preventScroll:true})
+     say(doneNow?'미션을 완료했어요. 계정에 자동 저장됩니다.':'미션 완료 표시를 해제했어요.')
+    }
+   })
+   const resetBtn=lpHost.querySelector('[data-lp-reset]')
+   if(resetBtn)resetBtn.onclick=()=>{
+    const next=window.PX_LEARNING_PATH.reset(c.id)
+    lpHost.innerHTML=renderLearningPathBody(c,next)
+    fixGuideLinks(lpHost)
+    bindLP()
+    say('이 분야 러닝패스 진도를 초기화했어요.')
+   }
+  }
+  bindLP()
  }
 }
 
@@ -489,8 +614,8 @@ function errorsPage(slug=''){
     ${e.variants?.length?`<div class="px-err-variants"><span>비슷하게 뜨는 문구</span><div>${e.variants.map(v=>`<code>${esc(v)}</code>`).join('')}</div></div>`:''}
    </header>
    <dl class="px-err-summary" aria-label="오류 요약">
-    <div><dt>${icon('compass',15)}<span>어디서 보입니까</span></dt><dd>${esc(e.where)}</dd></div>
-    <div><dt>${icon('info',15)}<span>무슨 뜻입니까</span></dt><dd>${esc(e.meaning)}</dd></div>
+    <div><dt>${icon('compass',15)}<span>어디서 보이나요?</span></dt><dd>${esc(e.where)}</dd></div>
+    <div><dt>${icon('info',15)}<span>무슨 뜻인가요?</span></dt><dd>${esc(e.meaning)}</dd></div>
    </dl>
    <section class="px-err-causes" aria-labelledby="errCausesTitle">
     <div class="px-hsec-head">
@@ -560,9 +685,9 @@ function mountErrors(slug=''){
   const filtered=pool.filter(e=>(!kind||e.kind===kind)&&(!tool||e.tool===tool))
   status.textContent=filtered.length
    ?(raw||kind||tool?`${filtered.length}건의 오류를 찾았습니다.`:`전체 ${filtered.length}건 · 항목을 누르면 원인 판별 순서와 AI 질문 문장을 봅니다.`)
-   :'일치하는 오류가 없습니다. 오류 문구 앞부분이나 도구 이름을 줄여 검색해 보십시오.'
+   :'일치하는 오류가 없어요. 오류 문구 앞부분이나 도구 이름을 줄여 검색해 보세요.'
   if(!filtered.length){
-   host.innerHTML=`<div class="empty">${ART['t2-empty-search']?`<img class="px-empty-spot" src="${ART['t2-empty-search']}" width="200" height="113" loading="lazy" decoding="async" alt="">`:''}<h2>일치하는 오류가 없습니다</h2><p>파일 경로나 따옴표는 빼고 핵심 영문 문구 또는 증상을 입력해 보십시오.</p></div>`
+   host.innerHTML=`<div class="empty">${ART['t2-empty-search']?`<img class="px-empty-spot" src="${ART['t2-empty-search']}" width="200" height="113" loading="lazy" decoding="async" alt="">`:''}<h2>일치하는 오류가 없어요</h2><p>파일 경로나 따옴표는 빼고 핵심 영문 문구 또는 증상을 입력해 보세요.</p></div>`
    return
   }
   host.innerHTML=filtered.map(errorRowHTML).join('')

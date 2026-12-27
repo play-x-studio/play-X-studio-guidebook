@@ -39,13 +39,15 @@ function side(key,c,o,sub){
  const divSection=`<section class="px-nav-group is-division"><div class="px-nav-group-head"><a href="${guideHref('division')}" class="px-nav-group-link"${key==='division'&&!divSub?' aria-current="page"':''}><span>게임 분과</span><em class="px-div-badge" data-div-nav-badge${divUnread&&divUnread!=='0'?'':' hidden'}>${esc(divUnread)}</em></a><button type="button" class="px-nav-group-toggle" aria-label="게임 분과 하위 메뉴 ${divOpen?'접기':'펼치기'}" aria-expanded="${divOpen}" aria-controls="nav-grp-division" data-nav-group="division">${icon('chevron-down',16)}</button></div><div id="nav-grp-division" class="px-nav-items"${divOpen?'':' hidden'}>${DIVISION_SUBS.map(([id,label,ic])=>entry('division/'+id,ic,label,divSub===id)).join('')}</div></section>`
  nav.innerHTML=`<div class="brand"><a href="${guideHref('home')}" data-home>${mark}<span><b>Play-X Studio</b><small>School-X</small></span></a><button class="px-nav-close" aria-label="목차 닫기" aria-controls="nav" aria-expanded="true" data-action="menu">${icon('panel-left',20)}${icon('x',20)}</button></div><nav aria-label="분야 탐색" class="navlinks"><div class="primary">${entry('home','house','가이드 홈',key==='home')}</div>${divSection}${groups.map(([name,a,b,gid])=>navSection(gid,name,(extra[gid]?.before||'')+cats.slice(a,b).map(d=>{
   const active=c?.id===d.id
-  return `<a href="${guideHref('topic/'+d.id)}" ${active?'aria-current="page"':''}>${groupIcon(d)}<span>${d.name}</span></a>${active?`<div class="subnav${d.steps?' is-steps':''}">${allSubs(d.id).map((t,i)=>link(route(d,i),(d.steps?`<i>${i+1}</i>`:'')+`<span>${t}</span>`,t===o?.sub||sub===i+1?'current':'')).join('')}</div>`:''}`
+  const lp=window.PX_LEARNING_PATH?.get?.(d.id)
+  const lpBadge=lp&&lp.done?`<em class="px-lp-nav-badge${lp.allDone?' is-done':''}" data-lp-badge="${d.id}">${lp.allDone?icon('check',11):`${lp.done}/${lp.total}`}</em>`:`<em class="px-lp-nav-badge" data-lp-badge="${d.id}" hidden></em>`
+  return `<a href="${guideHref('topic/'+d.id)}" ${active?'aria-current="page"':''}>${groupIcon(d)}<span>${d.name}</span>${lpBadge}</a>${active?`<div class="subnav${d.steps?' is-steps':''}">${allSubs(d.id).map((t,i)=>link(route(d,i),(d.steps?`<i>${i+1}</i>`:'')+`<span>${t}</span>`,t===o?.sub||sub===i+1?'current':'')).join('')}</div>`:''}`
  }).join('')+(extra[gid]?.after||''))).join('')}${navSection('shelf','자료실',entry('lexicon','library-big','용어 백과',key==='lexicon'||key==='errors'||key==='ui')+entry('scenes','circle-play','시연 모아 보기',key==='scenes')+entry('saved','bookmark','보관함',key==='saved','<em id="count">'+savedTotal()+'</em>'))}</nav><div class="px-side-foot"><a href="${guideHref('contents')}" class="px-side-creators px-side-contents">${icon('list-tree',18)}<span>전체 목차</span></a><button type="button" class="px-side-creators" data-pet-call${chatStore.settings.petHidden?'':' hidden'}>${icon('cat',18)}<span>바이브냥 부르기</span></button><button type="button" class="px-side-creators" data-open-follow>${icon('users',18)}<span>만든 사람</span></button></div>`
  fixGuideLinks(nav)
  const sc=nav.querySelector('nav');sc.scrollTop=navPos
  const current=sc.querySelector('a[aria-current]')
  if(current){const rect=current.getBoundingClientRect();if(rect.bottom>sc.getBoundingClientRect().bottom||rect.top<sc.getBoundingClientRect().top)sc.scrollTop+=rect.top-sc.getBoundingClientRect().top-85}
- bar.innerHTML=`<button class="bare" data-action="menu" aria-label="목차 열기" aria-controls="nav" aria-expanded="false">${icon('panel-left',20)}</button><div class="crumb">${link('home',`${markSmall}<span class="px-brand-full">Play-X Studio</span><span class="px-brand-short" aria-hidden="true">Play-X</span>`,'smallbrand')}</div>${levelSwitcherHTML()}<button class="searchbtn" aria-label="가이드북 검색" aria-haspopup="dialog" data-action="search" aria-keyshortcuts="Control+K Meta+K">${icon('search',16)}<span>개념과 도구 검색</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button><button class="bare mapBtn" data-map aria-label="빠른 이동과 최근 글">${icon('list-tree',20)}</button>${typeof pxAccount==='object'?(pxAccount.bellHTML?.()||'')+pxAccount.userMenuHTML():''}`
+ bar.innerHTML=`<button class="bare" data-action="menu" aria-label="목차 열기" aria-controls="nav" aria-expanded="false">${icon('panel-left',20)}</button><div class="crumb">${link('home',`${markSmall}<span class="px-brand-full">Play-X Studio</span><span class="px-brand-short" aria-hidden="true">Play-X</span>`,'smallbrand')}</div>${levelSwitcherHTML()}<button class="searchbtn" aria-label="가이드북 검색" aria-haspopup="dialog" data-action="search" aria-keyshortcuts="Control+K Meta+K">${icon('search',16)}<span>개념과 도구 검색</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button><button class="bare mapBtn" data-map aria-label="빠른 이동과 최근 글">${icon('compass',20)}</button>${typeof pxAccount==='object'?(pxAccount.bellHTML?.()||'')+pxAccount.userMenuHTML():''}`
  fixGuideLinks(bar)
 }
 function article(o){
@@ -433,4 +435,15 @@ if(isGuidePath()){
  }).observe(document.body,{childList:true,subtree:true})
 }
 
+function syncLearningNavBadges(){
+ if(!window.PX_LEARNING_PATH)return
+ nav.querySelectorAll('[data-lp-badge]').forEach(el=>{
+  const lp=window.PX_LEARNING_PATH.get(el.dataset.lpBadge)
+  if(!lp||!lp.done){el.hidden=true;el.classList.remove('is-done');el.textContent='';return}
+  el.hidden=false
+  el.classList.toggle('is-done',Boolean(lp.allDone))
+  el.innerHTML=lp.allDone?icon('check',11):`${lp.done}/${lp.total}`
+ })
+}
+window.addEventListener('px:lp-change',syncLearningNavBadges)
 window.addEventListener('hashchange',render)

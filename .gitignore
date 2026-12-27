@@ -94,3 +94,4 @@ __pycache__/
 !/atlas/site/build/check-lossless.mjs
 !/atlas/site/visual-audit.cjs
 !/atlas/site/content/v2/easy-terms.mjs
+!/atlas/site/content/v2/paths.mjs

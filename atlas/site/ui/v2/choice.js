@@ -70,21 +70,26 @@ document.addEventListener('change',e=>{if(e.target.id==='scenario'||e.target.id=
 
 function shortTerms(o){
  const explicit={
-  githubpages:['정적 사이트','요청을 받을 때마다 새로 만들지 않고, 준비해 둔 웹 파일을 그대로 보냅니다.'],
-  tauri:['WebView','앱의 창 안에서 웹 화면을 보여 주는 운영체제의 기능입니다.'],
-  flutter:['프레임워크','화면과 입력을 매번 처음부터 만들지 않도록 기본 구조와 부품을 제공합니다.'],
-  unity:['컴포넌트','물체에 붙여 쓰는 기능입니다. 같은 상자에 충돌을 감지하는 기능과 소리를 내는 기능을 따로 붙입니다.'],
-  reactnative:['네이티브 화면','운영체제가 제공하는 목록, 버튼과 입력 칸으로 만든 화면입니다.'],
-  rapier:['강체','부딪혀도 모양과 크기가 바뀌지 않는 것으로 계산하는 물체입니다.'],
-  pwa:['설치와 오프라인 사용','아이콘을 추가해도 모든 화면이 저장되지는 않습니다. 연결이 끊겼을 때 열 자료를 정해야 합니다.'],
-  baas:['백엔드','화면 뒤에서 사용자와 기록을 확인하고, 누가 어떤 자료를 읽을 수 있는지 결정합니다.'],
-  webgl:['GPU','여러 점과 색을 동시에 계산해 화면을 그리는 장치입니다.'],
-  r2:['객체 저장소','문서의 행 대신 그림이나 모형 같은 파일을 이름표와 함께 보관합니다.'],
-  cloudflareworkers:['엣지','이용자와 가까운 여러 지역에서 요청을 처리하는 방식입니다.'],
-  workersstatic:['정적 파일','만들어 둔 그림과 웹 문서입니다. 점수 집계처럼 요청마다 새로 계산할 부분은 함수가 맡습니다.'],
-  game:['게임 루프','입력, 계산, 그리기를 반복해 움직임을 만듭니다.']
+  githubpages:['정적 사이트','요청마다 새로 만들지 않고, 미리 준비해 둔 웹 파일을 그대로 보내 주는 방식이에요.'],
+  tauri:['WebView','앱 창 안에서 웹 화면을 바로 띄워 주는 컴퓨터 내장 브라우저 기능이에요.'],
+  flutter:['프레임워크','화면과 버튼, 입력을 매번 처음부터 짜지 않게 기본 뼈대와 도구를 묶어 주는 틀이에요.'],
+  unity:['컴포넌트','물체에 블록처럼 조립해 붙이는 기능 조각이에요. 같은 상자에 충돌 감지 기능과 소리 기능을 따로 붙입니다.'],
+  reactnative:['네이티브 화면','아이폰이나 안드로이드가 기본으로 제공하는 버튼·목록·입력칸으로 만든 화면이에요.'],
+  rapier:['강체','부딪혀도 모양과 크기가 찌그러지지 않는 딱딱한 물체로 계산하는 물리 단위예요.'],
+  pwa:['설치와 오프라인 사용','홈 화면에 아이콘을 놓아도 모든 화면이 자동 저장되지는 않아요. 인터넷이 끊겼을 때 열 파일을 미리 지정해야 합니다.'],
+  baas:['백엔드','화면 뒤에서 누가 들어왔는지 확인하고, 점수와 기록을 안전하게 보관해 주는 뒷단 서버예요.'],
+  webgl:['GPU','수많은 점과 색을 동시에 계산해 화면에 빠르게 그려 주는 그래픽 전용 장치예요.'],
+  r2:['객체 저장소','표 형태의 점수 대신 그림·소리·3D 모형 같은 큰 파일을 이름표와 함께 보관하는 창고예요.'],
+  cloudflareworkers:['엣지','학생 기기와 가장 가까운 지역 서버에서 요청을 바로 처리해 응답을 빠르게 만드는 방식이에요.'],
+  workersstatic:['정적 파일','미리 만들어 둔 HTML·그림 파일이에요. 점수 채점처럼 매번 새로 계산할 일만 서버 함수가 맡습니다.'],
+  game:['게임 루프','입력 받기 → 위치 계산 → 화면 그리기를 초당 수십 번 반복해 움직임을 만드는 심장부예요.']
  }
- const pairs=explicit[o.id]?[explicit[o.id]]:o.leadTerms||[]
+ const pairs=explicit[o.id]?[explicit[o.id]]:(o.leadTerms||[]).map(([term,short])=>{
+  const kt=(o.keyTerms||[]).find(k=>k.term===term)
+  const ez=kt&&typeof easyTermInfo==='function'?easyTermInfo(kt):null
+  if(ez?.like||ez?.is)return [term,(ez.like?'쉽게 말해 '+ez.like+'. ':'')+(ez.is||short)]
+  return [term,short]
+ })
  if(!pairs.length)return ''
  return `<div class="nearby">${pairs.map(([title,text])=>`<details><summary>${icon('book-open',15)}${esc(title)} 풀이${icon('chevron-down',14)}</summary><p>${esc(text)}</p></details>`).join('')}</div>`
 }
@@ -105,7 +110,7 @@ const publishSteps=[
 ]
 function deliveryTool(o){
  if(!['githubpages','deploy','workersstatic','r2','netlify','vercel','itch','firebasehosting'].includes(o.id))return ''
- return `<section class="publish fieldcase" data-rail="배포 방식"><h2>무엇을 올립니까?</h2><div class="tabs">${publishSteps.map(([label],i)=>`<button data-mode-pick="${i}">${label}</button>`).join('')}</div><div class="routeAnswer" aria-live="polite"></div></section>`
+ return `<section class="publish fieldcase" data-rail="배포 방식"><h2>무엇을 올리나요?</h2><div class="tabs">${publishSteps.map(([label],i)=>`<button data-mode-pick="${i}">${label}</button>`).join('')}</div><div class="routeAnswer" aria-live="polite"></div></section>`
 }
 function mountDelivery(){
  const host=main.querySelector('.publish:not(.appGuide)')

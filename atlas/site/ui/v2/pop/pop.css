@@ -45,6 +45,8 @@
 /* ── <select> 대체 단추 ───────────────────────────── */
 .px-pop-trig{display:inline-flex;align-items:center;justify-content:space-between;gap:var(--px-raw-space-2);box-sizing:border-box;min-width:0;min-height:var(--px-touch-min);padding:0 12px 0 14px;border:1px solid var(--px-line-hairline);border-radius:var(--px-radius-sm);background:var(--px-bg-canvas);color:var(--px-text-primary);font-size:var(--px-fs-body);font-weight:500;text-align:left;transition:border-color var(--px-dur-hover) var(--px-ease),box-shadow var(--px-dur-hover) var(--px-ease)}
 .px-pop-trig[role="combobox"]{display:flex;flex:1 1 auto;width:100%}
+#main .lexTools .px-pop-trig[role="combobox"]{width:auto;flex:0 1 168px;min-height:54px}
+@media (max-width:767px){#main .lexTools .px-pop-trig[role="combobox"]{width:100%;flex:1 1 100%;min-height:46px}}
 .px-pop-trig:hover{border-color:var(--px-line-strong)}
 .px-pop-trig[aria-expanded=true]{border-color:var(--px-accent-bright);box-shadow:0 0 0 3px var(--px-accent-soft)}
 .px-pop-trig[aria-invalid=true]{border-color:var(--px-danger)}

@@ -86,10 +86,30 @@ const termCard=({term,ko,aka,id,group,sub,star,era,short})=>({term,ko,aka,id:id|
 for(const [k,f] of Object.entries(extra))if(!ids.has(k)||!f.refs.every(refsOK))throw Error('원고 참조 오류 '+k)
 const easyModule=fs.existsSync('site/content/v2/easy-terms.mjs')?await import('../content/v2/easy-terms.mjs'):{}
 const easyTerms=easyModule.easyTerms??easyModule.default??{}
+const pathsModule=fs.existsSync('site/content/v2/paths.mjs')?await import('../content/v2/paths.mjs'):{}
+const learningPaths=pathsModule.learningPaths??pathsModule.default??{}
+const getEasy=term=>(easyTerms instanceof Map?easyTerms.get(term):Object.hasOwn(easyTerms,term)?easyTerms[term]:null)||null
 function entryTerm(t){
  const {meaning,example,contrast,say,ref}=t
- const easy=(easyTerms instanceof Map?easyTerms.get(t.term):Object.hasOwn(easyTerms,t.term)?easyTerms[t.term]:null)??''
+ const easy=getEasy(t.term)??''
  return {...termCard(t),easy,meaning,example,contrast,say,ref}
+}
+if(Object.keys(learningPaths).length){
+ const catIds=new Set(data.cats.map(c=>c.id))
+ for(const [cid,spec] of Object.entries(learningPaths)){
+  if(!catIds.has(cid))throw Error('러닝패스 분야 오류 '+cid)
+  checkStyle(spec.goal,'paths.'+cid+'.goal',{plain:true})
+  const seenN=new Set(),seenId=new Set()
+  for(const st of spec.steps||[]){
+   if(!Number.isInteger(st.n)||st.n<0||st.n>500||seenN.has(st.n))throw Error('러닝패스 n 오류 '+cid+':'+st.n)
+   if(!/^[a-z][a-z0-9-]*$/.test(st.id||'')||seenId.has(st.id))throw Error('러닝패스 id 오류 '+cid+':'+st.id)
+   seenN.add(st.n);seenId.add(st.id)
+   checkStyle(st.title,'paths.'+cid+'.'+st.id+'.title',{plain:true})
+   checkStyle(st.done,'paths.'+cid+'.'+st.id+'.done',{plain:true})
+   for(const gid of st.go||[])if(!ids.has(gid))throw Error('러닝패스 go 글 없음 '+cid+'.'+st.id+' -> '+gid)
+  }
+ }
+ data.paths=learningPaths
 }
 for(const o of data.items){
  const {id,name,cat,sub,slug,lead,signals,alias,en,demo,archived}=o
@@ -126,13 +146,25 @@ const {versus}=data
 delete data.versus
 write('scripts/versus.js','window.PX_VERSUS='+JSON.stringify(versus)+';')
 // 서비스 글이 여럿인 분야는 무료 한도와 요금을 언제 확인했는지 탭 첫 화면에 적습니다.
+const CAT_TERM_GROUPS={basics:['바이브코딩·AI','개발 도구·협업'],design:['기획·디자인','게임 개발'],mechanics:['게임 개발'],art:['그래픽·렌더링','애니메이션·리깅'],engine:['게임 개발','프로그래밍 기초'],frontend:['프런트엔드','프로그래밍 기초'],platform:['웹·앱 플랫폼'],backend:['백엔드·데이터'],deploy:['배포·인프라']}
 for(const c of data.cats){
  const days=[...new Set(Object.values(entries).filter(o=>o.cat===c.id&&o.extras?.kind==='service').map(o=>o.extras.meta?.checked).filter(Boolean))].sort()
  if(days.length)c.checked=[days[0],days.at(-1)]
+ const wantGroups=CAT_TERM_GROUPS[c.id]||[]
+ const catItemIds=new Set(Object.values(entries).filter(o=>o.cat===c.id).map(o=>o.id))
+ const picked=[]
+ for(const t of terms){
+  const ez=getEasy(t.term)
+  if(!ez)continue
+  if((ez.go&&catItemIds.has(ez.go))||wantGroups.includes(t.group))picked.push(t)
+ }
+ picked.sort((a,b)=>((getEasy(b.term)?.go&&catItemIds.has(getEasy(b.term).go))?1:0)-((getEasy(a.term)?.go&&catItemIds.has(getEasy(a.term).go))?1:0)||(b.star||0)-(a.star||0))
+ const topCatTerms=picked.slice(0,4).map(t=>{const ez=getEasy(t.term);return {...termCard(t),easy:ez||''}})
+ if(topCatTerms.length)c.easyTerms=topCatTerms
 }
 // 용어는 첫 화면에 싣지 않습니다. 글에 보일 용어는 글 파일에 넣고, 전체 요약(terms.js)은 백과·검색·질문을 열 때,
 // 뜻·예시·차이·요청 문장은 용어를 펼칠 때 분야별 파일(lexicon-0.js부터)로 받습니다.
-const termList=terms.map(termCard)
+const termList=terms.map(t=>{const ez=getEasy(t.term);return ez?{...termCard(t),easy:ez}:termCard(t)})
 data.terms=[];data.termCount=terms.length;data.uiCount=atlas.index.terms.length
 data.termGroups=termGroups.length?termGroups:undefined
 data.creators=creators
@@ -316,7 +348,7 @@ if(release){
  for(const name of LANDING_MEDIA)copy('site/media/landing/'+name+'.webp','landing/'+name+'.webp')
 }
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,versus,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
+const corpus=JSON.stringify([data,versus,easyTerms,learningPaths,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')

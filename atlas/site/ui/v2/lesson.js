@@ -7,7 +7,7 @@ const requestsToTry=[
  ['점수','serverapi','점수를 저장합니다.','끝낸 게임 한 판에 점수를 한 번만 기록합니다. 연결이 끊겨 다시 보내도 합계는 그대로입니다.','한 번 더 보내도 됩니까?','같은 판을 두 번 보내고 새 판을 한 번 보냅니다. 기록은 두 건이어야 합니다.','중복 제출의 원리','server']
 ]
 function lessonBlock(){
- return `<section class="lesson fieldcase" data-rail="요청 연습"><h2>원하는 동작을 어떻게 설명합니까?</h2><div class="tabs" aria-label="예시 선택">${requestsToTry.map(([label],i)=>`<button data-lesson="${i}">${label}</button>`).join('')}</div><div class="lessonText" aria-live="polite"></div></section>`
+ return `<section class="lesson fieldcase" data-rail="요청 연습"><h2>원하는 동작을 어떻게 설명할까요?</h2><div class="tabs" aria-label="예시 선택">${requestsToTry.map(([label],i)=>`<button data-lesson="${i}">${label}</button>`).join('')}</div><div class="lessonText" aria-live="polite"></div></section>`
 }
 function mountLesson(){
  const box=main.querySelector('.lesson')

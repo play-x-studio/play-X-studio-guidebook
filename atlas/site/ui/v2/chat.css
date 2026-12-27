@@ -109,8 +109,27 @@ body.chatOpen #petFx, body.chatOpen #petMew { z-index: 48; }
   z-index: 31;
   display: grid;
   gap: var(--px-raw-space-1);
-  max-width: min(290px, calc(100vw - 24px));
-  padding: var(--px-raw-space-3) var(--px-raw-space-4);
+  max-width: min(280px, calc(100vw - 24px));
+  padding: var(--px-raw-space-3) 36px var(--px-raw-space-3) var(--px-raw-space-4);
+}
+#petBubble .petBubbleClose {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: var(--px-radius-full);
+  color: var(--px-text-muted);
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+#petBubble .petBubbleClose:hover {
+  background: var(--px-bg-hover);
+  color: var(--px-text-primary);
 }
 #petBubble b { font-size: var(--px-fs-label); font-weight: var(--px-fw-semibold); }
 #petBubble small { font-size: var(--px-fs-caption); line-height: var(--px-lh-caption); color: var(--px-text-muted); }

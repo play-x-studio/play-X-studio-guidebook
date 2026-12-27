@@ -70,11 +70,13 @@
   /* ── 계층 2: 시맨틱 (Semantic Tokens) ────────────────────────── */
   /* 표면 (60%) */
   --px-bg-canvas: var(--px-raw-white);
+  --px-bg-mist: #f5f7fb;
   --px-bg-grouped: var(--px-raw-gray-100);
   --px-bg-sidebar: var(--px-raw-gray-50);
   --px-bg-elevated: var(--px-raw-white);
   --px-bg-subtle: var(--px-raw-gray-150);
   --px-bg-topbar: rgba(255, 255, 255, 0.88);
+  --px-glass-bar: rgba(255, 255, 255, 0.86);
   --px-bg-scrim: rgba(25, 31, 40, 0.36);
   --px-bg-hover: rgba(25, 31, 40, 0.04);
   --px-bg-active-row: var(--px-raw-blue-50);
@@ -180,6 +182,7 @@
   --px-shadow-card: var(--px-raw-shadow-card);
   --px-shadow-float: var(--px-raw-shadow-float);
   --px-shadow-sheet: var(--px-raw-shadow-sheet);
+  --px-shadow-cta: 0 4px 12px rgba(27, 100, 218, 0.22);
 
   /* 동심원 곡률 (R_in = max(6px, R_out - pad)) */
   --px-radius-xs: var(--px-raw-radius-6);
@@ -220,6 +223,7 @@
 
   /* 모션 (잔상 0% GPU 합성 전용) */
   --px-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --px-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
   --px-dur-press: 80ms;
   --px-dur-hover: 120ms;
   --px-dur-panel: 190ms;
@@ -228,6 +232,10 @@
   /* ── 계층 3: 컴포넌트 치수 (ADR-0007 정본 치수 통일) ─────────── */
   --px-sidebar-w: 244px;
   --px-topbar-h: 64px;
+  --px-sticky-h: calc(var(--px-topbar-h) + 16px);
+  --px-lp-track: var(--px-raw-gray-200);
+  --px-lp-fill: var(--px-accent-bright);
+  --px-nav-fade: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
   --px-topbar-h-landscape: 48px;
   --px-tabbar-h: 56px;
   --px-rail-w: 160px;

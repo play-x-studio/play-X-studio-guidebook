@@ -10,9 +10,9 @@
 .onpage button:hover{color:var(--blue)}
 .onpage button[aria-current]{color:var(--px-accent);font-weight:var(--px-fw-semibold);border-color:var(--blue)}
 @media(min-width:1280px){
- #main.reading{display:grid;grid-template-columns:minmax(0,var(--px-read-max)) var(--px-rail-w);grid-template-rows:max-content 1fr;gap:0 clamp(30px,3vw,61px);max-width:calc(var(--px-read-max) + var(--px-rail-w) + 61px + 2 * var(--pad))}
- /* 오른쪽 목차는 경로와 본문 두 행에 걸쳐 배치합니다. */
- #main.reading .onpage{display:block;grid-column:2;grid-row:1 / span 2;position:sticky;top:calc(var(--navH) + var(--px-page-pad) + var(--px-raw-space-2));align-self:start;margin-top:var(--px-raw-space-2);max-height:calc(100dvh - 145px);overflow:auto}
+ #main.reading{display:grid;grid-template-columns:minmax(0,var(--px-read-max)) 200px;grid-template-rows:max-content 1fr;gap:0 clamp(24px,2.8vw,48px);max-width:calc(var(--px-read-max) + 200px + 48px + 2 * var(--pad))}
+ /* 오른쪽 목차는 경로와 본문 두 행에 걸쳐 플로팅 카드로 배치합니다. */
+ #main.reading .onpage{display:block;grid-column:2;grid-row:1 / span 2;position:sticky;top:calc(var(--navH) + var(--px-page-pad));align-self:start;margin-top:var(--px-raw-space-1);max-height:calc(100dvh - 132px);overflow:auto;padding:var(--px-raw-space-4);border-radius:var(--px-radius-md);background:var(--px-glass-bar);border:1px solid var(--px-line-hairline);box-shadow:var(--px-shadow-card)}
  #main.reading .copyurl{display:none}
 }
 .tally{position:absolute;z-index:2;right:12px;top:14px;color:var(--px-surface-stage-deep);padding:7px 13px;background:var(--px-surface-white-glass);border-radius:22px;font-size:15px;font-weight:600;line-height:1.4}

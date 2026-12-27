@@ -243,8 +243,10 @@ button.bare,.utility button,.mapBtn{min-width:40px;min-height:40px}
 @supports not (container-type:inline-size){@media(max-width:767px){#main .principle :is(.pxc-stage,.pxc-metrics,.pxc-sliders){grid-template-columns:minmax(0,1fr)}}}
 
 /* 13 · 용어 백과: 분야 지도에서 소분류로 내려가고, 한 줄에 원어·한국어·중요도·뜻을 나란히 읽습니다. */
-#main .lexTools{flex-wrap:wrap}
-#main .lexTools .dict{flex:1 1 300px;max-width:none}
+#main .lexTools{flex-wrap:wrap;align-items:stretch}
+#main .lexTools .dict{flex:1 1 280px;max-width:none}
+#main .lexTools .px-pop-trig[role="combobox"]{width:auto;flex:0 1 168px;min-height:54px}
+@media(max-width:767px){#main .lexTools .px-pop-trig[role="combobox"]{width:100%;flex:1 1 100%;min-height:46px}}
 #starFilter,#eraFilter{border:1px solid var(--px-line-hairline);color:var(--ink);background:var(--px-bg-canvas);border-radius:10px;padding:10px;height:56px;font:inherit;font-size:16px;max-width:100%;min-width:0}
 .termLegend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:-4px 0 20px;font-size:14px;color:var(--muted)}
 .termLegend b{color:var(--px-tone-gold);font-weight:600}

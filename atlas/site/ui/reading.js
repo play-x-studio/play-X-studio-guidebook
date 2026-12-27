@@ -14,24 +14,45 @@ const lexiconReady=name=>{
 let termIconCache=null
 const termGroupIcon=name=>(termIconCache||(termIconCache={'바이브코딩·AI':icon('sparkles',20),'프로그래밍 기초':icon('braces',20),'개발 도구·협업':icon('git-branch',20),'프런트엔드':icon('panels-top-left',20),'백엔드·데이터':icon('database',20),'웹·앱 플랫폼':icon('monitor-smartphone',20),'배포·인프라':icon('cloud-upload',20),'그래픽·렌더링':icon('layers',20),'애니메이션·리깅':icon('clapperboard',20),'게임 개발':icon('gamepad-2',20),'기획·디자인':icon('pencil-ruler',20),'학교와 권리':icon('school',20)}))[name]||icon('library-big',20)
 const lexiconGroups=()=>DATA.termGroups||[...new Set(DATA.terms.map(t=>t.group))].map(name=>({name,subs:[...new Set(DATA.terms.filter(t=>t.group===name).map(t=>t.sub))]}))
+function easyTermInfo(t){
+ const raw=t?.easy||(window.PX_EASY_TERMS&&window.PX_EASY_TERMS[t?.term])
+ if(!raw)return null
+ if(typeof raw==='string')return {is:raw}
+ return raw
+}
+function termQuestionTitle(t){
+ const base=(t.ko||t.term||'').trim()
+ if(!base)return ''
+ const last=base.charCodeAt(base.length-1)
+ if(last>=0xac00&&last<=0xd7a3)return base+((last-0xac00)%28?'이란?':'란?')
+ return base+'이란?'
+}
 function inlineTerms(o){
- const selected=o.keyTerms||[]
+ const selected=[...(o.keyTerms||[])].sort((a,b)=>(easyTermInfo(b)?.like?1:0)-(easyTermInfo(a)?.like?1:0))
  if(!selected.length)return ''
- return `<div class="definitions"${o.extras?'':' data-rail="핵심 용어"'}><h2>핵심 용어</h2>${selected.map(t=>termLine(t,o.id)).join('')}</div>`
+ return `<section class="definitions px-gloss-section" data-rail="핵심 용어 OO이란?"><div class="px-gloss-head"><h2>이 글의 핵심 용어 · OO이란?</h2><span>낯선 용어를 일상 비유로 쉽게 풀어 두었어요. 카드를 눌러 예시와 AI 요청문까지 확인합니다.</span></div><div class="px-gloss-grid">${selected.map(t=>termCardHTML(t,o.id)).join('')}</div></section>`
+}
+function termCardHTML(t,id=''){
+ const ez=easyTermInfo(t)
+ const ready=!!(t.meaning||window.PX_LEXICON?.[t.term])
+ const tools=ez?.tools?.length?`<div class="px-gloss-tools">${ez.tools.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''
+ return `<details class="term px-gloss-card" data-term="${esc(t.term)}" data-from="${esc(id)}"><summary><div class="px-gloss-q"><b>${esc(termQuestionTitle(t))}</b><span class="px-gloss-en">${esc(t.term)}</span></div>${ez?.like?`<p class="px-gloss-like"><span>쉽게 말해</span>${esc(ez.like)}</p>`:''}<p class="px-gloss-is">${esc(ez?.is||t.short||'')}</p>${ez?.when?`<p class="px-gloss-when"><b>이럴 때</b> ${esc(ez.when)}</p>`:''}<div class="px-gloss-foot">${tools}<span class="px-gloss-more">자세히 ${icon('chevron-down',14)}</span></div></summary>${ready?termBody(t,id):'<div class="termBody" data-pending><p class="fine">설명을 불러오는 중입니다.</p></div>'}</details>`
 }
 function termLine(t,id=''){
- return `<details class="term" data-term="${esc(t.term)}" data-from="${esc(id)}"><summary><b>${esc(t.term)}</b><span>${esc(t.ko)}</span><span class="tmeta">${termStars(t.star)}${eraTag(t.era)}</span><em>${esc(t.short||'')}</em>${icon('chevron-down',16)}</summary>${window.PX_LEXICON?.[t.term]?termBody(t,id):'<div class="termBody" data-pending><p class="fine">설명을 불러오는 중입니다.</p></div>'}</details>`
+ const ez=easyTermInfo(t)
+ return `<details class="term" data-term="${esc(t.term)}" data-from="${esc(id)}"><summary><b>${esc(t.term)}</b><span>${esc(t.ko)}</span><span class="tmeta">${termStars(t.star)}${eraTag(t.era)}</span><em>${esc(ez?.like?ez.like+' · '+(ez.is||t.short||''):(t.short||''))}</em>${icon('chevron-down',16)}</summary>${(t.meaning||window.PX_LEXICON?.[t.term])?termBody(t,id):'<div class="termBody" data-pending><p class="fine">설명을 불러오는 중입니다.</p></div>'}</details>`
 }
 function termBody(raw,id=''){
- const t=termFull(raw),o=t.id?item(t.id):null
- return `<div class="termBody"><p>${esc(t.meaning||t.short||'')}</p>${t.seen?`<p><strong>보는 곳</strong>　${esc(t.seen)}</p>`:''}${t.code?`<pre class="termCode" tabindex="0" aria-label="${esc(t.term)} 코드 예시"><code>${esc(t.code)}</code></pre>`:''}${t.example?`<p><strong>예시</strong>　${esc(t.example)}</p>`:''}${t.contrast?`<p><strong>차이</strong>　${esc(t.contrast)}</p>`:''}${t.say?`<small class="sayLabel">AI에게 이렇게 요청</small><div class="say"><p>“${esc(t.say)}”</p><button aria-label="요청 문장 복사" data-action="copy">${icon('copy',17)}</button></div>`:''}${t.aka?.length?`<p class="aka"><strong>다른 이름</strong>　${t.aka.map(esc).join(' · ')}</p>`:''}${t.checked?`<p class="fine">수치 확인일 ${t.checked}</p>`:''}<div class="termLinks">${atlasLinks(t)}${o&&id!==t.id?textAction('read/'+t.id,o.name):''}${t.ref?`<a target="_blank" rel="noopener noreferrer" href="${esc(t.ref[1])}">원문 ${icon('arrow-up-right',14)}</a>`:''}${o?askChip(o,t.term+'의 뜻을 다른 예로 설명해 주십시오.'):''}</div></div>`
+ const t=termFull(raw),o=t.id?item(t.id):null,ez=easyTermInfo(t)
+ const goItem=!o&&ez?.go?item(ez.go):o
+ return `<div class="termBody">${ez?.like?`<p class="px-gloss-analogy"><strong>교실 비유</strong>　${esc(ez.like)}</p>`:''}<p>${esc(t.meaning||t.short||'')}</p>${t.seen?`<p><strong>보는 곳</strong>　${esc(t.seen)}</p>`:''}${t.code?`<pre class="termCode" tabindex="0" aria-label="${esc(t.term)} 코드 예시"><code>${esc(t.code)}</code></pre>`:''}${t.example?`<p><strong>예시</strong>　${esc(t.example)}</p>`:''}${t.contrast?`<p><strong>차이</strong>　${esc(t.contrast)}</p>`:''}${t.say?`<small class="sayLabel">AI에게 이렇게 요청</small><div class="say"><p>“${esc(t.say)}”</p><button aria-label="요청 문장 복사" data-action="copy">${icon('copy',17)}</button></div>`:''}${t.aka?.length?`<p class="aka"><strong>다른 이름</strong>　${t.aka.map(esc).join(' · ')}</p>`:''}${t.checked?`<p class="fine">수치 확인일 ${t.checked}</p>`:''}<div class="termLinks">${atlasLinks(t)}${goItem&&id!==goItem.id?textAction('read/'+goItem.id,goItem.name):''}${t.ref?`<a target="_blank" rel="noopener noreferrer" href="${esc(t.ref[1])}">원문 ${icon('arrow-up-right',14)}</a>`:''}${goItem?askChip(goItem,t.term+'의 뜻을 더 쉬운 예로 설명해 주세요.'):''}</div></div>`
 }
 document.addEventListener('toggle',e=>{
  const d=e.target
  if(!d.matches?.('details.term')||!d.open)return
  const pending=d.querySelector('.termBody[data-pending]')
  if(!pending)return
- const same=x=>x.term===d.dataset.term,t=item(d.dataset.from)?.keyTerms?.find(same)||DATA.terms.find(same)
+ const same=x=>x.term===d.dataset.term,t=item(d.dataset.from)?.keyTerms?.find(same)||cats.flatMap(c=>c.easyTerms||[]).find(same)||DATA.terms.find(same)
  lexiconReady(t?.group).then(()=>{
   if(t&&pending.isConnected)pending.outerHTML=termBody(t,d.dataset.from)
  }).catch(()=>{if(pending.isConnected)pending.innerHTML='<p class="fine">설명을 불러오지 못했습니다. 연결을 확인한 뒤 다시 펼칩니다.</p>'})
@@ -151,23 +172,43 @@ function selectRailNodes(el){
  }
  const combined=[...picked,...rest]
  if(combined.length<=6)return combined
- // 마지막에 근거와 출처가 있으면 6번째 자리에 고정합니다.
+ // 마지막에 근거와 출처가 있으면 6번째 자리에, OO이란? 용어 카드는 바로 앞에 우선 배치합니다.
  const refsNode=all.find(n=>n.dataset?.rail==='근거와 출처')
- const head=picked.filter(n=>n!==refsNode).slice(0,refsNode?5:6)
- return refsNode?[...head,refsNode]:head
+ const glossNode=all.find(n=>n.dataset?.rail==='핵심 용어 OO이란?')
+ const tail=[glossNode,refsNode].filter(Boolean)
+ const head=picked.filter(n=>!tail.includes(n)).slice(0,6-tail.length)
+ return [...head,...tail]
 }
 function mountReader(entry){
  const el=main.querySelector('article')
  const nodes=selectRailNodes(el)
+ const labels=nodes.map((n,i)=>i===0?'개요':n.dataset.rail)
  const lateral=document.createElement('aside')
  lateral.className='onpage';lateral.setAttribute('aria-label','본문 탐색')
- lateral.innerHTML=`<strong>이 글에서</strong>${nodes.map((n,i)=>`<button data-section="${i}">${i===0?'개요':n.dataset.rail}</button>`).join('')}<hr><button data-cite>${icon('link',15)} 링크 복사</button>`
+ lateral.innerHTML=`<div class="px-spy-head"><div class="px-spy-ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle class="px-spy-track" cx="18" cy="18" r="14"></circle><circle class="px-spy-fill" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="87.96"></circle></svg></div><div class="px-spy-meta"><strong>지금 읽는 위치</strong><span class="px-spy-count tabular">1 / ${nodes.length}</span></div></div><div class="px-spy-list"><div class="px-spy-ind" aria-hidden="true"></div>${labels.map((lb,i)=>`<button type="button" data-section="${i}"><span class="px-spy-txt">${esc(lb)}</span><span class="px-spy-chk" aria-hidden="true">${icon('check',13)}</span></button>`).join('')}</div><hr><div class="px-spy-foot"><button type="button" data-cite>${icon('link',15)}<span>링크 복사</span></button>${nodes.some(n=>n.dataset?.rail==='근거와 출처')?`<button type="button" data-jump-refs>${icon('book-open',15)}<span>원문·출처</span></button>`:''}</div>`
  main.append(lateral)
  const jumpTo=i=>{
   const target=nodes[i];if(!target)return
   if(target.tagName==='DETAILS')target.open=true
   target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'})
  }
+ // 상단 바 GPU 스크롤 진행 선 (transform: scaleX 전용 · 레이아웃 transition 0)
+ let barProg=bar.querySelector('.px-bar-progress')
+ if(!barProg){
+  barProg=document.createElement('div')
+  barProg.className='px-bar-progress'
+  barProg.setAttribute('aria-hidden','true')
+  bar.append(barProg)
+ }
+ barProg.hidden=false
+ let secPill=bar.querySelector('.px-bar-sec-pill')
+ if(!secPill){
+  secPill=document.createElement('span')
+  secPill.className='px-bar-sec-pill'
+  const crumbEl=bar.querySelector('.crumb')
+  if(crumbEl)crumbEl.after(secPill)
+ }
+ secPill.hidden=false
  // ADR-0007: 1024-1279px(태블릿 가로)에서 우측 목차가 숨으므로 긴 글 제목 아래 컴팩트 목차 칩 1줄(≤6개)을 제공합니다.
  const actionsEl=el.querySelector('.actions')
  let inlineToc=null
@@ -179,23 +220,62 @@ function mountReader(entry){
   actionsEl.after(inlineToc)
   inlineToc.querySelectorAll('[data-inline-sec]').forEach(b=>{b.onclick=()=>jumpTo(+b.dataset.inlineSec)})
  }
- const buttons=lateral.querySelectorAll('[data-section]')
+ const buttons=[...lateral.querySelectorAll('[data-section]')]
+ const inlineBtns=inlineToc?[...inlineToc.querySelectorAll('[data-inline-sec]')]:[]
+ const ringFill=lateral.querySelector('.px-spy-fill')
+ const countEl=lateral.querySelector('.px-spy-count')
+ const indEl=lateral.querySelector('.px-spy-ind')
  let frame=0
  function update(){
   frame=0
-  let at=0;nodes.forEach((n,i)=>{if(n.getBoundingClientRect().top<=Math.min(innerHeight*.34,230))at=i})
-  buttons.forEach((b,i)=>i===at?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current'))
+  const maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight)
+  const ratio=Math.min(1,Math.max(0,scrollY/maxScroll))
+  barProg.style.transform=`scaleX(${ratio})`
+  let at=0
+  const line=Math.min(innerHeight*.34,230)
+  nodes.forEach((n,i)=>{if(n.getBoundingClientRect().top<=line)at=i})
+  if(nodes.length&&scrollY>=maxScroll-8)at=nodes.length-1
+  const ringRatio=Math.min(1,Math.max(ratio,(at+1)/(nodes.length*3)))
+  if(ringFill)ringFill.style.strokeDashoffset=String(87.96*(1-ringRatio))
+  buttons.forEach((b,i)=>{
+   if(i===at)b.setAttribute('aria-current','location')
+   else b.removeAttribute('aria-current')
+   b.classList.toggle('is-passed',i<at)
+  })
+  inlineBtns.forEach(b=>{
+   if(+b.dataset.inlineSec===at)b.setAttribute('aria-current','location')
+   else b.removeAttribute('aria-current')
+  })
+  if(indEl&&buttons[at]){
+   indEl.style.transform=`translate3d(0,${buttons[at].offsetTop+4}px,0)`
+  }
+  if(countEl)countEl.textContent=`${at+1} / ${nodes.length}`
+  if(secPill){
+   secPill.textContent=labels[at]||''
+   secPill.classList.toggle('is-visible',scrollY>110)
+  }
  }
  const scroll=()=>{if(!frame)frame=requestAnimationFrame(update)}
- window.addEventListener('scroll',scroll,{passive:true});update()
+ window.addEventListener('scroll',scroll,{passive:true})
+ window.addEventListener('resize',scroll,{passive:true})
+ update()
  buttons.forEach((b,i)=>{b.onclick=()=>jumpTo(i)})
+ const jumpRefsBtn=lateral.querySelector('[data-jump-refs]')
+ if(jumpRefsBtn)jumpRefsBtn.onclick=()=>{const idx=nodes.findIndex(n=>n.dataset?.rail==='근거와 출처');if(idx>=0)jumpTo(idx)}
  const copy=async()=>{
-  try{await navigator.clipboard.writeText(location.href);say(location.protocol==='file:'?'이 기기의 파일 주소를 복사했습니다.':'글 주소를 복사했습니다.')}
+  try{await navigator.clipboard.writeText(location.href);say(location.protocol==='file:'?'이 기기의 파일 주소를 복사했어요.':'글 주소를 복사했어요.')}
   catch{say('주소 표시줄에서 이 글의 링크를 복사할 수 있습니다.')}
  }
  lateral.querySelector('[data-cite]').onclick=copy
  main.querySelector('[data-articlelink]').onclick=copy
- return ()=>{window.removeEventListener('scroll',scroll);cancelAnimationFrame(frame);inlineToc?.remove()}
+ return ()=>{
+  window.removeEventListener('scroll',scroll)
+  window.removeEventListener('resize',scroll)
+  cancelAnimationFrame(frame)
+  inlineToc?.remove()
+  if(barProg){barProg.style.transform='scaleX(0)';barProg.hidden=true}
+  if(secPill){secPill.classList.remove('is-visible');secPill.hidden=true}
+ }
 }
 // 절차 글은 순서와 확인 기준을 먼저 보여 주고, 막히는 상황은 증상으로 찾게 합니다.
 function howtoBlock(o){

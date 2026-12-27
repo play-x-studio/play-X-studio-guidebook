@@ -161,7 +161,7 @@ function heroCardHTML(card,idx,total){
    <h2 id="leadtitle">${esc(card.title)}</h2>
    <p>${esc(card.desc)}</p>
    <div class="px-deck-cta-row">
-    ${link('read/'+card.id,esc(card.cta)+icon('arrow-right',17),'px-btn-primary px-deck-cta')}
+    ${link('read/'+card.id,esc(card.cta)+icon('arrow-right',17),'px-btn-secondary px-deck-cta')}
    </div>
    <div class="px-deck-bar">
     <span class="px-deck-count" aria-live="polite" aria-atomic="true"><b>${num}</b> / ${all}</span>
@@ -319,11 +319,56 @@ function survey(){
  const cols=[['웹 기술',10281,[['React',41.5],['Next.js',20.6],['FastAPI',18.5],['Vue.js',17.2],['Svelte',7.8],['Hono',2.8]]],['클라우드와 개발 인프라',10889,[['AWS',41.8],['Vite',28.1],['Cloudflare',24.6],['Firebase',11.1],['Supabase',6.9]]]]
  return `<details class="essay stats"><summary>${icon('list-ordered')}<span>기술별 사용 경험 · Stack Overflow 2026</span>${icon('chevron-down',18)}</summary><p>지난 1년간 해당 기술을 사용했다고 답한 비율입니다. 여러 항목을 선택할 수 있습니다. 위 추천 순서는 각 제작 조건에 따른 편집 판단입니다.</p><div class="charts">${cols.map(([t,n,rows])=>`<div><h3>${t}</h3><small>응답자 ${n.toLocaleString('ko-KR')}명 · 복수 응답</small>${rows.map(([name,x])=>`<div class="barrow"><span>${name}</span><div><i style="width:${x}%"></i></div><b>${x}%</b></div>`).join('')}</div>`).join('')}</div>${refsHTML([['조사 결과와 문항','https://survey.stackoverflow.co/2026/technology/data'],['표본과 조사 방법','https://survey.stackoverflow.co/2026/methodology']])}</details>`
 }
+function homeLearningDashboard(){
+ if(!window.PX_LEARNING_PATH)return ''
+ const sum=window.PX_LEARNING_PATH.summary()
+ if(!sum.total)return ''
+ const signedIn=Boolean(window.PXAccount?.get?.().signedIn)
+ const ratio=Math.min(1,sum.done/sum.total)
+ const dashOffset=(87.96*(1-ratio)).toFixed(2)
+ const next=sum.next
+ const nextCat=next?cat(next.catId):null
+ const nextHref=next?(next.go?.[0]&&item(next.go[0])?'read/'+next.go[0]:'topic/'+next.catId):'topic/basics'
+ const headline=next&&nextCat
+  ?`다음 미션 · ${nextCat.name}`
+  :'모든 필수 러닝패스 미션을 마쳤어요!'
+ const subline=next
+  ?`${next.title}${next.done?' — '+next.done:''}`
+  :'이제 나만의 수업 게임을 게임 분과에 나누거나 심화 단계를 살펴보세요.'
+ return `<section class="px-home-lp" aria-label="내 러닝패스 진도">
+  <div class="px-home-lp-top">
+   <div class="px-home-lp-ring" aria-hidden="true">
+    <svg viewBox="0 0 36 36">
+     <circle class="px-spy-track" cx="18" cy="18" r="14"></circle>
+     <circle class="px-spy-fill" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="${dashOffset}"></circle>
+    </svg>
+    <span class="tabular"><b>${sum.done}</b><small>/${sum.total}</small></span>
+   </div>
+   <div class="px-home-lp-copy">
+    <div class="px-lp-kicker">${icon('route',15)}<span>전체 러닝패스</span><em class="px-lp-sync${signedIn?' is-account':''}">${icon(signedIn?'shield-check':'hard-drive',12)}<span>${signedIn?'계정에 자동 저장':'이 기기에 저장'}</span></em></div>
+    <h2>${esc(headline)}</h2>
+    <p>${esc(subline)}</p>
+   </div>
+   <div class="px-home-lp-cta">
+    ${link(nextHref,`${esc(sum.done?'이어서 하기':'첫 미션 시작')}${icon('arrow-right',16)}`,'px-btn-primary')}
+   </div>
+  </div>
+  <div class="px-home-lp-cats" aria-label="분야별 미션 현황">${sum.categories.map(st=>{
+   const d=cat(st.catId)
+   if(!d)return ''
+   return link('topic/'+d.id,`${groupIcon(d,16)}<span class="px-hlc-name">${esc(d.name)}</span><em class="px-hlc-cnt tabular${st.allDone?' is-done':st.done?' is-part':''}">${st.allDone?icon('check',12):`${st.done}/${st.total}`}</em>`,'px-home-lp-chip')
+  }).join('')}</div>
+ </section>`
+}
 function home(){
- return `<div class="homeHead"><h1>게임 제작 가이드북</h1>${readingMemory.resume()}</div>${startLinks()}${feature()}<section class="section">${subTitle('장면으로 보는 원리',textAction('scenes','시연 모아 보기'))}${picker()}</section><section class="section">${subTitle('상황별 추천',textAction('recommend/0','모든 상황 보기'))}${ranked()}${adoption()}${survey()}</section>`
+ return `<div class="homeHead"><h1>게임 제작 가이드북</h1>${readingMemory.resume()}</div>${homeLearningDashboard()}${startLinks()}${feature()}<section class="section">${subTitle('장면으로 보는 원리',textAction('scenes','시연 모아 보기'))}${picker()}</section><section class="section">${subTitle('상황별 추천',textAction('recommend/0','모든 상황 보기'))}${ranked()}${adoption()}${survey()}</section>`
 }
 function contents(){
- return pageIntro('전체 목차','분야 아래의 세부 주제에서 필요한 글을 바로 열 수 있습니다.')+`<section class="section">${subTitle('게임 분과')}${textAction('division','게임 분과 홈 · 5개 탭 둘러보기')}</section>`+groups.map(([name,a,b])=>`<section class="section">${subTitle(name)}<div class="directory">${cats.slice(a,b).map(c=>`<div>${link('topic/'+c.id,groupIcon(c,20)+c.name+icon('chevron-right',16),'dirhead')}<div>${c.subs.map(([k,s])=>link('topic/'+c.id+'/'+k,s)).join('')}</div></div>`).join('')}</div></section>`).join('')
+ return pageIntro('전체 목차','분야 아래의 세부 주제에서 필요한 글을 바로 열 수 있어요.')+`<section class="section">${subTitle('게임 분과')}${textAction('division','게임 분과 홈 · 5개 탭 둘러보기')}</section>`+groups.map(([name,a,b])=>`<section class="section">${subTitle(name)}<div class="directory">${cats.slice(a,b).map(c=>{
+  const lp=window.PX_LEARNING_PATH?.get?.(c.id)
+  const lpBadge=lp&&lp.total?`<em class="px-lp-nav-badge${lp.allDone?' is-done':lp.done?' is-part':''}">${lp.done}/${lp.total}</em>`:''
+  return `<div>${link('topic/'+c.id,groupIcon(c,20)+c.name+lpBadge+icon('chevron-right',16),'dirhead')}<div>${c.subs.map(([k,s])=>link('topic/'+c.id+'/'+k,s)).join('')}</div></div>`
+ }).join('')}</div></section>`).join('')
 }
 function pathways(){
  return TRACKS.map(([name,lead,ids],i)=>`<section class="track"><div><small>경로 0${i+1}</small><h2>${name}</h2><p>${lead}</p></div><ol>${ids.map((id,n)=>`<li>${link('read/'+id,`<span>${n+1}</span> ${item(id).name} ${icon('chevron-right',16)}`)}</li>`).join('')}</ol></section>`).join('')
@@ -333,5 +378,5 @@ function category(c,group){
 }
 function flow(index=0){
  const [label,title,detail,path]=DATA.routes[index]
- return `<section class="flow"><h2>기록을 어디까지 공유합니까?</h2><div class="tabs" aria-label="공유 범위">${DATA.routes.map(([name],i)=>`<button data-flow="${i}" aria-pressed="${i===index}">${name}</button>`).join('')}</div><div class="flowresult" aria-live="polite"><h3>${title}</h3><p>${detail}</p><div>${path.split(' ').map(id=>link('read/'+id,groupIcon(cat(item(id).cat))+item(id).name)).join(icon('chevron-right',16))}</div></div></section>`
+ return `<section class="flow"><h2>기록을 어디까지 공유할까요?</h2><div class="tabs" aria-label="공유 범위">${DATA.routes.map(([name],i)=>`<button data-flow="${i}" aria-pressed="${i===index}">${name}</button>`).join('')}</div><div class="flowresult" aria-live="polite"><h3>${title}</h3><p>${detail}</p><div>${path.split(' ').map(id=>link('read/'+id,groupIcon(cat(item(id).cat))+item(id).name)).join(icon('chevron-right',16))}</div></div></section>`
 }

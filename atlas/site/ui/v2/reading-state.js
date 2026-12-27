@@ -17,37 +17,91 @@ const progressStore=(()=>{
 })()
 
 const learningPath=window.PX_LEARNING_PATH=(()=>{
- function get(catId){
-  const subs=cat(catId)?.subs||[],slugs=subs.map(s=>s[0])
-  const checked=progressStore.get('lp-'+catId,slugs)
-  const completed=checked.map(i=>slugs[i])
-  const done=completed.length,total=slugs.length
-  const next=subs.find(s=>!completed.includes(s[0]))
-  return {catId,slugs,completed,done,total,percent:total?Math.round(100*done/total):0,next:next?{catId,slug:next[0],title:next[1]}:null}
+ function defOf(catId){
+  const spec=DATA.paths?.[catId]
+  if(spec&&Array.isArray(spec.steps)&&spec.steps.length){
+   const steps=spec.steps.filter(s=>!s.retired)
+   return {catId,h:spec.h||'lp1',lockOrder:Boolean(spec.lockOrder),goal:spec.goal||'',steps}
+  }
+  const c=cat(catId),subs=c?.subs||[]
+  return {
+   catId,h:'lp1',lockOrder:Boolean(c?.steps),goal:c?.lead||'',
+   steps:subs.map((s,i)=>({n:i,id:s[0],title:s[1],done:s[3]||s[2]||'',go:[],slug:s[0],opt:false}))
+  }
  }
- function update(state,completed){
-  const {catId,slugs}=state
-  const indices=slugs.flatMap((slug,i)=>completed.has(slug)?[i]:[])
-  if(slugs.length&&progressStore.set('lp-'+catId,slugs,indices)){
-   window.dispatchEvent(new CustomEvent('px:lp-change',{detail:{catId}}))
+ function readNums(catId,h,maxN){
+  if(window.PXAccount?.ownsProgress?.()===false)return []
+  const d=readStore('progress',null)
+  const cur=d&&d.v===1&&d.items&&typeof d.items==='object'?d.items['lp-'+catId]:null
+  if(!cur||cur.h!==h||!Array.isArray(cur.c))return []
+  return cur.c.filter(n=>Number.isInteger(n)&&n>=0&&n<=maxN)
+ }
+ function writeNums(catId,h,nums){
+  if(window.PXAccount?.ownsProgress?.()===false)return false
+  const raw=readStore('progress',null)
+  const d=raw&&raw.v===1&&raw.items&&typeof raw.items==='object'?raw:{v:1,items:{}}
+  const prev=d.items['lp-'+catId]
+  const before=prev&&prev.h===h&&Array.isArray(prev.c)?prev.c:[]
+  const entry={h,c:[...new Set(nums)].filter(n=>Number.isInteger(n)&&n>=0&&n<=500).sort((a,b)=>a-b)}
+  d.items['lp-'+catId]=entry
+  if(!saveStore('progress',d))return false
+  window.PXAccount?.queueProgress?.('lp-'+catId,entry,before)
+  return true
+ }
+ function get(catId){
+  const def=defOf(catId)
+  const maxN=def.steps.reduce((m,s)=>Math.max(m,s.n),0)
+  const checkedSet=new Set(readNums(catId,def.h,maxN))
+  const steps=def.steps.map(s=>({...s,doneState:checkedSet.has(s.n)}))
+  const required=steps.filter(s=>!s.opt)
+  const optional=steps.filter(s=>s.opt)
+  const completed=steps.filter(s=>s.doneState).map(s=>s.id)
+  const reqDone=required.filter(s=>s.doneState).length
+  const optDone=optional.filter(s=>s.doneState).length
+  const total=required.length
+  const next=required.find(s=>!s.doneState)||optional.find(s=>!s.doneState)||null
+  return {
+   catId,h:def.h,lockOrder:def.lockOrder,goal:def.goal,
+   slugs:steps.map(s=>s.id),steps,required,optional,completed,
+   done:reqDone,total,optDone,optTotal:optional.length,
+   allDone:total>0&&reqDone===total,
+   next:next?{catId,id:next.id,slug:next.slug||next.id,title:next.title,done:next.done,go:next.go||[]}:null
+  }
+ }
+ function toggle(catId,stepId,forceDone){
+  const state=get(catId)
+  const target=state.steps.find(s=>s.id===stepId||s.slug===stepId)
+  if(!target)return state
+  const nums=new Set(state.steps.filter(s=>s.doneState).map(s=>s.n))
+  const nextDone=forceDone??!nums.has(target.n)
+  if(nextDone===nums.has(target.n))return state
+  if(nextDone)nums.add(target.n)
+  else nums.delete(target.n)
+  if(writeNums(catId,state.h,[...nums])){
+   window.dispatchEvent(new CustomEvent('px:lp-change',{detail:{catId,stepId:target.id,done:nextDone}}))
   }
   return get(catId)
  }
- function toggle(catId,slug,forceDone){
-  const state=get(catId),completed=new Set(state.completed)
-  if(!state.slugs.includes(slug))return state
-  const done=forceDone??!completed.has(slug)
-  if(done===completed.has(slug))return state
-  if(done)completed.add(slug)
-  else completed.delete(slug)
-  return update(state,completed)
+ function reset(catId){
+  const state=get(catId)
+  if(writeNums(catId,state.h,[])){
+   window.dispatchEvent(new CustomEvent('px:lp-change',{detail:{catId,reset:true}}))
+  }
+  return get(catId)
  }
  function summary(){
   const categories=cats.map(c=>get(c.id))
   const done=categories.reduce((n,c)=>n+c.done,0),total=categories.reduce((n,c)=>n+c.total,0)
-  return {categories,done,total,percent:total?Math.round(100*done/total):0,next:categories.find(c=>c.next)?.next??null}
+  const optDone=categories.reduce((n,c)=>n+c.optDone,0),optTotal=categories.reduce((n,c)=>n+c.optTotal,0)
+  const raw=readStore('progress',null)
+  const usedSlots=raw&&raw.items?Object.keys(raw.items).length:0
+  return {
+   categories,done,total,optDone,optTotal,
+   remainingSlots:Math.max(0,300-usedSlots),
+   next:categories.find(c=>c.next)?.next??null
+  }
  }
- return {get,toggle,reset:catId=>update(get(catId),new Set()),summary}
+ return {get,toggle,reset,summary}
 })()
 const readingMemory=(()=>{
  const visits=new Map()

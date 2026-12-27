@@ -39,7 +39,7 @@ function deviceSketch(i){
 }
 function appDelivery(o){
  if(o.cat!=='platform')return ''
- return `<section class="publish appGuide fieldcase" data-rail="설치 방식" data-target="${getMode(o.id)}"><h2>같은 지도를 어디에서 엽니까?</h2><div class="tabs">${deliveryModes.map(([s],i)=>`<button data-device-pick="${i}">${s}</button>`).join('')}</div><div class="deviceAnswer" aria-live="polite"></div></section>`
+ return `<section class="publish appGuide fieldcase" data-rail="설치 방식" data-target="${getMode(o.id)}"><h2>같은 지도를 어디에서 여나요?</h2><div class="tabs">${deliveryModes.map(([s],i)=>`<button data-device-pick="${i}">${s}</button>`).join('')}</div><div class="deviceAnswer" aria-live="polite"></div></section>`
 }
 function mountAppDelivery(){
  const host=main.querySelector('.appGuide')
