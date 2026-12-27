@@ -143,7 +143,7 @@ export async function mediaUpload(context, opts = {}) {
   try {
     await bucket.put(r2Key, bytes, {
       httpMetadata: { contentType: mime },
-      customMetadata: { attachmentId: id, uploaderId: auth.row.user_id }
+      customMetadata: { attachmentId: id }
     })
   } catch {
     return fail(502, 'storage_error', '파일 저장소에 업로드하지 못했습니다.')
@@ -214,6 +214,7 @@ async function getMedia(context, opts = {}) {
     if (row.status === 'pending') {
       if (!isUploader && !isMod) return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
     } else if (row.status === 'attached') {
+      if (viewerRank < row.board_read_min_rank) return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
       const readable = row.post_status === 'published' && viewerRank >= (row.board_read_min_rank ?? 0)
       if (!readable && !isUploader && auth.row.user_id !== row.post_author_id && !isMod) {
         return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
@@ -259,7 +260,9 @@ async function deleteMedia(context, opts = {}) {
   if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
 
   try {
-    const row = await db.prepare('SELECT id, uploader_id, r2_key, status FROM post_attachments WHERE id = ?1').bind(id).first()
+    const row = await db.prepare(`SELECT a.id, a.uploader_id, a.r2_key, a.status FROM post_attachments a
+      LEFT JOIN posts p ON p.id=a.post_id LEFT JOIN boards b ON b.id=p.board_id
+      WHERE a.id=?1 AND coalesce(b.read_min_rank,0)<=?2`).bind(id,auth.row.role_rank).first()
     if (!row || row.status === 'deleted') return fail(404, 'not_found', '첨부파일을 찾을 수 없습니다.')
 
     const isUploader = row.uploader_id === auth.row.user_id

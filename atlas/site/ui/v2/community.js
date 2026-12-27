@@ -1,7 +1,7 @@
 'use strict'
 // 커뮤니티 게시판 · 글쓰기 · 댓글 · R2 사진/파일 첨부 지연 로드 모듈 (scripts/community.js)
 window.PX_COMMUNITY=(()=>{
- const KNOWN_BOARDS=['notice','free','showcase','tips']
+ const KNOWN_BOARDS=['notice','free','showcase','tips','studio']
  const REPORT_REASONS=[['spam','스팸·광고'],['abuse','비방·욕설'],['privacy','개인정보 노출'],['copyright','저작권 침해'],['other','기타']]
  let boardsCache=[]
  let listQuery=''
@@ -157,6 +157,7 @@ window.PX_COMMUNITY=(()=>{
    ?`<p class="px-cm-muted">댓글 작성이 잠긴 게시글입니다.</p>`
    :st.signedIn
     ?`<form class="px-cm-comment-form" data-cm-comment-form>
+      ${post.boardId==='studio'?'<p class="px-cm-muted">댓글도 탈퇴 후 계속 보관합니다. 개인정보는 적지 마십시오.</p>':''}
       ${replyTo?`<div class="px-cm-reply-banner"><span>${esc(replyTo.nick)}님 댓글에 답글 작성 중</span><button type="button" class="px-cm-text-btn" data-cm-clear-reply>취소</button></div>`:''}
       <textarea name="content" class="px-cm-textarea" rows="3" maxlength="2000" required aria-label="댓글 내용" placeholder="따뜻하고 도움이 되는 댓글을 남겨 주십시오."></textarea>
       <div class="px-turnstile-slot" data-turnstile-slot="comment_create"></div>
@@ -230,6 +231,7 @@ window.PX_COMMUNITY=(()=>{
     <label class="px-mp-field"><span>게시판</span><select name="boardId" class="px-cm-select"${isEdit?' disabled':''}>${writable.map(b=>`<option value="${esc(b.id)}"${b.id===selectedBoard?' selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
     <label class="px-mp-field"><span>태그 (쉼표 구분, 최대 5개)</span><input type="text" name="tags" class="px-cm-input" value="${esc((existing?.tags||[]).join(', '))}" maxlength="140" placeholder="예: Phaser, 초등수학, 2D"></label>
    </div>
+   <p class="px-cm-muted" data-studio-notice role="note"${selectedBoard==='studio'?'':' hidden'}>분과 자료실의 글과 첨부파일은 탈퇴 후에도 기한 없이 보관합니다. 개인정보를 제외하고 분과에서 함께 사용할 수 있는 자료만 올려 주십시오.</p>
    <label class="px-mp-field"><span>제목</span><input type="text" name="title" class="px-cm-input" required minlength="2" maxlength="120" value="${esc(existing?.title||'')}" placeholder="제목을 입력해 주십시오."></label>
    <label class="px-mp-field"><span>내용</span><textarea name="content" class="px-cm-textarea" rows="10" required maxlength="20000" placeholder="내용을 입력해 주십시오.">${esc(existing?.content||'')}</textarea></label>
    <div class="px-cm-upload-box">
@@ -307,6 +309,10 @@ window.PX_COMMUNITY=(()=>{
   }
 
   const onChange=async e=>{
+   if(e.target.matches('select[name="boardId"]')){
+    root.querySelector('[data-studio-notice]').hidden=e.target.value!=='studio'
+    return
+   }
    const input=e.target.closest('[data-cm-file-input]')
    if(!input||!input.files?.[0])return
    const file=input.files[0]

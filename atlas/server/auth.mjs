@@ -491,7 +491,7 @@ function validateProgress(raw) {
   return out
 }
 
-export const POLICY_VERSION = '2026-12-27'
+export const POLICY_VERSION = '2026-12-27.2'
 export async function masterSlot(env, email) {
   if (env.MASTER_EMAILS === undefined) {
     const digest = await sha256B64u('play-x:master:' + normalizeEmail(email))
@@ -993,10 +993,13 @@ export async function authDeleteAccount(context, opts = {}) {
         (SELECT count(*) FROM reports WHERE reporter_id = ?1) AS cnt
     `).bind(session.row.user_id).first()
 
+    // 같은 일괄 처리에서 정리 대상만 대기열에 넣고 연결을 해제합니다.
+    const removable = `uploader_id=?1 AND NOT EXISTS
+      (SELECT 1 FROM studio_material_files f WHERE f.id=post_attachments.id)`
     const cleanup = [
-      db.prepare('INSERT OR IGNORE INTO media_removals(r2_key) SELECT r2_key FROM post_attachments WHERE uploader_id=?1')
+      db.prepare(`INSERT OR IGNORE INTO media_removals(r2_key) SELECT r2_key FROM post_attachments WHERE ${removable}`)
         .bind(session.row.user_id),
-      db.prepare('DELETE FROM post_attachments WHERE uploader_id=?1').bind(session.row.user_id),
+      db.prepare(`DELETE FROM post_attachments WHERE ${removable}`).bind(session.row.user_id),
       db.prepare('DELETE FROM memberships WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM user_sessions WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM user_state WHERE user_id=?1').bind(session.row.user_id),
@@ -1033,11 +1036,14 @@ export async function authDeleteAccount(context, opts = {}) {
 export async function purgeRemovedMedia(env) {
   if (!env.MEDIA_BUCKET) return
   const db = env.APP_DB
-  const rows = await db.prepare('SELECT r2_key FROM media_removals ORDER BY rowid LIMIT ?1').bind(16).all()
+  const rows = await db.prepare(`SELECT q.r2_key, EXISTS(
+    SELECT 1 FROM post_attachments a WHERE a.r2_key=q.r2_key
+  ) AS linked FROM media_removals q ORDER BY q.rowid LIMIT ?1`).bind(16).all()
   const done = []
-  for (const {r2_key} of rows.results) {
+  for (const {r2_key,linked} of rows.results) {
     try {
-      await env.MEDIA_BUCKET.delete(r2_key)
+      // 오래된 재시도 항목이 남아도 현재 참조가 있는 파일은 건드리지 않습니다.
+      if (!linked) await env.MEDIA_BUCKET.delete(r2_key)
       done.push(db.prepare('DELETE FROM media_removals WHERE r2_key=?1').bind(r2_key))
     } catch {
       await db.prepare('UPDATE media_removals SET attempts=attempts+1 WHERE r2_key=?1').bind(r2_key).run()

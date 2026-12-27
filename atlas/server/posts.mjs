@@ -159,12 +159,13 @@ function formatComment(row, viewerIsMod = false) {
 function canReadPost(postRow, auth) {
   if (!postRow || postRow.status === 'deleted') return false
   const viewerRank = auth?.row?.role_rank ?? 0
+  if (viewerRank < (postRow.board_read_min_rank ?? 0)) return false
   const isAuthor = Boolean(auth && auth.row.user_id === postRow.author_id)
   const isMod = hasPermission(auth, 'post:moderate')
   if (postRow.status === 'draft' || postRow.status === 'hidden') {
     return isAuthor || isMod
   }
-  return viewerRank >= (postRow.board_read_min_rank ?? 0) || isAuthor || isMod
+  return true
 }
 
 async function loadPostRow(db, postId) {
@@ -502,7 +503,7 @@ async function updatePost(context, opts = {}) {
 
   try {
     const existing = await loadPostRow(db, postId)
-    if (!existing || existing.status === 'deleted') return fail(404, 'not_found', '게시글을 찾을 수 없습니다.')
+    if (!canReadPost(existing,auth)) return fail(404, 'not_found', '게시글을 찾을 수 없습니다.')
 
     const isAuthor = existing.author_id === auth.row.user_id
     const canEditOwn = isAuthor && hasPermission(auth, 'post:edit_own')
@@ -652,7 +653,7 @@ async function deletePost(context, opts = {}) {
 
   try {
     const existing = await loadPostRow(db, postId)
-    if (!existing || existing.status === 'deleted') return fail(404, 'not_found', '게시글을 찾을 수 없습니다.')
+    if (!canReadPost(existing,auth)) return fail(404, 'not_found', '게시글을 찾을 수 없습니다.')
 
     const isAuthor = existing.author_id === auth.row.user_id
     const canDeleteOwn = isAuthor && hasPermission(auth, 'post:delete_own')
@@ -853,7 +854,9 @@ async function updateComment(context, opts = {}) {
       JOIN users u ON u.id = c.author_id
       WHERE c.id = ?1 AND c.post_id = ?2
     `).bind(commentId, postId).first()
-    if (!existing || existing.status === 'deleted') return fail(404, 'not_found', '댓글을 찾을 수 없습니다.')
+    if (!existing || existing.status === 'deleted' || !canReadPost(await loadPostRow(db,postId),auth)) {
+      return fail(404, 'not_found', '댓글을 찾을 수 없습니다.')
+    }
 
     const isAuthor = existing.author_id === auth.row.user_id
     const canEditOwn = isAuthor && hasPermission(auth, 'comment:edit_own')
@@ -922,7 +925,9 @@ async function deleteComment(context, opts = {}) {
   try {
     const existing = await db.prepare('SELECT id, post_id, author_id, status FROM comments WHERE id = ?1 AND post_id = ?2')
       .bind(commentId, postId).first()
-    if (!existing || existing.status === 'deleted') return fail(404, 'not_found', '댓글을 찾을 수 없습니다.')
+    if (!existing || existing.status === 'deleted' || !canReadPost(await loadPostRow(db,postId),auth)) {
+      return fail(404, 'not_found', '댓글을 찾을 수 없습니다.')
+    }
 
     const isAuthor = existing.author_id === auth.row.user_id
     const canDeleteOwn = isAuthor && hasPermission(auth, 'comment:delete_own')

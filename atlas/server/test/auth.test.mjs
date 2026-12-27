@@ -34,6 +34,7 @@ class FakeD1 {
     this.db.exec(appMigration2)
     this.db.exec(readFileSync(new URL('../../../migrations/app/0003_membership.sql', import.meta.url),'utf8'))
     this.db.exec(readFileSync(new URL('../../../migrations/app/0004_studio_grades.sql', import.meta.url),'utf8'))
+    this.db.exec(readFileSync(new URL('../../../migrations/app/0005_studio_materials.sql', import.meta.url),'utf8'))
   }
   prepare(sql) {
     return {
