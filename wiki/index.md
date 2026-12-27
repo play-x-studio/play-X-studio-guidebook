@@ -9,7 +9,7 @@
 - [responsive.md](design/responsive.md) — 3축 반응형(폭·높이/방향·컨테이너)·정본 치수·가로/태블릿/전자칠판·필수 8케이스
 - [motion.md](design/motion.md) — 잔상 0% GPU 단일 패널 전환 및 `prefers-reduced-motion` 규약
 - [a11y.md](design/a11y.md) — WCAG 2.2 AA 대비·320px 리플로와 200% 확대 독립 검사·표 열 이름·키보드/ARIA
-- [landing.md](design/landing.md) — (제안) School-X · Play-X Studio 분과 랜딩 PRD, Google 가입과 승인·최초 설정·관리자 화면
+- [landing.md](design/landing.md) — (제안) School-X 연구회 › Play-X Studio 분과 랜딩 PRD v2, 카드 6장과 조작 시안, Google 가입·승인·최초 설정
 - [landing-policy.md](design/landing-policy.md) — (제안) 가입 전 안내, 처리 항목별 보관·파기와 약관·방침 검토
 - [ui-atlas.md](design/ui-atlas.md) — 화면 용어 도감 PRD: 화면 넷·그림 규칙·합격 기준
 
