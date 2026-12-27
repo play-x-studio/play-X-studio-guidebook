@@ -30,6 +30,7 @@ code_refs:
 - 운영 `play-x-community`와 프리뷰 `play-x-community-preview`를 `APP_DB`로 바인딩하여 챗봇 전용 `CHAT_DB`(`play-x-chat`)와 분리합니다.
 - 스키마는 `migrations/app/0001_community_core.sql`(역할 4단계·권한 20종·회원·세션·관리자·감사 로그·게시판·게시글·댓글·반응·신고)과 `migrations/app/0002_auth_unified_and_attachments.sql`(프로필/아바타·`user_state`·R2 `post_attachments`)로 관리합니다.
 - `0003_membership.sql`은 신청·심사·동의·수준 선택 시각과 두 운영자 등록부를 추가합니다. [가입과 접근 조건](membership.md)은 신규 가입과 기존 회원 전환 모두에 적용합니다.
+- `0004_studio_grades.sql`은 운영자 예약, 게스트·분과원·관리자 권한 정의와 관리자별 기능 및 등급 변경 트리거를 추가합니다.
 - 본인 확인과 가입 신청을 분리합니다. 새 Google 계정으로 로그인한 것만으로는 회원을 만들지 않습니다. 과거 세션과 학습 수준만으로는 회원 자원을 열 수 없습니다.
 
 ## 2. 서버 엔드포인트 (`functions/api/*`)
@@ -40,7 +41,8 @@ code_refs:
 | `/api/auth/me` | GET | 본인 상태 | 공개 화면은 `?summary=1`을 사용합니다. 회원의 학습 기록과 프로필은 가이드에서만 요청합니다. |
 | `/api/membership/apply`, `cancel`, `continue` | POST | 본인 신청·취소·승인 후 진입 | 현재 동의 문서 버전, 상태, 제한 세션 |
 | `/api/onboarding/level` | POST | 전문가 선택과 세션 교체 | 승인 회원의 첫 선택 시각 보존 |
-| `/api/admin/members`, `/:id`, `/:id/decision` | GET, POST | 목록·상세·심사·정지·해제 | 마스터 등록, 권한, 상태 버전, 결정 ID, 감사 기록 |
+| `/api/admin/members`, `/:id`, `/:id/decision` | GET, POST | 목록·상세·심사·정지·해제 | 마스터 또는 위임 기능 확인, 상태 버전, 결정 ID, 감사 기록 |
+| `/api/admin/members/:id/grade` | POST | 승인 회원 등급 및 관리자 기능 지정 | 두 마스터만 가능. 기존 사용자 세션은 종료하고 최초 설정은 보존 |
 | `/api/auth/profile`, `/api/auth/sync` | PATCH, PUT | 프로필과 학습 동기화 | 수준 변경 불가, 직함과 역할 분리 |
 | `/api/auth/logout`, `/api/auth/account` | POST, DELETE | 로그아웃 및 회원 탈퇴 | 세션 폐기, 회원·학습 정보 삭제, 활동이 있으면 탈퇴 처리, 파일 삭제 재시도 |
 | `/api/posts/boards`, `/api/posts`, `/api/posts/:id` | `GET`/`POST`/`PATCH`/`DELETE` | 게시판 목록·글쓰기·수정·삭제 | 게시판 최소 등급(`write_min_rank`)·RBAC 검사, Turnstile(`post_create`), 운영자 조치 시 `admin_audit_logs` 기록 |

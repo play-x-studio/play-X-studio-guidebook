@@ -138,10 +138,10 @@ const screens={
  loading:()=>message('이용 상태를 확인하고 있습니다','잠시만 기다려 주십시오.'),
  unavailable:()=>message('로그인을 잠시 이용할 수 없습니다','잠시 후 다시 시도해 주십시오.',actions(act('refresh','다시 확인하기'),contact)),
  apply:()=>message('분과 가입을 신청합니다','본인의 Google 계정으로 신청합니다. 분과 운영자가 승인한 뒤 가이드북을 이용할 수 있습니다.',
-   info('계정을 확인하기 전에','신청자 구분에 Google 계정 식별자와 확인된 이메일을 사용합니다. 신청 전 임시 정보는 10분간 유효합니다.')+policies+actions(google('apply','Google 계정으로 계속하기'),link('login','이미 신청했다면 로그인'))),
+   info('계정을 확인하기 전에','신청자 구분에 Google 계정 식별자와 확인된 이메일을 사용합니다. 임시 정보는 10분 후 만료됩니다. 기존 회원도 같은 Google 계정으로 한 번 신청하면 보관함과 진도가 유지됩니다.')+policies+actions(google('apply','Google 계정으로 계속하기'),link('login','이미 신청했다면 로그인'))),
  login:()=>message('로그인','가입을 신청할 때 사용한 Google 계정을 선택해 주십시오. 로그인만으로 신청이 접수되지는 않습니다.',
    info('본인 확인','Google 계정 식별자와 확인된 이메일을 사용합니다. 미가입자의 임시 정보는 10분간 유효합니다.')+policies+actions(google('login','Google 계정으로 로그인'),link('apply','처음이라면 가입 신청하기'),contact)),
- none:()=>message('신청 내역이 없습니다',account+' 계정으로 새로 신청할 수 있습니다.',actions(link('confirm','가입 신청하기','primary'),act('switch','다른 계정 선택',''))),
+ none:()=>message('가입 신청이 필요합니다',account+' 계정으로 신청해 주십시오. 기존 회원의 보관함과 진도는 유지됩니다.',actions(link('confirm','가입 신청하기','primary'),act('switch','다른 계정 선택',''))),
  confirm:()=>message('신청 내용을 확인해 주십시오','아직 신청 전입니다. 분과 운영자가 아래 정보를 확인합니다.',
    info(account,'Google 계정 식별자와 확인된 이메일, 신청 시각, 동의 기록을 가입 심사와 계정 관리에 사용합니다. 대기 중에는 30일, 반려 시 14일, 승인 시 탈퇴까지 보관합니다. 동의를 거부할 수 있으며 이 경우 가입 신청은 어렵습니다.')+policies+
    '<label><input type="checkbox" id="agree">[필수] 이용약관에 동의합니다.</label><label><input type="checkbox" id="privacy">[필수] 개인정보 수집·이용에 동의합니다.</label>'+

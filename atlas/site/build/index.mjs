@@ -256,6 +256,7 @@ const baseCss=['style','edition','reading'].map(f=>read('site/ui/'+f+'.css')).jo
 const viewsCss=include('site/ui/v2/concepts.css','')
 const demosCss=read('site/ui/optics.css')
 const shellCss=include('site/ui/v2/shell.css','')
+const adminCss=read('site/ui/v2/admin.css')
 const componentsCss=include('site/ui/v2/components.css','')+'\n'+read('site/ui/v2/chat.css')
 const indexTemplate=read('site/ui/index.html')
 const notFoundTemplate=read('site/ui/not-found.html')
@@ -268,7 +269,7 @@ if(release){
  for(const name of LANDING_MEDIA)copy('site/media/landing/'+name+'.webp','landing/'+name+'.webp')
 }
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,communityJs,optics,conceptJs,shellCss,componentsCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
+const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,communityJs,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')
@@ -276,7 +277,7 @@ const assetHashes=[
  ...['images','models','engines','licenses',...(release?['landing']:[])].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
  ...['scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/community.js',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
 ]
-const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,communityJs,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
+const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,communityJs,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,adminCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
 const index={DATA:data,ART:art,SOURCES:widths,ICONS:icons,BRAND_ICONS,PX_VERSION:version,PX_RELEASE:release}
 write('scripts/catalog.js','Object.assign(window,'+JSON.stringify(index)+')')
 const layerOrder='@layer reset, tokens, base, shell, components, views, demos;'
@@ -284,6 +285,7 @@ const fontFace='@font-face{font-family:"PX Guide";src:url(../fonts/ui.woff2?v='+
 const baseLayer='body{font-synthesis-weight:none}'
 const inputLayer='input,textarea,select,input::placeholder,textarea::placeholder,.chatLog{font-family:var(--px-font-input)}'
 const styles=`${layerOrder}\n${fontFace}\n@layer tokens{\n${tokensCss}\n}\n@layer base{\n${baseLayer}\n${baseCss}\n}\n@layer shell{\n${shellCss}\n}\n@layer components{\n${componentsCss}\n${inputLayer}\n}\n@layer views{\n${viewsCss}\n}\n@layer demos{\n${demosCss}\n}`
+write('styles/admin.css',transformSync(layerOrder+'@layer components{'+adminCss+'}',{loader:'css',minify:true,charset:'utf8'}).code)
 write('styles/guide.css',transformSync(styles,{loader:'css',minify:true,charset:'utf8'}).code)
 const fontPreload='<link rel="preload" as="font" type="font/woff2" href="fonts/ui.woff2?v='+fontHash+'" crossorigin>'
 const tags=['catalog','reader'].map(k=>'<script src="scripts/'+k+'.js?v='+version+'" defer></script>').join('')

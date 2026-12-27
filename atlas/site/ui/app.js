@@ -165,7 +165,10 @@ async function render(){
   if(key==='errors')await termsReady().catch(()=>null)
   if(key==='sources')await Promise.all([PX_LOAD.script('scripts/refs.js'),termsReady().catch(()=>null),lexiconReady().catch(()=>null)])
   if(key==='errors'&&!missing&&!window.PX_ERRORS)await PX_LOAD.script('scripts/errors.js')
-  if(key==='mypage'&&!missing&&!window.PX_MYPAGE)await PX_LOAD.script('scripts/mypage.js')
+  if(key==='mypage'&&!missing)await Promise.all([
+   !window.PX_MYPAGE&&PX_LOAD.script('scripts/mypage.js'),
+   x==='admin'&&PX_LOAD.style('styles/admin.css')
+  ])
   if(key==='community'&&!missing&&!window.PX_COMMUNITY)await PX_LOAD.script('scripts/community.js')
  }catch(err){fault=true}
  if(cycle!==revision)return

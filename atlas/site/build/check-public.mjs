@@ -69,7 +69,7 @@ for (const bg of ['silk', 'night', 'tall', 'tall-night']) {
 }
 const FORBIDDEN_PUBLIC_REFS = [
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/chat-index.js', 'scripts/mypage.js', 'scripts/community.js',
-  'scripts/ui-', 'styles/guide.css', 'entries/', 'models/cat.glb', 'chat/',
+  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'entries/', 'models/cat.glb', 'chat/',
   '/api/ask', '/api/find', '/api/posts', '/api/media', '/api/admin',
   '/api/auth/register', '/api/auth/login', '__PX_GUIDE_TOKEN__',
   'landing-v2', 'landing-v3', 'preview.html', 'design-lab.html'
@@ -162,6 +162,9 @@ assert(uiFontSize <= 360000, 'fonts/ui.woff2 크기 상한 초과: ' + uiFontSiz
 // 5. ADR-0007 성능 예산 및 초기 카탈로그 허용 키 검사
 const catalogBuf = readFileSync(join(root, 'scripts/catalog.js'))
 const readerBuf = readFileSync(join(root, 'scripts/reader.js'))
+const adminCss = read('styles/admin.css')
+assert(adminCss.includes('.px-adm-panel') && !guideCss.includes('.px-adm-panel'), '관리자 화면 전용 스타일 분리 누락')
+assert(gzipSync(Buffer.from(adminCss), {level: 9}).length <= 5 * 1024, 'styles/admin.css gzip 상한(5KB) 초과')
 const cssBuf = readFileSync(join(root, 'styles/guide.css'))
 const catalogGz = gzipSync(catalogBuf, { level: 9 }).length
 const initJsGz = catalogGz + gzipSync(readerBuf, { level: 9 }).length
@@ -181,7 +184,7 @@ for (const ch of DATA.items) {
 
 const expected = new Set([
   'index.html', 'landing.js', 'landing.css', 'guide/index.html', '404.html', 'privacy.html', 'terms.html',
-  'robots.txt', '_headers', '_routes.json', 'styles/guide.css',
+  'robots.txt', '_headers', '_routes.json', 'styles/guide.css', 'styles/admin.css',
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png',
   'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js',
