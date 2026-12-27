@@ -138,6 +138,8 @@ const mascot = async p => {
   const state = () => p.evaluate(() => { const { live, frame, y, name } = PXPet.debug(); return { live, frame, y, name } })
   const a = await state()
   assert(a.live, '고양이 3D 모형을 표시하지 못했습니다.')
+  // frame은 동작별 시각입니다. 측정 중 자율 산책이 시작되어 0으로 돌아가지 않게 합니다.
+  await p.evaluate(() => PXPet.hold(6e4))
   await p.waitForFunction(t => PXPet.debug().frame > t + .2, a.frame)
   await p.focus('#pet .petHit'); await p.keyboard.press('Shift+F10')
   await p.click('#petMenu [data-act=still]')
@@ -145,8 +147,10 @@ const mascot = async p => {
   const b = await state(); await p.waitForTimeout(400)
   assert.equal((await state()).frame, b.frame, '가만히 있기에도 고양이가 움직입니다.')
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('px-guide-chat')).petStill), true)
+  await p.evaluate(() => PXPet.hold(6e4))
   await p.focus('#pet .petHit'); await p.keyboard.press('Shift+F10')
   await p.click('#petMenu [data-act=still]')
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('px-guide-chat')).petStill), false)
   await p.waitForFunction(t => PXPet.debug().frame > t + .2, b.frame)
 }
 

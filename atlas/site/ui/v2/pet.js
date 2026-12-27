@@ -79,7 +79,7 @@ window.PXPet=(()=>{
   H=SIZES[kind()][S.settings.petSize]||SIZES[kind()].m;const tall=slot?46:H,px=Math.round(tall*VIEW),dpr=Math.max(1,devicePixelRatio||1)
   // 한 단계 크게 그려 줄이면 윤곽과 수염처럼 가는 선이 또렷해집니다.
   ratio=clamp([dpr<1.5?2:dpr*1.34,dpr<1.5?1.5:dpr,Math.max(1,dpr*.75),1][tier],1,Math.max(1,1180/px));FOOT=pet?.ground??.18
-  const key=px+'/'+ratio+!!pet;if(key!==drawn){drawn=key;box.style.setProperty('--pet',tall+'px');box.style.setProperty('--foot',FOOT);canvas.style.width=canvas.style.height=still.style.width=still.style.height=px+'px';pet?.resize(px,ratio)}
+  const key=px+'/'+ratio+!!pet;if(key!==drawn){drawn=key;stillFrame='';box.style.setProperty('--pet',tall+'px');box.style.setProperty('--foot',FOOT);canvas.style.width=canvas.style.height=still.style.width=still.style.height=px+'px';pet?.resize(px,ratio)}
   const s=H*HOUSE;for(const n of [house,front])n.style.width=n.style.height=s+'px';shade.style.width=s+'px';shade.style.height=s*.2+'px';if(!hut.hold&&!hut.fall)hutRest();sides=null
   const authBlocked=document.body.classList.contains('px-admin')||document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked')
   shade.hidden=house.hidden=!housed()||document.body.classList.contains('gate-open')||authBlocked;fx?.resize(Math.round(H*5),Math.round(H*4.2),Math.min(2,dpr))
@@ -137,7 +137,8 @@ window.PXPet=(()=>{
   const last=()=>Y<low-H*.5?walkTo(X,Y,gait==='dash'?'trot':gait,done):done?.(),over=()=>walkTo(X,Y<low-H*.5?low:Y,gait==='walk'?'trot':gait,last);y<low-H*.5?walkTo(x,low,'trot',over):over()
  }
  /** 멈춘 채로 자세만 갖춥니다. */
- function settle(n){if(!pet){ghost.name=n;return}const m=pet.motion;m.still=false;m.play(n);for(let i=0;i<70;i++)m.advance(1/60);m.still=motionless()}
+ let stillFrame='',slowFrames=0
+ function settle(n){stillFrame='';if(!pet){ghost.name=n;return}const m=pet.motion;m.still=false;m.play(n);for(let i=0;i<70;i++)m.advance(1/60);m.still=motionless()}
 
  /* ── 집 끌기: 매달려 흔들리고, 놓으면 쿵 내려앉아 출렁입니다 ── */
  const inHut=()=>mode==='home'&&!fly
@@ -343,7 +344,14 @@ window.PXPet=(()=>{
   if(stroke>0){stroke-=step;if(name()!=='purr'&&(name()==='idle'||name()==='listen'||PLAYFUL())&&!motionless())act().play('purr');if(stroke<=0&&name()==='purr')act().play(mode==='home'?'nestle':['adore','heart','giggle'][Math.random()*3|0])}
   const m=act();m.s.swing=inHut()?hut.r:pend.a;m.s.pull=pend.pull
   if(bug)aim(bug.x,bug.y,1);flyBug(dt)
-  if(pet){m.still=motionless()&&!drag;pet.frame(dt,moved,slot?0:Math.min(.32,z/H))}else{ghost.advance(motionless()?0:dt);spriteFrame()}
+  if(pet){
+   m.still=motionless()&&!drag
+   // 정지 중 목차 이동과 스크롤은 위치만 바꿉니다. 자세나 캔버스가 바뀌면 다시 그립니다.
+   const lift=slot?0:Math.min(.32,z/H)
+   const key=m.still?[drawn,tier,m.name,m.t,lift].join('/'):''
+   if(!key||stillFrame!==key)pet.frame(dt,moved,lift)
+   stillFrame=key
+  }else{ghost.advance(motionless()?0:dt);spriteFrame()}
   // 오래 자리를 비우면 자는 자세에서 그리기를 멈춥니다. 손을 대면 다시 움직입니다.
   const away=!drag&&!fly&&!go&&(asleep&&t-active>21e4||mode==='home'&&t-active>3e5&&name()==='nestdoze'&&act().t>3&&act().t<4)
   if(!away)effects();if(!mew.hidden&&t>mewUntil)mew.hidden=true;put();paint(step)
@@ -359,7 +367,14 @@ window.PXPet=(()=>{
  }
  /** 느리면 한 단계씩 낮추고, 여유가 돌아오면 다시 올립니다. 낮춘 채로 굳지 않습니다. */
  function pace(raw,busy){
-  if(!pet||!busy||raw>.4)return;if(raw>.034){late+=1;good=0}else{late=Math.max(0,late-.34);good+=raw}
+  if(!pet||motionless()){slowFrames=0;return}
+  // 소프트웨어 렌더러에서 400ms를 넘는 프레임이 계속되면 기존 화질 조절이 작동하지 않습니다.
+  // 탭 복귀나 첫 로드 한 번은 무시하고, 연속으로 느릴 때만 기존 저사양 단계를 적용합니다.
+  slowFrames=raw>.12?slowFrames+1:0
+  if(tier<2&&slowFrames>=3){
+   tier=2;slowFrames=late=good=0;pet.quality(tier);layout();return
+  }
+  if(!busy||raw>.4)return;if(raw>.034){late+=1;good=0}else{late=Math.max(0,late-.34);good+=raw}
   if(late>42&&tier<3){tier++;late=good=0;patience=Math.min(240,patience*1.8);pet.quality(tier);layout()}else if(good>patience&&tier>0){tier--;good=0;pet.quality(tier);layout()}
  }
  function follow(t){perchAt=t;const r=perch.e.isConnected?perch.e.getBoundingClientRect():null,b=bounds();if(!r||!r.width||r.top<b.c-H*.5||r.top>b.d){perch=null;y=clamp(y,-H*.2,innerHeight+H);const {px:X,py:Y}=sideSpot(true);if(!motionless()){if(Math.abs(X-x)<H*2)jumpTo(X,Y,{pre:null,h:H*.3,done:rested});else walkTo(X,Y,'trot',rested)}else{x=X;y=Y}return}y=r.top+2;x=clamp(x,r.left+H*.2,r.right-H*.2)}
