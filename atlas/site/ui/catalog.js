@@ -184,7 +184,7 @@ function feature(){
  const total=HERO_DECK.length
  const idx=((heroDeckIndex%total)+total)%total
  const next1=HERO_DECK[(idx+1)%total],next2=HERO_DECK[(idx+2)%total]
- return `<section class="px-hero-deck cover" aria-roledescription="카드덱" aria-labelledby="leadtitle" tabindex="0">
+ return `<section class="px-hero-deck" aria-roledescription="카드덱" aria-labelledby="leadtitle" tabindex="0">
   <div class="px-deck-stack" aria-hidden="true">
    <div class="px-deck-ghost is-back"><span>${esc(next2.title)}</span></div>
    <div class="px-deck-ghost is-mid"><span>${esc(next1.title)}</span></div>
@@ -324,18 +324,23 @@ function homeLearningDashboard(){
  const sum=window.PX_LEARNING_PATH.summary()
  if(!sum.total)return ''
  const signedIn=Boolean(window.PXAccount?.get?.().signedIn)
+ const streak=window.PX_LEARNING_PATH.getStreak?.()||{run:0,best:0}
+ const badges=window.PX_LEARNING_PATH.getBadges?.()||[]
+ const badgeCount=Array.isArray(badges)?badges.length:Object.keys(badges).length
  const ratio=Math.min(1,sum.done/sum.total)
  const dashOffset=(87.96*(1-ratio)).toFixed(2)
  const next=sum.next
  const nextCat=next?cat(next.catId):null
- const nextHref=next?(next.go?.[0]&&item(next.go[0])?'read/'+next.go[0]:'topic/'+next.catId):'topic/basics'
+ const nextHref=next?'topic/'+next.catId:'topic/basics'
  const headline=next&&nextCat
-  ?`다음 미션 · ${nextCat.name}`
-  :'모든 필수 러닝패스 미션을 마쳤어요!'
+  ?`다음 퀘스트 · ${nextCat.name}`
+  :'모든 필수 퀘스트를 완주했어요!'
  const subline=next
   ?`${next.title}${next.done?' — '+next.done:''}`
-  :'이제 나만의 수업 게임을 게임 분과에 나누거나 심화 단계를 살펴보세요.'
- return `<section class="px-home-lp" aria-label="내 러닝패스 진도">
+  :'이제 나만의 수업 게임을 게임 분과에 나누거나 보너스 단계에 도전해 보세요.'
+ const streakChip=streak.run>0?`<em class="px-lp-sync is-streak">${icon('zap',12)}<span>연속 ${streak.run}일</span></em>`:''
+ const badgeChip=badgeCount>0?`<em class="px-lp-sync is-badge">${icon('trophy',12)}<span>배지 ${badgeCount}</span></em>`:''
+ return `<section class="px-home-lp" aria-label="내 퀘스트 진도">
   <div class="px-home-lp-top">
    <div class="px-home-lp-ring" aria-hidden="true">
     <svg viewBox="0 0 36 36">
@@ -345,15 +350,15 @@ function homeLearningDashboard(){
     <span class="tabular"><b>${sum.done}</b><small>/${sum.total}</small></span>
    </div>
    <div class="px-home-lp-copy">
-    <div class="px-lp-kicker">${icon('route',15)}<span>전체 러닝패스</span><em class="px-lp-sync${signedIn?' is-account':''}">${icon(signedIn?'shield-check':'hard-drive',12)}<span>${signedIn?'계정에 자동 저장':'이 기기에 저장'}</span></em></div>
+    <div class="px-lp-kicker">${icon('route',15)}<span>전체 퀘스트 진도</span><em class="px-lp-sync${signedIn?' is-account':''}">${icon(signedIn?'shield-check':'hard-drive',12)}<span>${signedIn?'계정에 자동 저장':'이 기기에 저장'}</span></em>${streakChip}${badgeChip}</div>
     <h2>${esc(headline)}</h2>
     <p>${esc(subline)}</p>
    </div>
    <div class="px-home-lp-cta">
-    ${link(nextHref,`${esc(sum.done?'이어서 하기':'첫 미션 시작')}${icon('arrow-right',16)}`,'px-btn-primary')}
+    ${link(nextHref,`${esc(sum.done?'퀘스트 이어서 하기':'첫 퀘스트 시작')}${icon('arrow-right',16)}`,'px-btn-primary')}
    </div>
   </div>
-  <div class="px-home-lp-cats" aria-label="분야별 미션 현황">${sum.categories.map(st=>{
+  <div class="px-home-lp-cats" aria-label="분야별 퀘스트 현황">${sum.categories.map(st=>{
    const d=cat(st.catId)
    if(!d)return ''
    return link('topic/'+d.id,`${groupIcon(d,16)}<span class="px-hlc-name">${esc(d.name)}</span><em class="px-hlc-cnt tabular${st.allDone?' is-done':st.done?' is-part':''}">${st.allDone?icon('check',12):`${st.done}/${st.total}`}</em>`,'px-home-lp-chip')

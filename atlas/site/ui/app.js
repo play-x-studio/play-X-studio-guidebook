@@ -22,12 +22,12 @@ function legacyDivision(path){
 }
 const narrow=matchMedia('(max-width: 1023px)')
 let pathNow='',clean,previousFocus,toastTimer,lastQuery='',entryKey='',navPos=0,sequence=0
-const navClosed=new Set((()=>{const v=location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false?readStore('navClosed',[]):[];return Array.isArray(v)?v:[]})())
+const navClosed=new Set((()=>{const v=location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false?readStore('navClosed',null):null;return Array.isArray(v)?v:['publish']})())
 let bootAuthStarted=false
 const nav=$('#nav'),main=$('#main'),bar=$('#bar'),modal=$('#find')
 function side(key,c,o,sub){
  const entry=(to,i,title,active,badge='')=>`<a href="${guideHref(to)}" ${active?'aria-current="page"':''}>${icon(i,18)}<span>${title}</span>${badge}</a>`
- const navSection=(gid,title,body)=>{const open=!navClosed.has(gid);return `<section class="px-nav-group"><button type="button" class="px-nav-group-btn" aria-expanded="${open}" aria-controls="nav-grp-${gid}" data-nav-group="${gid}"><span>${title}</span>${icon('chevron-down',16)}</button><div id="nav-grp-${gid}" class="px-nav-items"${open?'':' hidden'}>${body}</div></section>`}
+ const navSection=(gid,title,body,forceOpen=false)=>{const open=forceOpen||!navClosed.has(gid);return `<section class="px-nav-group"><button type="button" class="px-nav-group-btn" aria-expanded="${open}" aria-controls="nav-grp-${gid}" data-nav-group="${gid}"><span>${title}</span>${icon('chevron-down',16)}</button><div id="nav-grp-${gid}" class="px-nav-items"${open?'':' hidden'}>${body}</div></section>`}
  // 고르는 데 쓰는 화면은 따로 모으지 않고, 그 일이 필요한 묶음 안에 둡니다.
  const extra={
   make:{after:entry('paths','route','목표별 읽기 순서',key==='paths')},
@@ -42,7 +42,7 @@ function side(key,c,o,sub){
   const lp=window.PX_LEARNING_PATH?.get?.(d.id)
   const lpBadge=lp&&lp.done?`<em class="px-lp-nav-badge${lp.allDone?' is-done':''}" data-lp-badge="${d.id}">${lp.allDone?icon('check',11):`${lp.done}/${lp.total}`}</em>`:`<em class="px-lp-nav-badge" data-lp-badge="${d.id}" hidden></em>`
   return `<a href="${guideHref('topic/'+d.id)}" ${active?'aria-current="page"':''}>${groupIcon(d)}<span>${d.name}</span>${lpBadge}</a>${active?`<div class="subnav${d.steps?' is-steps':''}">${allSubs(d.id).map((t,i)=>link(route(d,i),(d.steps?`<i>${i+1}</i>`:'')+`<span>${t}</span>`,t===o?.sub||sub===i+1?'current':'')).join('')}</div>`:''}`
- }).join('')+(extra[gid]?.after||''))).join('')}${navSection('shelf','자료실',entry('lexicon','library-big','용어 백과',key==='lexicon'||key==='errors'||key==='ui')+entry('scenes','circle-play','시연 모아 보기',key==='scenes')+entry('saved','bookmark','보관함',key==='saved','<em id="count">'+savedTotal()+'</em>'))}</nav><div class="px-side-foot"><a href="${guideHref('contents')}" class="px-side-creators px-side-contents">${icon('list-tree',18)}<span>전체 목차</span></a><button type="button" class="px-side-creators" data-pet-call${chatStore.settings.petHidden?'':' hidden'}>${icon('cat',18)}<span>바이브냥 부르기</span></button><button type="button" class="px-side-creators" data-open-follow>${icon('users',18)}<span>만든 사람</span></button></div>`
+ }).join('')+(extra[gid]?.after||''),Boolean(c&&cats.slice(a,b).some(d=>d.id===c.id)))).join('')}${navSection('shelf','자료실',entry('lexicon','library-big','용어 백과',key==='lexicon'||key==='errors'||key==='ui')+entry('scenes','circle-play','시연 모아 보기',key==='scenes')+entry('saved','bookmark','보관함',key==='saved','<em id="count">'+savedTotal()+'</em>'),['lexicon','errors','ui','scenes','saved'].includes(key))}</nav><div class="px-side-foot"><a href="${guideHref('contents')}" class="px-side-creators px-side-contents">${icon('list-tree',18)}<span>전체 목차</span></a><button type="button" class="px-side-creators" data-pet-call${chatStore.settings.petHidden?'':' hidden'}>${icon('cat',18)}<span>바이브냥 부르기</span></button><button type="button" class="px-side-creators" data-open-follow>${icon('users',18)}<span>만든 사람</span></button></div>`
  fixGuideLinks(nav)
  const sc=nav.querySelector('nav');sc.scrollTop=navPos
  const current=sc.querySelector('a[aria-current]')
@@ -198,6 +198,12 @@ async function render(){
    !window.PX_MYPAGE&&PX_LOAD.script('scripts/mypage.js'),
    x==='admin'&&PX_LOAD.style('styles/admin.css')
   ])
+  if(key==='topic'&&!missing){
+   const qJobs=[PX_LOAD.style('styles/quest.css')]
+   if(!window.PX_QUEST_SCENES)qJobs.push(PX_LOAD.script('scripts/quest-scenes.js').catch(()=>null))
+   if(!window.PX_QUEST)qJobs.push(PX_LOAD.script('scripts/quest.js'))
+   await Promise.all(qJobs)
+  }
   if(key==='division'&&!missing){
    const jobs=[PX_LOAD.style('styles/division.css')]
    if(!window.PX_DIVISION)jobs.push(PX_LOAD.script('scripts/division.js'))
@@ -244,6 +250,7 @@ async function render(){
  if(key==='compare'||key==='recommend')window.PXPop?.enhanceAll?.(main)
  clean=uiRoute?PX_UI.mount(main,uiRoute):$('.principle')?window.PX_CONCEPTS.mount($('.principle')):$('.nativeStage')?mountNative($('.nativeStage')):$('.exhibit')?mountGallery():$('.train')?mountTrain():mountMedia($('.demo'))
 const dropDeck=typeof mountHeroDeck==='function'?mountHeroDeck():()=>{}
+ const dropQuest=c&&window.PX_QUEST?.mount?window.PX_QUEST.mount(main,c,subgroup(c,y),questEnv()):()=>{}
  const dropAccount=key==='mypage'&&typeof pxAccount==='object'?pxAccount.mountMypage(x||'profile',y||''):()=>{}
  const dropDivision=key==='division'&&window.PX_DIVISION?.mount?window.PX_DIVISION.mount(main,path):()=>{}
  if(key==='saved'&&x==='division'){
@@ -253,7 +260,7 @@ const dropDeck=typeof mountHeroDeck==='function'?mountHeroDeck():()=>{}
   }).catch(()=>{const host=$('#pxSavedDivision');if(host)host.innerHTML='<p class="fine">분과 스크랩을 불러오지 못했습니다.</p>'})
  }
  fixGuideLinks(main)
- if(o){const drop=clean,dropRail=mountRails(),unwatch=mountReader(o);clean=()=>{drop?.();dropDeck();dropAccount();dropDivision();dropRail();unwatch()}}else{const drop=clean,dropRail=mountRails();clean=()=>{drop?.();dropDeck();dropAccount();dropDivision();dropRail()}}
+ if(o){const drop=clean,dropRail=mountRails(),unwatch=mountReader(o);clean=()=>{drop?.();dropDeck();dropQuest();dropAccount();dropDivision();dropRail();unwatch()}}else{const drop=clean,dropRail=mountRails();clean=()=>{drop?.();dropDeck();dropQuest();dropAccount();dropDivision();dropRail()}}
 
  if(pathNow)main.focus({preventScroll:true})
  animatePanelEnter(main,!prevPath||prevPath===path)

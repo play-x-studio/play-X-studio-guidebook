@@ -96,7 +96,7 @@ const home=()=>{const ask=env().ask();if(ask)memo.q=ask;return `<div class="ua">
 <div class="ua-tries"><span>이렇게 적어도 됩니다</span>${TRIES.map(t=>`<button type="button" data-ui-try="${t}">${t}</button>`).join('')}</div>
 <div data-ui-results>${results()}</div>
 <div data-ui-rest>
-<section class="ua-blk" style="margin-top:var(--px-raw-space-8)"><h2>어떤 모습이었습니까?</h2><div class="ua-tiles is-looks" data-ui-looks>${looks().map((l,i)=>`<button type="button" class="ua-tile" data-ui-look="${i}" aria-expanded="false"><span class="ua-pic">${mini(l.pic)}</span><b>${esc(l.name)}</b></button>`).join('')}</div></section>
+<section class="ua-blk" style="margin-top:var(--px-raw-space-8)"><h2>어떤 모습이었나요?</h2><div class="ua-tiles is-looks" data-ui-looks>${looks().map((l,i)=>`<button type="button" class="ua-tile" data-ui-look="${i}" aria-expanded="false"><span class="ua-pic">${mini(l.pic)}</span><b>${esc(l.name)}</b></button>`).join('')}</div></section>
 <section class="ua-blk"><h2>화면에서 짚어 보기</h2><p>궁금한 곳을 가리키거나 누르면 이름이 나옵니다.</p><div data-ui-scene></div></section>
 <section class="ua-blk"><h2>헷갈리는 용어</h2><p>둘 가운데 무엇을 말해야 하는지 나란히 놓고 고릅니다.</p><div data-ui-setbox>${setsHTML()}</div></section>
 <section class="ua-blk"><h2>종류별로 보기</h2><p>그림 ${X().terms.length}개를 여덟 갈래로 모았습니다.</p><div class="ua-jump" role="group" aria-label="갈래로 바로 가기">${X().cats.map(c=>`<button type="button" class="ua-pill" data-ui-jump="${c.key}">${esc(c.name)}</button>`).join('')}</div>${X().cats.map(group).join('')}</section>

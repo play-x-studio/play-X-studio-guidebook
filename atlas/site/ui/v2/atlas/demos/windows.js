@@ -270,13 +270,13 @@ const photo=i=>`<svg viewBox="0 0 180 122" aria-hidden="true">
   <g fill="var(--px-text-primary)"><circle cx="-7" cy="3" r="1.7"/><circle cx="7" cy="3" r="1.7"/></g>
   <path d="M-4 10q4 5 8 0" fill="none" stroke="var(--px-text-primary)" stroke-width="2" stroke-linecap="round"/></g>`).join('')}</svg>`
 const thumbs=s=>sums.map((sum,i)=>`<button type="button" data-on="photo" data-i="${i}" aria-label="${i+1}번 사진, ${sum}"${s.open&&s.at===i?' aria-current="true"':''}>${photo(i)}${s.open?'':`<b>${i+1}번 문제</b>`}</button>`).join('')
-const exitPhoto=api=>{api.set({open:false});focus(api,`[data-i="${api.s.at}"]`)}
+const exitPhoto=api=>{api.set({open:false});focus(api,`[data-i="${api.s.origin}"]`)}
 const stepPhoto=(api,d)=>{
  const at=(api.s.at+d+3)%3
  api.set({at},`${at+1}번 사진, ${sums[at]}`)
 }
 demo('lightbox',{
- init:{open:true,at:0},
+ init:{open:true,at:0,origin:0},
  knobs:{strip:['사진 목록',['숨기기','아래에 표시']]},
  html:s=>phone(s.open?`<div class="ua-windows-light" role="dialog" aria-label="퀴즈 사진 크게 보기">
   <div class="ua-hd"><b>퀴즈 시간</b>${closeX()}</div>
@@ -284,8 +284,8 @@ demo('lightbox',{
   <div class="ua-hd">${btn(ic('chevron-left',18)+'이전','prev')}<span>${s.at+1} / 3</span>${btn('다음'+ic('chevron-right',18),'next')}</div>
   ${s.strip?`<div class="ua-windows-strip">${thumbs(s)}</div>`:''}</div>`:'',
   {page:s.open?'':page({title:'퀴즈 사진',body:`<div class="ua-windows-gallery">${thumbs(s)}</div>`})}),
- line:s=>['퀴즈 사진을 누르면 화면을 가득 덮는 라이트박스에서 크게 보고 이전과 다음으로 넘기게 해 주세요. 아래에는 ',s.strip?'작은 사진 목록도 보여':'사진 순서만 표시해',' 주세요.'],
- on:{photo(api,b){const entering=!api.s.open;api.set({open:true,at:+b.dataset.i},b.getAttribute('aria-label'));if(entering)focus(api,'.ua-x')},
+ line:s=>['라이트박스에서 좌우 방향키로 넘기고 Esc로 닫으면 원래 사진으로 초점을 돌려 주세요. 현재 번호와 전체 수를 표시하고 ',s.strip?'작은 사진도 보여':'작은 사진은 숨겨',' 주세요.'],
+ on:{photo(api,b){const entering=!api.s.open;api.set({open:true,at:+b.dataset.i,origin:entering?+b.dataset.i:api.s.origin},b.getAttribute('aria-label'));if(entering)focus(api,'.ua-x')},
   prev:api=>stepPhoto(api,-1),next:api=>stepPhoto(api,1),close:exitPhoto},
  mount(box,api){
   if(!api.s.open)return
@@ -341,5 +341,26 @@ demo('focus-trap',{
  line:s=>['과제 제출 창의 포커스 트랩을 ',s.free?'끄고':'켜고',', Tab을 누를 때마다 초점이 ',s.free?'창 밖의 알림장과 과제까지 이동하게':'창 안에서 닫기, 취소, 제출 순서로 돌게',' 해 주세요.'],
  note:s=>`현재 ${where(s)}에 초점이 있습니다.`,
  on:{tab(api){const i=(current(api.s)+1)%count(api.s);api.set({i},where({...api.s,i}))}}
+})
+})
+
+UIA.push(({demo,board,btn})=>{
+const tips=['문제를 씁니다.','제한 시간을 정합니다.','정답을 등록합니다.']
+const finishTour=a=>a.set({step:3},'안내를 마쳤습니다.')
+demo('product-tour',{
+ init:{step:0},
+ html:s=>board(`<div class="ua-windows-tour">${['문제','시간','정답'].map((x,i)=>`<button type="button" data-on="visit" data-i="${i}" aria-pressed="${i===s.step}">${x}</button>`).join('')}</div>${s.step<3?
+ `<div class="ua-hd"><b>${s.step+1}/3</b>${tips[s.step]}</div><div class="ua-hd">${btn('건너뛰기','skip')}${btn(s.step===2?'마침':'다음','next','is-main')}</div>`:btn('다시 안내','start')}`,'is-wide'),
+ on:{visit:(a,b)=>a.set({step:+b.dataset.i}),skip:finishTour,start:a=>a.set({step:0}),next:a=>a.s.step===2?finishTour(a):a.set({step:a.s.step+1},tips[a.s.step+1])}
+})
+demo('resizable-panes',{
+ html:()=>board(`<div class="ua-windows-resize"><div>지문<p>사과가 여섯 개씩 두 줄 있습니다.</p></div><div>답안<p>두 줄을 더하면 열두 개입니다.</p></div></div><input type="range" min="30" max="70" value="50" aria-label="지문 폭 퍼센트"><output>50% / 50%</output>`,'is-wide ua-windows-width'),
+ mount(box,a){
+  a.el('input').addEventListener('input',e=>{
+   const n=+e.target.value
+   a.el('.ua-windows-resize').style.gridTemplateColumns=n+'% 1fr'
+   a.el('output').textContent=n+'% / '+(100-n)+'%'
+  },{signal:a.signal})
+ }
 })
 })

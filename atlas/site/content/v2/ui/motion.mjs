@@ -123,5 +123,21 @@ export default [
     aka: ['전환 시간', '애니메이션 길이', 'transition-duration'],
     say: '퀴즈 보기 버튼 반응의 지속 시간은 0.1초로 짧게 맞추고, 알림장 상세 패널은 열릴 때 0.25초, 닫힐 때 0.2초가 걸리게 해 주세요.',
     naming: 'Material Design 3는 Short·Medium·Long·Extra long, IBM Carbon은 Fast·Moderate·Slow 단계로 지속 시간을 나눕니다.',
-    refs: [['MDN', 'https://developer.mozilla.org/en-US/docs/Web/CSS/transition-duration'], ['Material Design 3', 'https://m3.material.io/styles/motion/easing-and-duration/tokens-specs'], ['Nielsen Norman Group', 'https://www.nngroup.com/articles/animation-duration/'], ['IBM Carbon', 'https://carbondesignsystem.com/elements/motion/overview/']]}
+    refs: [['MDN', 'https://developer.mozilla.org/en-US/docs/Web/CSS/transition-duration'], ['Material Design 3', 'https://m3.material.io/styles/motion/easing-and-duration/tokens-specs'], ['Nielsen Norman Group', 'https://www.nngroup.com/articles/animation-duration/'], ['IBM Carbon', 'https://carbondesignsystem.com/elements/motion/overview/']]},
+  {id: 'marquee', ko: '마퀴', en: 'Marquee', term: 'CSS Animation',
+    one: '한 줄로 늘어선 글자나 로고가 옆으로 흘러갑니다.',
+    seek: ['흐르는 글자', '움직이는 띠', '로고 줄'], aka: ['흐르는 배너'],
+    use: '수업 게임을 시작하며 참가 모둠을 짧게 소개할 때 씁니다.',
+    avoid: '꼭 읽어야 할 공지는 고정합니다. 움직이는 띠에는 멈춤 버튼을 둡니다.',
+    vs: [['slide-transition', '슬라이드는 화면을 교체하고 마퀴는 한 줄을 흘려보냅니다.'], ['horizontal-scroll', '가로 스크롤 칸은 읽는 사람이 직접 움직입니다.']],
+    say: '모둠 로고 띠를 4초 동안 한 번만 이동하고 일시정지 버튼을 넣어 주세요.',
+    refs: [['MDN', 'https://developer.mozilla.org/en-US/docs/Web/CSS/animation-play-state'], ['W3C', 'https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html']]},
+  {id: 'parallax-scroll', ko: '패럴랙스 스크롤', en: 'Parallax Scrolling', term: 'Parallax',
+    one: '가까운 풍경은 빨리, 먼 풍경은 천천히 움직여 깊이감을 줍니다.',
+    seek: ['겹친 배경', '속도가 다른 산', '입체 풍경'], aka: ['시차 스크롤'],
+    use: '수업 게임의 배경에 길을 따라 이동하는 느낌을 줄 때 씁니다.',
+    avoid: '어지러울 수 있으니 움직임 줄이기를 켜면 풍경을 멈춥니다.',
+    vs: [['scroll-reveal', '스크롤 리빌은 내용을 드러내고 패럴랙스는 층마다 속도를 달리합니다.'], ['marquee', '마퀴는 한 줄을 옮기고 패럴랙스는 여러 층을 옮깁니다.']],
+    say: '수업 게임에서 먼 산보다 가까운 언덕을 빠르게 움직이고 움직임 줄이기에서는 멈춰 주세요.',
+    refs: [['MDN', 'https://developer.mozilla.org/en-US/docs/Web/CSS/transform'], ['web.dev', 'https://web.dev/articles/speed-parallax']]}
 ]

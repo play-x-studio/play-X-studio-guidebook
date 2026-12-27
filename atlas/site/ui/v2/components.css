@@ -4394,15 +4394,19 @@ body.gate-open #siteFooter.px-footer {
 @media (max-width: 479px) {
   .px-lex-switch {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.42fr);
     width: 100%;
   }
 
   .px-lex-switch a {
     justify-content: center;
-    padding: 0 var(--px-raw-space-2);
-    gap: var(--px-raw-space-1);
-    font-size: var(--px-fs-caption);
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .px-lex-switch a small {
+    padding: 1px 5px;
   }
 
   .px-lex-switch a svg {
@@ -4451,15 +4455,16 @@ body.gate-open #siteFooter.px-footer {
   }
 }
 
-/* ── 홈 히어로 5장 카드덱 ── */
+/* ── 홈 히어로 5장 카드덱 (단일 외곽선 소유권: 래퍼 테두리 0, .px-deck-card만 소유) ── */
 .px-hero-deck,
 .px-hero-deck.cover {
   position: relative;
   display: block;
   min-height: 0;
   overflow: visible;
+  border: 0;
   border-radius: 0;
-  background: none;
+  background: transparent;
   box-shadow: none;
   color: inherit;
   padding-bottom: var(--px-raw-space-5);
@@ -4639,23 +4644,35 @@ body.gate-open #siteFooter.px-footer {
 .px-deck-dots {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0;
 }
 
 .px-deck-dot {
+  position: relative;
+  width: var(--px-touch-min);
+  height: var(--px-touch-min);
+  min-width: var(--px-touch-min);
+  min-height: var(--px-touch-min);
+  margin: 0 -10px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--px-radius-full);
+  background: transparent;
+}
+
+.px-deck-dot::before {
+  content: '';
   width: 8px;
   height: 8px;
-  min-width: 8px;
-  min-height: 8px;
-  padding: 0;
   border-radius: var(--px-radius-full);
   background: var(--px-line-strong);
   transition: background-color var(--px-dur-hover) var(--px-ease), transform var(--px-dur-hover) var(--px-ease);
 }
 
-.px-deck-dot[aria-selected="true"] {
+.px-deck-dot[aria-selected="true"]::before {
   background: var(--px-accent);
-  transform: scale(1.35);
+  transform: scale(1.4);
 }
 
 .px-deck-nav {
@@ -5715,6 +5732,14 @@ body.gate-open #siteFooter.px-footer {
   background: var(--px-success-soft);
   color: var(--px-success);
 }
+.px-lp-sync.is-streak {
+  background: var(--px-warning-soft);
+  color: var(--px-warning);
+}
+.px-lp-sync.is-badge {
+  background: var(--px-accent-soft);
+  color: var(--px-accent);
+}
 .px-lp-goal {
   margin: 0;
   font-size: var(--px-fs-label);
@@ -6256,8 +6281,17 @@ body.gate-open #siteFooter.px-footer {
 
 @media (max-width: 479px) {
   .px-home-lp-top {
-    grid-template-columns: 1fr;
+    grid-template-columns: 60px minmax(0, 1fr);
     gap: var(--px-raw-space-3);
+  }
+  .px-home-lp-ring,
+  .px-home-lp-ring svg {
+    width: 60px;
+    height: 60px;
+  }
+  .px-home-lp-copy .px-lp-sync {
+    padding: 2px 7px;
+    font-size: 11px;
   }
   .px-lp-step {
     padding: var(--px-raw-space-3);

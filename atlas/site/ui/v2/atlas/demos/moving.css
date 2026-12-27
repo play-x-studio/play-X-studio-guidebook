@@ -134,3 +134,26 @@
 .ua-moving-skip button,.ua-moving-skip a:focus{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border-radius:var(--px-radius-xs);background:var(--px-accent-soft);color:var(--px-accent)}
 .ua-moving-skip a:focus{position:absolute;inset:0;background:var(--px-accent);color:var(--px-text-on-accent)}
 .ua-moving-target{border-radius:var(--px-radius-md)}
+
+.ua-moving-film{text-align:center}
+.ua-moving-film svg{display:block;width:100%;max-height:164px;background:var(--px-accent-soft);border-radius:var(--px-radius-xs)}
+.ua-moving-film button{min-height:36px;padding:2px;margin-top:8px;border:2px solid transparent;border-radius:var(--px-radius-sm)}
+.ua-moving-film button[aria-pressed=true]{border-color:var(--px-accent)}
+.ua-moving-mealbox{grid-template-columns:minmax(0,1fr)}
+.ua-moving-mealbox button:disabled{color:var(--px-text-muted)}
+.ua-moving-meals{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
+.ua-moving-meals>div{flex:0 0 calc(66% - 4px);display:grid;place-content:center;text-align:center;height:96px;scroll-snap-align:start;border-radius:var(--px-radius-sm);background:var(--px-accent-soft);color:var(--px-accent)}
+.ua-moving-magnify{display:flex;justify-content:space-around;margin-top:64px;padding:6px 0;border-radius:var(--px-radius-md);background:var(--px-bg-grouped)}
+.ua-moving-magnify button{position:relative;width:20%;min-width:32px;height:44px;display:grid;place-items:center}
+.ua-moving-magnify span{display:none;position:absolute;bottom:calc(100% + 12px);width:100%}
+.ua-moving-magnify [data-big]{color:var(--px-accent)}
+.ua-moving-magnify [data-big] span{display:block}
+@media (prefers-reduced-motion:no-preference){
+.ua-moving-magnify svg{transition:transform 180ms}
+.ua-moving-magnify [data-big] svg{transform:translateY(-8px) scale(1.55)}
+}
+.ua-moving-spy{display:grid;grid-template-columns:56px 1fr;gap:12px}
+.ua-moving-spy button{width:100%;min-height:44px;border-radius:var(--px-radius-xs)}
+.ua-moving-spy [aria-current=location]{color:var(--px-accent);background:var(--px-accent-soft);font-weight:700}
+.ua-moving-spy [tabindex]{height:182px;overflow:auto}
+.ua-moving-spy [tabindex]>div{height:100%;padding-top:10px;border-top:1px solid var(--px-line-hairline)}

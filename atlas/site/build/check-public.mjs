@@ -196,10 +196,19 @@ const expected = new Set([
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png',
   'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js', 'scripts/versus.js', 'styles/optics.css', 'styles/concepts.css',
-  'scripts/errors.js', 'scripts/mypage.js', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
+  'scripts/errors.js', 'scripts/mypage.js', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/quest.js', 'scripts/quest-scenes.js', 'styles/quest.css', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
   'models/station.glb', 'models/coast.glb', 'models/cat.glb'
 ])
 for (const name of LANDING_MEDIA) expected.add('landing/' + name + '.webp')
+for (const qCat of ['basics', 'design', 'mechanics', 'art', 'engine', 'frontend', 'platform', 'backend', 'deploy']) {
+  const qp = 'images/quest-' + qCat + '.webp'
+  expected.add(qp)
+  assert(lstatSync(join(root, qp)).size <= 45 * 1024, '퀘스트 배경 용량 상한(45KB) 초과: ' + qp)
+}
+assert(gzipSync(readFileSync(join(root, 'scripts/quest.js')), { level: 9 }).length <= 18 * 1024, 'scripts/quest.js gzip 상한(18KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/quest-scenes.js')), { level: 9 }).length <= 12 * 1024, 'scripts/quest-scenes.js gzip 상한(12KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/quest.css')), { level: 9 }).length <= 10 * 1024, 'styles/quest.css gzip 상한(10KB) 초과')
+assert(!guideHtml.includes('scripts/quest') && !guideHtml.includes('styles/quest'), '퀘스트 청크가 초기 HTML에 혼입되었습니다.')
 assert(gzipSync(readFileSync(join(root, 'scripts/mypage.js')), { level: 9 }).length <= 15 * 1024, 'scripts/mypage.js gzip 상한(15KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/pop.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop.js gzip 상한(6KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/pop-extra.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop-extra.js gzip 상한(6KB) 초과')
@@ -342,7 +351,7 @@ assert.deepEqual([...chunks.keys()].sort(), Array.from(PX_CHAT_INDEX.meta, m => 
 for (const { id } of DATA.items) assert(chunks.has('a:' + id), '챗봇 자료에 빠진 글 ' + id)
 assert.equal([...chunks.keys()].filter(id => id.startsWith('t:')).length, TERMS.length, '챗봇 자료의 용어 수가 다릅니다.')
 
-// 화면 도감: #ui를 열 때만 받는 파일입니다. 용어 160개가 모두 원고와 실물을 갖고, 첫 화면에는 실리지 않아야 합니다.
+// 화면 도감: #ui를 열 때만 받는 파일입니다. 용어 176개가 모두 원고와 실물을 갖고, 첫 화면에는 실리지 않아야 합니다.
 const uiGz = path => { expected.add(path); return gzipSync(readFileSync(join(root, path)), { level: 9 }).length }
 const UI_CATS = ['regions', 'moving', 'input', 'windows', 'status', 'layout', 'look', 'motion']
 const uiBox = { matchMedia: () => ({ matches: false }), document: {}, ResizeObserver: class {}, AbortController }
@@ -357,7 +366,7 @@ const uiCssSize = uiGz('styles/ui-atlas.css')
 assert(uiCssSize <= 30 * 1024, '도감 스타일 상한(30KB) 초과: ' + uiCssSize)
 const PX_UI = uiBox.PX_UI, uiIds = new Set(PX_UI.index.terms.map(t => t.id)), termSet = new Set(TERMS.map(t => t.term))
 PX_UI.flush()
-assert.equal(uiIds.size, 160, '도감 용어 수가 다릅니다.')
+assert.equal(uiIds.size, 176, '도감 용어 수가 다릅니다.')
 for (const t of PX_UI.index.terms) {
   const text = PX_UI.text[t.id]
   assert(text && text.refs.length >= 2 && PX_UI.minis[t.id] && (text.fork || PX_UI.defs[t.id]), '도감 원고나 실물 누락 ' + t.id)

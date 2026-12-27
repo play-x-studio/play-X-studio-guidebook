@@ -109,6 +109,7 @@ async function together(){
       const digest=createHash('sha256').update('play-x:master:'+name+'@example.org').digest('base64url')
       await db.prepare('INSERT INTO studio_master_reservations(slot,email_digest) VALUES(?1,?2)').bind(index+1,digest).run()
     }
+    let allowSyncConflict=false
     async function actor(engine,sub,width,height) {
       const browser=await engine.launch({headless:true})
       browsers.push(browser)
@@ -121,6 +122,7 @@ async function together(){
       })
       p.on('response',r=>{
         const url=new URL(r.url())
+        if(allowSyncConflict&&url.pathname==='/api/auth/sync'&&r.status()===409)return
         if(r.status()>=400&&!url.pathname.startsWith('/api/ask'))failures.push(url.pathname+' '+r.status())
       })
       await ctx.route('**/*',async route=>{
@@ -272,6 +274,35 @@ async function together(){
     const current=async p=>(await p.request.get(origin+'/api/auth/me')).json()
     const approved=await current(applicant)
     assert.equal(approved.user.grade,'guest')
+    assert.deepEqual(approved.state.quest,{v:1})
+    // 다른 기기가 먼저 기록했을 때 브라우저가 최신 진도에 자신의 작업만 다시 적용합니다.
+    const remote=await applicant.request.put(origin+'/api/auth/sync',{
+      headers:{Origin:origin},data:{protocol:2,owner:approved.user.id,baseVersion:approved.state.version,
+        requestId:randomUUID(),ops:[{type:'set',cat:'design',h:'lp1',n:1,done:true}]}
+    })
+    assert.equal(remote.status(),200)
+    const statuses=[]
+    const observeSync=response=>{
+      if(response.url()===origin+'/api/auth/sync')statuses.push(response.status())
+    }
+    applicant.on('response',observeSync)
+    allowSyncConflict=true
+    let restored
+    try{
+      restored=await applicant.evaluate(async()=>{
+        const lp=window.PX_LEARNING_PATH
+        lp.toggle('design',lp.get('design').steps[0].id,true)
+        const ok=await window.PXAccount.syncNow()
+        return {ok,done:lp.get('design').done,badges:lp.getBadges(),run:lp.getStreak().run}
+      })
+    }finally{
+      allowSyncConflict=false
+      applicant.off('response',observeSync)
+    }
+    assert.deepEqual(statuses,[409,200])
+    assert.deepEqual(restored,{ok:true,done:2,badges:['first-step'],run:1})
+    assert.deepEqual((await current(applicant)).state.progress.items['lp-design'].c,[0,1])
+    assert.deepEqual((await current(master)).state.quest,{v:1})
     assert.equal((await current(master)).user.grade,'master')
     const path=origin+'/api/admin/members/'+approved.user.id
     const promote=async (grade,grants,version)=>master.request.post(path+'/grade',{

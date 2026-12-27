@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm'
+import { learningPaths } from '../../site/content/v2/paths.mjs'
 import { guard } from '../access.mjs'
 import { handleMembership } from '../membership.mjs'
 import { hashPassword, verifyPassword, POLICY_VERSION, sweepExpired } from '../auth.mjs'
@@ -715,4 +717,163 @@ test('정기 정리는 만료된 임시 자료와 지정한 감사 기록만 지
   ok=true
   await care.scheduled({scheduledTime:NOW},env)
   assert.equal(db.rows('media_removals').length,0)
+})
+
+const setStep=(n,done=true,cat='design',epoch=0)=>({type:'set',cat,h:learningPaths[cat].h,n,done,epoch})
+async function questSession(t){
+  const ctx=await setup(t)
+  const {env,db}=ctx
+  const admin=await master(ctx,'first')
+  const pending=await apply(ctx)
+  const owner=db.rows('users').find(u=>u.auth_subject==='sample').id
+  assert.equal((await decide(env,admin,owner,'approve',1)).status,200)
+  const token=cookie(await member(env,pending,'onboarding/level',{level:'expert'}))
+  const other=cookie((await completeLogin({...ctx,claims:{sub:'sample',email:'sample@example.org'}})).cbRes)
+  const put=async(body,now=NOW,device=token)=>{
+    const response=await authSync({env,request:new Request(ORIGIN+'/api/auth/sync',{
+      method:'PUT',headers:{Origin:ORIGIN,Cookie:device,'Content-Type':'application/json'},
+      body:JSON.stringify({owner,...body})
+    })},{now})
+    return {status:response.status,...await response.json()}
+  }
+  const sync=(baseVersion,ops,extra={},now,device)=>put({protocol:2,baseVersion,requestId:crypto.randomUUID(),ops,...extra},now,device)
+  return {env,db,owner,token,other,admin,put,sync}
+}
+
+test('quest 0010 기존 lp1 및 version 보존',()=>{
+  const db=new DatabaseSync(':memory:')
+  try{
+    db.exec(`CREATE TABLE user_state(version INTEGER,progress_json TEXT);
+      INSERT INTO user_state VALUES(12,'{"v":1,"items":{"lp-design":{"h":"lp1","c":[2]}}}');`)
+    db.exec(readFileSync(new URL('../../../migrations/app/0010_quest_state.sql',import.meta.url),'utf8'))
+    const row=db.prepare('SELECT * FROM user_state').get()
+    assert.equal(row.version,12)
+    assert.deepEqual(JSON.parse(row.progress_json).items['lp-design'],{h:'lp1',c:[2]})
+    assert.equal(row.quest_json,'{"v":1}')
+  }finally{db.close()}
+})
+
+test('quest 두 기기 경합·재시도·중복·v1 보호·회원 격리와 탈퇴',async t=>{
+  const {env,db,owner,token,other,admin,put,sync}=await questSession(t)
+  const legacy={saved:['vibe'],progress:{v:1,items:{'lp-design':{h:'lp1',c:[2]}}},large:true}
+  assert.equal((await put(legacy)).status,200)
+  const results=await Promise.all([sync(2,[setStep(0)]),sync(2,[setStep(1)],{},NOW,other)])
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
+  const i=results.findIndex(r=>r.status===409)
+  assert.equal(results[i].error.code,'version_conflict')
+  assert.deepEqual(results[i].state,results[1-i].state)
+  const {state}=await sync(3,[setStep(i)],{requestId:'retry'})
+  assert.deepEqual(state.progress.items['lp-design'].c,[0,1,2])
+  assert.deepEqual(state.saved,['vibe'])
+  assert.equal(state.large,true)
+  assert.deepEqual((await sync(3,[setStep(i)],{requestId:'retry'})).state,state)
+  assert.deepEqual((await me(env,other)).state,state)
+  const summary=await authMe({env,request:request('/api/auth/me?summary=1',other)},{now:NOW})
+  assert.equal((await summary.json()).state,null)
+  for(const items of [{},{'lp-design':{h:'lp1',c:[]},'lp-basics':{h:'lp1',c:[5]}}]){
+    assert.deepEqual((await put({...legacy,progress:{v:1,items}})).state.progress,state.progress)
+  }
+  assert.equal((await sync(6,[],{},NOW,admin)).status,403)
+  assert.deepEqual((await me(env,admin)).state.quest,{v:1})
+  const result=await authDeleteAccount({env,request:new Request(ORIGIN+'/api/auth/account',{
+    method:'DELETE',headers:{Origin:ORIGIN,Cookie:token,'Content-Type':'application/json'},body:'{"confirm":true}'
+  })},{now:NOW})
+  assert.equal(result.status,200)
+  assert.equal(db.rows('user_state').some(row=>row.user_id===owner),false)
+})
+
+test('quest 서버 KST 자정·재체크·복습·초기화와 이전 epoch 차단',async t=>{
+  const {sync}=await questSession(t)
+  const midnight=Date.parse('2025-12-18T15:00:00Z'),day=86400000
+  const review={type:'review',cat:'design'}
+  const initial=await sync(1,[0,1,2,3].map(n=>setStep(n)),{},midnight-1)
+  assert.equal(initial.status,200)
+  assert.deepEqual(initial.state.quest.activity,{lastDay:'2025-12-18',run:1,best:1})
+  const again=await sync(2,[setStep(1,false),setStep(1)],{},midnight)
+  assert.equal(again.state.quest.tracks.design.doneAt[1],midnight-1)
+  assert.deepEqual(again.state.quest.activity,initial.state.quest.activity)
+  const next=await sync(3,[review,review],{},midnight)
+  assert.deepEqual(next.state.quest.activity,{lastDay:'2025-12-19',run:2,best:2})
+  const gap=await sync(4,[review],{},midnight+2*day)
+  assert.deepEqual(gap.state.quest.activity,{lastDay:'2025-12-21',run:1,best:2})
+  const reset=await sync(5,[{type:'reset',cat:'design',h:'lp1'}],{},midnight+2*day)
+  const track=reset.state.quest.tracks.design
+  assert.equal(track.epoch,1)
+  assert.deepEqual(track.doneAt,{})
+  assert.equal(track.firstClearAt,midnight-1)
+  assert.ok(reset.state.quest.badges.includes('clear-design'))
+  assert.deepEqual((await sync(6,[setStep(1)])).state.progress.items['lp-design'].c,[])
+  assert.deepEqual((await sync(7,[setStep(0,true,'design',1)])).state.progress.items['lp-design'].c,[0])
+})
+
+test('quest 위조·순서·크기 검증과 9분야 완주',async t=>{
+  const {sync}=await questSession(t)
+  for(const ops of [[setStep(1,true,'basics')],[setStep(99)],[{...setStep(0),h:'bad'}],
+    [{type:'review',cat:'design'}],[{...setStep(0),cat:'constructor'}],Array(65).fill(setStep(0))]){
+    assert.equal((await sync(1,ops)).status,400)
+  }
+  assert.equal((await sync(1,[],{extra:'x'.repeat(36*1024)})).status,413)
+  const fake={badges:['all-clear'],activity:{run:999},doneAt:{0:1},firstClearAt:1}
+  const first=await sync(1,[{...setStep(0),...fake}],{...fake,quest:fake})
+  assert.deepEqual(first.state.quest.badges,['first-step'])
+  assert.equal(first.state.quest.tracks.design.doneAt[0],NOW)
+  assert.equal(first.state.quest.activity.run,1)
+  const ops=Object.entries(learningPaths).flatMap(([cat,path])=>path.steps.filter(s=>!s.retired&&!s.opt).map(s=>setStep(s.n,true,cat)))
+  const full=await sync(2,ops)
+  assert.ok(full.state.quest.badges.includes('all-clear'))
+  assert.ok(Buffer.byteLength(JSON.stringify(full.state.quest))<=12000)
+  assert.equal((await sync(3,[setStep(0,false,'basics')])).status,200)
+})
+
+test('quest 프런트 큐는 공용 기기 기록을 분리하고 충돌 두 번 뒤 미전송 작업만 재적용',async t=>{
+  const {env,token,admin,sync}=await questSession(t)
+  let device=token
+  const store=new Map(),responses=[],events=[]
+  const window={addEventListener(){},dispatchEvent(e){events.push(e.type)}}
+  const node={addEventListener(){},append(){},classList:{add(){},remove(){},toggle(){}}}
+  const context={
+    window,location:{protocol:'https:',hash:''},crypto,structuredClone,AbortSignal,CustomEvent,
+    document:{...node,body:node,createElement:()=>({}),querySelectorAll:()=>[],getElementById:()=>null,querySelector:()=>null},
+    main:node,DATA:{paths:learningPaths,retired:{}},saved:new Set(),item:()=>true,
+    setTimeout(){},clearTimeout(){},
+    localStorage:{removeItem:key=>store.delete(key.slice('px-guide-'.length)),setItem(){}},
+    saveStore(key,value){store.set(key,structuredClone(value));return true},
+    readStore:(key,fallback)=>structuredClone(store.get(key)??fallback),
+    async fetch(url,options){
+      if(url==='/api/auth/me')return authMe({env,request:request(url,device)},{now:NOW})
+      if(url!=='/api/auth/sync')return Response.json({})
+      if(responses.length===1)await sync(2,[setStep(2)])
+      const response=await authSync({env,request:new Request(ORIGIN+url,{
+        ...options,headers:{...options.headers,Origin:ORIGIN,Cookie:device}
+      })},{now:NOW})
+      responses.push(response.status)
+      return response
+    }
+  }
+  context.saveStore('progress',{v:1,items:{'lp-design':{h:'lp1',c:[3]}}})
+  const source=['account','reading-state'].map(name=>readFileSync(new URL('../../site/ui/v2/'+name+'.js',import.meta.url),'utf8')).join('\n')
+  runInNewContext(source,context)
+  const account=window.PXAccount,lp=window.PX_LEARNING_PATH
+  await account.start()
+  assert.equal(account.ownsProgress(),true)
+  assert.equal(lp.get('design').done,0)
+  assert.deepEqual(store.get('legacyStash').progress.items['lp-design'].c,[3])
+  await sync(1,[setStep(1)])
+  assert.equal(lp.toggle('basics',1,true).locked,true)
+  assert.equal(lp.toggle('design',0,true).steps[0].doneState,true)
+  assert.equal(await account.syncNow(),true)
+  assert.deepEqual(responses,[409,409,200])
+  assert.equal(lp.get('design').done,3)
+  assert.deepEqual(lp.getBadges(),['first-step'])
+  assert.equal(lp.getStreak().run,1)
+  assert.ok(events.includes('px:quest-change'))
+  lp.reset('design')
+  lp.toggle('design',lp.get('design').steps[3].id,true)
+  assert.equal(await account.syncNow(),true)
+  assert.equal(lp.getTrackMeta('design').epoch,1)
+  assert.deepEqual((await me(env,token)).state.progress.items['lp-design'].c,[3])
+  device=admin
+  await account.verifySessionOrRedirect()
+  assert.equal(lp.get('design').done,0)
+  assert.equal(lp.getBadges().length,0)
 })

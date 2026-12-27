@@ -376,3 +376,29 @@ show('duration',{
  line:s=>['수업 게임에서 점수 막대가 늘어나는 움직임의 지속 시간을 ',seconds(choices[s.pick]),'로 맞춰 주세요.']
 })
 })
+
+UIA.push(({demo,board,btn})=>{
+demo('marquee',{
+ html:(s,uid,{reduced})=>board(`<b>퀴즈 대회 참가 모둠</b><div class="ua-motion-logos" data-still="${reduced}"><div>${['달','별','해','숲','봄','눈'].map(x=>`<b>${x}</b>`).join('')}</div></div>${reduced?'':btn('재생','play')}`,'is-wide ua-motion-marquee'),
+ on:{play(a,b){
+  const strip=a.el('.ua-motion-logos div')
+  if(!strip.hasAttribute('data-run')){
+   strip.setAttribute('data-run','')
+   strip.addEventListener('animationend',()=>{
+    strip.removeAttribute('data-run');b.textContent='다시 재생'
+   },{once:true,signal:a.signal})
+   strip.style.animationPlayState='running'
+  }else strip.style.animationPlayState=strip.style.animationPlayState==='paused'?'running':'paused'
+  b.textContent=strip.style.animationPlayState==='paused'?'계속 재생':'일시정지'
+ }}
+})
+demo('parallax-scroll',{
+ html:(s,uid,{reduced})=>board(`<b>먼 산과 가까운 언덕</b><svg class="ua-motion-hills" viewBox="0 0 300 150" aria-hidden="true"><circle cx="238" cy="30" r="16" fill="var(--px-bg-canvas)"/><path fill="var(--px-accent-bright)" d="M0 110L90 28L160 98L205 55L300 115L360 48V150H0Z"/><path fill="var(--px-accent)" d="M0 124L56 91L140 130L246 78L327 127L400 95L480 130V150H0Z"/></svg>${reduced?'':btn('속도 비교','play')}`,'is-wide'),
+ on:{play(a,b){
+  const svg=a.el('svg')
+  svg.setAttribute('data-run','');b.disabled=true
+  a.after(4100,()=>{svg.removeAttribute('data-run');b.disabled=false})
+ }},
+ note:()=> '먼 산보다 가까운 언덕이 더 멀리 이동합니다.'
+})
+})

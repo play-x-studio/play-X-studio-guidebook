@@ -147,8 +147,20 @@ function renderTopicGlossary(c){
  </section>`
 }
 
-// 9개 분야가 함께 쓰는 첫 화면: 러닝패스 → 이동 단추 → 고르기 상자 → 묶음 띠 → 분야 핵심 용어 OO이란?
+function questEnv(){
+ return {
+  esc,icon,link,item,allSubs,members,topicRow,renderEntryBox,renderTopicGlossary,
+  pageIntro,image,ART,PAIRS,groupIcon,cat,rowFact,conceptIds,say,fixGuideLinks,
+  mountFoldTabs,mountEntryBox
+ }
+}
+
+// 9개 분야가 함께 쓰는 첫 화면: v6 지연 Quest Map + 단일 마운트 뷰 스위처 (폴백 포함)
 function renderTopicCategory(c,group){
+ if(window.PX_QUEST?.html){
+  const qHtml=window.PX_QUEST.html(c,group,questEnv())
+  if(qHtml)return qHtml
+ }
  const subs=allSubs(c.id),all=members(c.id),activeGroup=+group||0,steps=c.steps
  const numbered=steps||c.id==='deploy'
  const pair=steps?-1:PAIRS.findIndex(([,ids])=>ids.some(i=>item(i).cat===c.id))
@@ -442,9 +454,8 @@ function renderVersusStrip(x,y){
  </section>`
 }
 
-function mountHybrid(o,c){
- // 0. 320-479px 단계·분류 탭 펼치기 토글
- const foldNav=main.querySelector('.px-fold-tabs')
+function mountFoldTabs(root=main){
+ const foldNav=root.querySelector('.px-fold-tabs')
  const foldBtn=foldNav?.querySelector('[data-tabs-toggle]')
  if(foldNav&&foldBtn){
   foldBtn.onclick=()=>{
@@ -453,9 +464,10 @@ function mountHybrid(o,c){
    foldBtn.textContent=open?'접기':(foldNav.getAttribute('aria-label')==='단계별 이동'?'전체 단계 펼치기':'전체 주제 펼치기')
   }
  }
+}
 
- // 분야 첫 화면의 찾는 방법 전환
- const entryBox=main.querySelector('.px-entry')
+function mountEntryBox(root=main,c=null){
+ const entryBox=root.querySelector('.px-entry')
  if(entryBox){
   const picks=[...entryBox.querySelectorAll('[data-entry]')],views=[...entryBox.querySelectorAll('[data-entry-view]')]
   picks.forEach(b=>{b.onclick=()=>{
@@ -463,9 +475,7 @@ function mountHybrid(o,c){
    views.forEach(v=>{v.hidden=v.dataset.entryView!==b.dataset.entry})
   }})
  }
-
- // 1. 상위 탭 증상 진단 바
- const triageBox=main.querySelector('.px-triage')
+ const triageBox=root.querySelector('.px-triage')
  if(triageBox&&c){
   const list=DATA.triage?.[c.id]||[]
   const btns=[...triageBox.querySelectorAll('[data-triage-idx]')]
@@ -479,6 +489,11 @@ function mountHybrid(o,c){
   btns.forEach((b,i)=>{b.onclick=()=>show(i)})
   if(list.length)show(0)
  }
+}
+
+function mountHybrid(o,c){
+ mountFoldTabs(main)
+ mountEntryBox(main,c)
 
  // 2. 실전 클리닉 / 오해와 실제 탭
  const clinicBox=main.querySelector('.px-clinic')

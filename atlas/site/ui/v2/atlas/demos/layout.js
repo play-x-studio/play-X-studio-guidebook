@@ -60,7 +60,7 @@ demo('bento-grid',{
   return `<button type="button" data-on="select" data-i="${i}" aria-label="${name}" aria-pressed="${big}"${big?` style="grid-column:${1+s.side}/span 2"${tag('큰 칸')}`:''}>
    ${[ic('user-check',22),ic('gamepad-2',22),ic('clipboard-check',22)][i]}<b>${name}</b>${big?`<span>${['24명 중 23명','10문제 중 6문제','제출 18명'][i]}</span>`:''}</button>`
  }).join(''),tag('벤토 그리드','left'))),
- on:{select:choose},note:()=> '작은 칸을 누르면 그 칸이 커집니다.',
+ on:{select:choose},note:s=>tiles[s.selected]+' 칸이 두 열을 차지합니다. 작은 칸을 누르면 그 칸이 커집니다.',
  line:s=>['우리 반 첫 화면을 벤토 그리드로 만들고, ',tiles[s.selected],' 칸을 ',s.side?'오른쪽':'왼쪽','에 크게 놓아 주세요. 작은 칸을 누르면 그 칸이 커지게 해 주세요.']
 })
 
@@ -75,6 +75,7 @@ demo('masonry',{
   const photo=i=>div('photo',scene(undefined,i)+`<b>${i+1}</b>`,` style="height:${[108,60,88,58,106,78][i]}px"`)
   return wide(div('title',ic('image',18)+'사진 퀴즈')+div('photos',s.mode?times(6,photo):times(3,i=>div('pile',photo(i)+photo(i+3))),tag(s.mode?'그리드':'메이슨리')))
  },
+ note:s=>s.mode?'4번과 5번 사진의 위쪽이 나란합니다.':'5번 사진이 짧은 2번 사진 바로 아래로 올라갑니다.',
  line:s=>['사진 퀴즈에서 크고 작은 사진을 세 열로 놓고 ',s.mode?'메이슨리 대신 줄마다 사진 윗부분을 맞춰':'메이슨리로 각 열의 사진을 빈 곳 없이 쌓아',' 주세요.']
 })
 const horizontal=['왼쪽','가운데','오른쪽']
@@ -278,5 +279,12 @@ demo('viewport',{
   list.addEventListener('scroll',sync,o)
   sync()
  }
+})
+})
+
+UIA.push(({demo,board,lines})=>{
+demo('sticky-stack',{
+ html:(s,uid,{reduced})=>board(`<div class="ua-layout-steps" tabindex="0" role="group" aria-label="퀴즈 참여 순서" data-stack="${!reduced}">${['참여 번호 입력','문제 풀기','점수 확인'].map((x,i)=>`<div style="top:${i*32}px"><b>${i+1}. ${x}</b><p>${['교실 화면의 번호를 적습니다.','정답을 고릅니다.','결과를 모둠과 나눕니다.'][i]}</p>${lines(2)}</div>`).join('')}</div>`,'is-wide'),
+ note:()=> '카드 안에서 아래로 스크롤합니다.'
 })
 })

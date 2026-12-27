@@ -380,3 +380,54 @@ demo('hud',{
  }
 })
 })
+
+UIA.push(({demo,board,btn,tag})=>{
+const books=['달','숲','별','봄','눈']
+demo('coverflow',{
+ init:{at:0},
+ knobs:{angle:['기울기',['30도','55도']],count:['카드 수',['3장','5장']]},
+ html:s=>{
+  const n=s.count?5:3
+  return board(`<div class="ua-regions-covers">${books.slice(0,n).map((_,i)=>{
+   const d=i-(n-1)/2
+   return `<b style="transform:rotateY(${-d*(s.angle?55:30)/Math.abs(d||1)}deg)"${d?'':tag('선택한 책')}>${books[(s.at+n+d)%n]}</b>`
+  }).join('')}</div><div class="ua-regions-row">${btn('이전','prev')}독서 퀴즈${btn('다음','next')}</div>`,'is-wide')
+ },
+ on:{prev:a=>turn(a,-1),next:a=>turn(a,1)},
+ line:s=>['독서 퀴즈 표지 ',s.count?'5장':'3장','을 놓고 양옆은 ',s.angle?'55도':'30도',' 기울여 가운데 표지를 강조해 주세요.']
+})
+function turn(a,d){
+ const n=a.s.count?5:3,at=(a.s.at+n+d)%n
+ a.set({at},books[at])
+}
+const subjects=['국어','수학','과학','미술']
+demo('expanding-cards',{
+ init:{at:0},
+ knobs:{axis:['방향',['가로','세로']]},
+ html:s=>board(`<div class="ua-regions-expand" style="flex-direction:${s.axis?'column':'row'}">${subjects.map((x,i)=>`<button type="button" data-on="expand" data-i="${i}" aria-expanded="${i===s.at}">${x}${i===s.at?`<br>${['낱말','덧셈','동물','색깔'][i]} 퀴즈`:''}</button>`).join('')}</div>`,'is-wide'),
+ on:{expand:(a,b)=>a.set({at:+b.dataset.i})},
+ line:s=>['과목 카드를 ',s.axis?'세로':'가로','로 놓고 ',subjects[s.at],' 카드만 펼쳐 주세요.']
+})
+demo('split-screen',{
+ knobs:{ratio:['문제 폭',['50%','60%']],stack:['좁은 화면',['세로 전환','좌우 유지']]},
+ html:s=>board(`<div class="ua-regions-halves" style="--question:${s.ratio?60:50}%" data-stack="${!s.stack}"><div>문제<br><b>7 + 5</b></div><div>답안<br><b>12</b><br>10 + 2</div></div>`,'is-wide ua-regions-compare'),
+ line:s=>['문제에 화면 폭의 ',s.ratio?'60%':'50%','를 쓰고 좁은 화면은 ',s.stack?'좌우 배치를 유지해':'세로로 바꿔',' 주세요.']
+})
+const jobs=['출제','검토','배포']
+const lanes=s=>s.short?['할 일','끝남']:['할 일','하는 중','끝남']
+demo('kanban-board',{
+ init:{places:[0,1,2]},
+ knobs:{short:['칸 수',['3칸','2칸']]},
+ html:s=>board(`<div class="ua-regions-lanes">${lanes(s).map((x,i)=>{
+  const ids=jobs.map((_,j)=>j).filter(j=>Math.min(s.places[j],lanes(s).length-1)===i)
+  return `<div><b>${x} ${ids.length}</b>${ids.map(j=>`<button type="button" data-on="move" data-i="${j}">${jobs[j]}<br>이동</button>`).join('')}</div>`
+ }).join('')}</div>`,'is-wide'),
+ note:()=> '카드를 누르면 다음 칸으로 옮깁니다. 끝에서는 처음으로 돌아갑니다.',
+ on:{move(a,b){
+  const j=+b.dataset.i,places=[...a.s.places],list=lanes(a.s)
+  places[j]=(Math.min(places[j],list.length-1)+1)%list.length
+  a.set({places},jobs[j]+', '+list[places[j]])
+ }},
+ line:s=>['퀴즈 제작 칸반 보드를 ',s.short?'2칸':'3칸','으로 나누고 카드를 옮기면 개수를 바꿔 주세요.']
+})
+})

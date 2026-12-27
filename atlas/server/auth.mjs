@@ -1,5 +1,6 @@
 // Google 인증과 세션. 미가입자와 승인 전 계정에는 회원 자료를 반환하지 않습니다.
 // 단일 회원 정본 D1: env.APP_DB (play-x-community / play-x-community-preview)
+import { learningPaths } from '../site/content/v2/paths.mjs'
 import { turnstilePublicConfig } from './turnstile.mjs'
 
 const encoder = new TextEncoder()
@@ -443,6 +444,7 @@ function formatState(row) {
   } catch {}
   return {
     saved,
+    quest: JSON.parse(row.quest_json ?? '{"v":1}'),
     progress,
     level: row.level === 'expert' ? 'expert' : '',
     large: Boolean(row.large),
@@ -788,8 +790,7 @@ export async function authMe({request,env}, opts = {}) {
     }
     const db = env.APP_DB
     if (new URL(request.url).searchParams.get('summary')==='1') return jsonResp({...base,stage:'ready'})
-    const stateRow = await db.prepare('SELECT saved_json,progress_json,level,large,version,updated_at FROM user_state WHERE user_id=?1')
-      .bind(row.id).first()
+    const stateRow = await readState(db, row.id)
     const pending = canAdmin ? await db.prepare("SELECT COUNT(*) AS n FROM memberships WHERE status='pending' AND expires_at>?1")
       .bind(isoAt(now)).first() : null
     const extra = []
@@ -908,6 +909,76 @@ export async function authProfile(context, opts = {}) {
   }
 }
 
+const stateColumns = 'saved_json,progress_json,quest_json,level,large,version,updated_at'
+function readState(db, owner) {
+  return db.prepare(`SELECT ${stateColumns} FROM user_state WHERE user_id=?1`).bind(owner).first()
+}
+
+const seoulDay = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Seoul', dateStyle:'short' })
+function recordActivity(quest, now) {
+  const lastDay = seoulDay.format(now)
+  const previous = quest.activity
+  if (previous?.lastDay >= lastDay) return
+  const run = previous?.lastDay === seoulDay.format(now - 86400000) ? previous.run + 1 : 1
+  quest.activity = { lastDay, run, best:Math.max(previous?.best || 0, run) }
+}
+
+// 요청 객체를 그대로 저장하지 않고 정본 단계와 서버 시각으로만 성취 기록을 만듭니다.
+function applyQuestOps({quest, progress}, ops, now) {
+  const tracks = quest.tracks ??= {}
+  const badges = new Set(quest.badges)
+  for (const op of ops) {
+    const cat = op?.cat
+    if (typeof cat !== 'string' || !Object.hasOwn(learningPaths, cat)) return false
+    const {h, steps, lockOrder} = learningPaths[cat]
+    const active = steps.filter(step => !step.retired)
+    const required = active.filter(step => !step.opt)
+    const key = 'lp-' + cat
+    const entry = progress.items[key]
+    const checked = new Set(entry?.h === h ? entry.c : [])
+    const cleared = () => required.length > 0 && required.every(step => checked.has(step.n))
+    const track = tracks[cat] ??= {epoch:0, doneAt:{}}
+    if (op.epoch !== undefined && (!Number.isSafeInteger(op.epoch) || op.epoch < 0)) return false
+    if (op.type === 'review') {
+      if (op.epoch !== undefined && op.epoch !== track.epoch) continue
+      if (!cleared()) return false
+      recordActivity(quest, now)
+    } else {
+      if (op.h !== h || !['set','reset'].includes(op.type)) return false
+      const index = active.findIndex(step => step.n === op.n)
+      if (op.type === 'set' && (index < 0 || typeof op.done !== 'boolean')) return false
+      if ((op.epoch ?? track.epoch) !== track.epoch) continue
+      if (op.type === 'reset') {
+        checked.clear()
+        track.epoch++
+        track.doneAt = {}
+      } else if (!op.done) {
+        checked.delete(op.n)
+      } else if (!checked.has(op.n)) {
+        if (lockOrder && active.slice(0,index).some(step => !step.opt && !checked.has(step.n))) return false
+        checked.add(op.n)
+        if (!Object.hasOwn(track.doneAt, op.n)) {
+          track.doneAt[op.n] = now
+          recordActivity(quest, now)
+        }
+        badges.add('first-step')
+      }
+      progress.items[key] = {h, c:[...checked].sort((a,b)=>a-b)}
+    }
+    if (cleared()) {
+      track.firstClearAt ??= now
+      badges.add('clear-' + cat)
+    }
+  }
+  if (Object.keys(learningPaths).every(cat => badges.has('clear-' + cat))) badges.add('all-clear')
+  quest.badges = [...badges]
+  return true
+}
+
+function syncConflict(state) {
+  return jsonResp({error:{code:'version_conflict',message:'다른 기기에서 진도가 바뀌었어요.'},state},409)
+}
+
 export async function authSync(context, opts = {}) {
   const { request, env } = context
   const now = opts.now ?? Date.now()
@@ -926,25 +997,57 @@ export async function authSync(context, opts = {}) {
   if (body.owner !== undefined && body.owner !== session.row.user_id) {
     return fail(403, 'owner_changed', '로그인 계정이 변경되었습니다.')
   }
+  const owner = session.row.user_id
+  const v2 = body.protocol === 2
+  const invalid = () => fail(400, 'invalid', '동기화 데이터 형식을 확인해 주세요.')
+  if (v2) {
+    if (body.owner !== owner || !Number.isSafeInteger(body.baseVersion) || body.baseVersion < 0 ||
+        typeof body.requestId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(body.requestId) ||
+        !Array.isArray(body.ops) || body.ops.length > 64) return invalid()
+  } else if (body.protocol !== undefined && body.protocol !== 1) return invalid()
   const saved = validateSaved(body.saved)
   const progress = validateProgress(body.progress)
-  const large = typeof body.large === 'boolean' ? body.large : null
-  if (!saved || !progress || large === null) {
-    return fail(400, 'invalid', '동기화 데이터 형식을 확인해 주십시오.')
-  }
+  if ((!saved && (!v2 || body.saved !== undefined)) ||
+      (!progress && (!v2 || body.progress !== undefined)) ||
+      (typeof body.large !== 'boolean' && (!v2 || body.large !== undefined))) return invalid()
 
   const db = getAppDb(env)
   try {
-    const savedJson = JSON.stringify(saved)
-    const progressJson = JSON.stringify(progress)
+    const state = formatState(await readState(db, owner))
+    if (!state) return fail(403, 'forbidden', '승인 상태를 다시 확인해 주세요.')
+    const {quest, version} = state
+    if (v2) {
+      if (quest.lastReqId === body.requestId) return jsonResp({state})
+      if (version !== body.baseVersion) return syncConflict(state)
+      // 본문 체크리스트는 변경된 항목만 받고 러닝패스는 ops로만 갱신합니다.
+      for (const [id,entry] of Object.entries(progress?.items || {})) {
+        if (!id.startsWith('lp-')) state.progress.items[id] = entry
+      }
+      if (!applyQuestOps(state, body.ops, now)) return invalid()
+      quest.lastReqId = body.requestId
+    } else {
+      if (quest.v >= 1 && (quest.lastReqId || quest.tracks || quest.activity)) {
+        for (const id of Object.keys(progress.items)) if (id.startsWith('lp-')) delete progress.items[id]
+        for (const [id,entry] of Object.entries(state.progress.items)) {
+          if (id.startsWith('lp-')) progress.items[id] = entry
+        }
+      }
+      state.progress = progress
+    }
+    const questJson = JSON.stringify(quest)
+    if (encoder.encode(questJson).length > 12000 || !validateProgress(state.progress)) return invalid()
     const updated = await db.prepare(`
-      UPDATE user_state SET saved_json=?2,progress_json=?3,large=?4,version=version+1,updated_at=?5
-      WHERE user_id=?1 AND level_selected_at IS NOT NULL
+      UPDATE user_state SET saved_json=?3,progress_json=?4,quest_json=?5,large=?6,version=version+1,updated_at=?7
+      WHERE user_id=?1 AND version=?2 AND level_selected_at IS NOT NULL
         AND EXISTS(SELECT 1 FROM memberships WHERE user_id=?1 AND status='approved')
-      RETURNING saved_json, progress_json, level, large, version, updated_at
-    `).bind(session.row.user_id, savedJson, progressJson, large ? 1 : 0, now).first()
-    if (!updated) return fail(403, 'forbidden', '승인 상태를 다시 확인해 주십시오.')
-    return jsonResp({ state: formatState(updated) })
+      RETURNING ${stateColumns}
+    `).bind(owner, version, JSON.stringify(saved ?? state.saved), JSON.stringify(state.progress),
+      questJson, Number(body.large ?? state.large), now).first()
+    if (updated) return jsonResp({state:formatState(updated)})
+    const latest = formatState(await readState(db, owner))
+    if (!latest || latest.version === version) return fail(403, 'forbidden', '승인 상태를 다시 확인해 주세요.')
+    if (v2 && latest.quest.lastReqId === body.requestId) return jsonResp({state:latest})
+    return syncConflict(latest)
   } catch {
     return fail(500, 'server', '학습 설정을 동기화하지 못했습니다.')
   }

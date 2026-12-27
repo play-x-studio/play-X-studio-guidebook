@@ -35,7 +35,7 @@ export const easyTerms={
  // 웹·앱 플랫폼
  'Web App':{like:'주소만 알면 여는 학습지',is:'설치하지 않고 브라우저 주소로 바로 여는 프로그램입니다.',when:'학생 기기가 제각각이라 링크 하나로 나눠 줄 때예요.',tools:[],go:'pwa'},
  'PWA':{like:'홈 화면에 붙이는 웹 학습지',is:'웹 앱을 홈 화면에 설치하고, 인터넷이 끊겨도 열리게 하는 방식입니다.',when:'앱 스토어 없이 태블릿에 설치해 쓰게 할 때 골라요.',tools:['Vite PWA'],go:'pwa'},
- 'Cross-platform':{like:'한 교안으로 여러 반 수업',is:'코드 하나로 Android, iOS 같은 여러 운영체제용 앱을 함께 만드는 방식입니다.',when:'여러 기기용 앱을 한 사람이 함께 맡을 때 골라요.',tools:['Flutter','React Native'],go:'flutter'},
+ 'Cross-platform':{like:'한 교안으로 여러 반 수업',is:'Flutter처럼 코드 하나로 Android와 iOS 앱을 함께 만드는 개발 방식입니다.',when:'여러 기기용 앱을 한 사람이 함께 맡을 때 골라요.',tools:['Flutter','React Native'],go:'flutter'},
  'Capacitor':{like:'웹 학습지를 넣는 앱 상자',is:'웹 화면을 Android, iOS 앱으로 감싸고 카메라 같은 기기 기능을 잇는 도구입니다.',when:'완성한 웹 화면을 스토어 앱으로 낼 때 골라요.',tools:['Ionic'],go:'capacitor'},
  'Native App':{like:'그 기기 전용 맞춤 교구',is:'한 운영체제의 공식 언어와 도구로 직접 만든 앱입니다. 기기 기능을 가장 잘 씁니다.',when:'한 기기에서만 쓰고 반응 속도가 중요할 때 골라요.',tools:['SwiftUI','Jetpack Compose','WinUI'],go:'swiftui'},
  'Native API':{like:'설치한 앱에만 주는 교실 열쇠',is:'운영체제가 설치된 앱에만 열어 주는 파일, 알림, 카메라 같은 기능입니다.',when:'웹만으로 안 되는 기기 기능이 필요할 때 찾아요.',tools:['Tauri','Capacitor'],go:'tauri'},
@@ -74,7 +74,7 @@ export const easyTerms={
  'Build Target':{like:'택배를 보낼 받는 주소',is:'같은 게임을 웹, Windows, 모바일 중 어디용으로 만들지 정한 대상입니다.',when:'학생 기기에 맞는 파일을 내보낼 때 골라요.',tools:['Unity','Godot'],go:'unity'},
  'Core Loop':{like:'도입, 활동, 정리의 수업 흐름',is:'목표, 행동, 보상, 다시 하기가 이어지며 반복되는 게임의 중심 흐름입니다.',when:'한 판에서 무엇을 반복할지 정할 때 써요.',tools:[],go:'loop'},
  'Win Condition':{like:'퀴즈 대회 우승 규칙',is:'어떤 상태가 되면 한 판을 이긴 것으로 볼지 정한 기준입니다.',when:'만들기 전 성공 장면을 한 문장으로 적을 때예요.',tools:[],go:'scope'},
- 'Difficulty Curve':{like:'계단식 받아쓰기 급수',is:'판이 진행될수록 어려워지고, 중간에 쉬어 가는 흐름을 정한 것입니다.',when:'처음부터 너무 어렵거나 금방 지루할 때 조정해요.',tools:[],go:'loop'},
+ 'Difficulty Curve':{like:'계단식 받아쓰기 급수',is:'판이 진행될수록 적의 속도나 문제 수를 올리고 중간에 쉬는 구간을 넣는 난이도 계획입니다.',when:'처음부터 너무 어렵거나 금방 지루할 때 조정해요.',tools:[],go:'loop'},
  'Game Balance':{like:'모둠 인원을 공평하게 나누기',is:'능력, 비용, 보상을 맞춰 어느 선택도 너무 세지 않게 하는 작업입니다.',when:'한 가지 방법만 쓰면 늘 이길 때 손봐요.',tools:[],go:'loop'},
  'Tilemap':{like:'바둑판에 까는 타일 바닥',is:'작은 그림 조각을 격자에 깔아 2D 맵을 만드는 방식입니다.',when:'발판과 벽이 많은 맵을 빨리 그릴 때 써요.',tools:['Tiled','Phaser','Godot'],go:'platformer'},
  'Collider':{like:'눈에 안 보이는 범퍼',is:'물체끼리 닿았는지 판정하는 보이지 않는 테두리입니다.',when:'닿았는데 안 맞거나 멀리서 맞을 때 고쳐요.',tools:[],go:'collision'},
@@ -89,7 +89,7 @@ export const easyTerms={
  'Sprite Sheet':{like:'한 장에 모은 스티커 판',is:'여러 동작 그림을 한 장에 모아 둔 파일입니다. 순서대로 넘기면 움직여요.',when:'걷기, 뛰기 같은 동작을 넣을 때 써요.',tools:['Aseprite','TexturePacker'],go:'sprites'},
  'GLB':{like:'부품을 한 봉투에 담은 모형',is:'3D 모형, 표면 그림, 움직임을 파일 하나에 담는 형식입니다.',when:'웹 게임에 입체 모형을 넣을 때 골라요.',tools:['Blender','Three.js'],go:'glb'},
  'WebGL':{like:'브라우저 속 그림 전용 붓',is:'브라우저가 그래픽 칩을 써서 2D와 3D 그림을 빠르게 그리는 방법입니다.',when:'웹 게임에 그림이 많아 끊길 때 기본으로 써요.',tools:['Three.js','PixiJS','Phaser'],go:'webgl'},
- 'WebGPU':{like:'새로 들여온 고급 그림 도구',is:'WebGL보다 새로운 브라우저 그래픽 방법입니다. 계산을 더 많이 맡길 수 있어요.',when:'최신 기기에서 많은 물체를 그릴 때 검토해요.',tools:['Three.js','Babylon.js'],go:'webgpu'},
+ 'WebGPU':{like:'새로 들여온 고급 그림 도구',is:'WebGL 다음 세대의 브라우저 그래픽 방식입니다. 그래픽 칩에 그림과 계산 작업을 함께 맡겨요.',when:'최신 기기에서 많은 물체를 그릴 때 검토해요.',tools:['Three.js','Babylon.js'],go:'webgpu'},
  'Shader':{like:'그림마다 바르는 필터',is:'그래픽 칩에서 화면 점 하나하나의 색과 위치를 계산하는 작은 프로그램입니다.',when:'빛, 물결, 흐림 같은 효과가 필요할 때예요.',tools:['Three.js','Godot'],go:'shader'},
  'Draw Call':{like:'그림마다 보내는 심부름',is:'그래픽 칩에 무언가를 그려 달라고 보내는 요청 한 번입니다. 많을수록 느려집니다.',when:'물체가 늘어 화면이 끊길 때 줄여요.',tools:[],go:'drawcall'},
  // 학교와 권리

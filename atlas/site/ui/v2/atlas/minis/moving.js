@@ -24,3 +24,10 @@ mini('filter-bar',win(each([40,82,124],(x,i)=>r(x,28,36,16,8,i===1?'k1':'ka')+r(
 mini('back-to-top',ph(lines(74,22,50,10)+g('up',o(113,100,14,'ka')+`<path d="M113 107V93m-6 6 6-6 6 6" fill="none" stroke="var(--px-bg-canvas)" stroke-width="2.5"/>`)))
 mini('skip-link',win(r(40,26,55,18,4,'ka')+label(67,39,'Tab','k0')+each([40,73,106],x=>r(x,52,28,9,3))+p('M98 35h51v46h-12m4-4-4 4 4 4')+r(40,71,92,36,5,'kb')+label(86,93,'본문')))
 })
+
+UIA.push(({mini,m:{win,r,o,p,lines}})=>{
+mini('filmstrip',win(r(50,23,100,58,4,'kb')+p('M58 76L90 40L116 64L130 52L144 76Z','ka')+[48,84,120].map(x=>r(x,87,32,21,3,x===84?'ka':'k2')).join('')))
+mini('horizontal-scroll',win(lines(38,24,84,2)+[38,90,142].map(x=>r(x,48,x===142?30:46,40,4,'ka')).join('')+lines(38,98,112,2)))
+mini('dock',win(lines(40,30,110,3)+r(36,84,128,24,8)+[50,73,100,127,150].map(x=>o(x,x===100?78:96,x===100?16:7,x===100?'ka':'k3')).join('')))
+mini('scroll-spy',win([32,60,88].map(y=>r(38,y,32,12,3,y===60?'ka':'k2')+lines(80,y,78,3,6,y===60?'ka':'k2')).join('')))
+})

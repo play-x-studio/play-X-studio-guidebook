@@ -87,3 +87,12 @@
 .ua-windows-trap .ua-windows-focus{color:var(--px-accent);outline:3px solid var(--px-accent-bright);outline-offset:2px}
 .ua-windows-focus.ua-b b{background:var(--px-accent);color:var(--px-text-on-accent)}
 .ua-windows-pair{width:max-content;margin-left:auto}
+
+.ua-windows-tour{display:flex;justify-content:space-evenly;gap:4px;padding:32px 4px;background:var(--px-bg-grouped);overflow:hidden;border-radius:var(--px-radius-sm)}
+.ua-windows-tour button{padding:0 8px;min-height:44px;border-radius:var(--px-radius-xs);background:var(--px-bg-canvas)}
+.ua-windows-tour button[aria-pressed=true]{position:relative;z-index:1;background:var(--px-accent);color:var(--px-text-on-accent);box-shadow:0 0 0 4px var(--px-bg-canvas),0 0 0 480px color-mix(in srgb,var(--px-text-primary) 68%,transparent)}
+.ua-windows-resize{display:grid;grid-template-columns:50% 1fr;min-height:168px}
+.ua-windows-resize>div{padding:8px;min-width:0;overflow-wrap:anywhere;background:var(--px-bg-grouped)}
+.ua-windows-resize>div:first-child{border-right:3px solid var(--px-accent);background:var(--px-accent-soft)}
+.ua-windows-width input{width:100%;height:36px;margin:0;accent-color:var(--px-accent)}
+.ua-windows-width output{text-align:center}

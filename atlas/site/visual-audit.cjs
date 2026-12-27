@@ -30,7 +30,33 @@ const MIMES = {
 const TEST_AUTH = {
   enabled: true, providers: { google: true, email: false }, stage: 'ready', canAdmin: false, pendingCount: 0,
   user: { id: 'visual-qa', email: 'qa@example.invalid', name: '검수교사', nickname: '검수교사', roleId: 'division', grade: 'division', roleName: '분과원', roleRank: 20, permissions: [] },
-  state: { level: 'expert', large: false, saved: ['vibe'], progress: { v: 1, items: {} }, version: 1 }
+  state: { level: 'expert', large: false, saved: ['vibe'], progress: { v: 1, items: {} }, quest: { v: 1, tracks: {}, badges: {}, activity: { lastDay: null, run: 0, best: 0 } }, version: 1 }
+}
+
+function applyMockSync(parsed) {
+  if (parsed.protocol === 2 && Array.isArray(parsed.ops)) {
+    const items = TEST_AUTH.state.progress.items || (TEST_AUTH.state.progress.items = {})
+    const q = TEST_AUTH.state.quest || (TEST_AUTH.state.quest = { v: 1, tracks: {}, badges: {}, activity: { lastDay: null, run: 0, best: 0 } })
+    for (const op of parsed.ops) {
+      if (op.type === 'set' && op.cat) {
+        const key = 'lp-' + op.cat
+        const cur = items[key] || { h: op.h || 'lp1', c: [] }
+        const s = new Set(cur.c || [])
+        if (op.done) s.add(op.n); else s.delete(op.n)
+        items[key] = { h: op.h || cur.h || 'lp1', c: [...s].sort((a, b) => a - b) }
+        if (op.done) {
+          q.activity = { lastDay: '2026-12-27', run: Math.max(1, q.activity?.run || 0), best: Math.max(1, q.activity?.best || 0) }
+          q.badges['first-step'] = q.badges['first-step'] || Date.now()
+        }
+      } else if (op.type === 'reset' && op.cat) {
+        delete items['lp-' + op.cat]
+      }
+    }
+  } else if (parsed.progress) {
+    TEST_AUTH.state.progress = parsed.progress
+  }
+  if (Array.isArray(parsed.saved)) TEST_AUTH.state.saved = parsed.saved
+  TEST_AUTH.state.version += 1
 }
 
 function startServer(dir) {
@@ -48,9 +74,7 @@ function startServer(dir) {
       req.on('end', () => {
         try {
           const parsed = JSON.parse(body || '{}')
-          if (parsed.progress) TEST_AUTH.state.progress = parsed.progress
-          if (parsed.saved) TEST_AUTH.state.saved = parsed.saved
-          TEST_AUTH.state.version += 1
+          applyMockSync(parsed)
         } catch {}
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
         res.end(JSON.stringify({ ok: true, state: TEST_AUTH.state }))
@@ -104,21 +128,23 @@ const ROUTES = [
   'compare/0',
   'recommend/0',
   'lexicon',
+  'ui',
   'errors',
   'scenes',
   'contents',
   'saved'
 ]
 
-const SHOT_ROUTES = new Set(['home', 'division', 'topic/basics', 'topic/platform', 'read/tauri', 'read/vibe', 'lexicon', 'compare/0'])
+const SHOT_ROUTES = new Set(['home', 'division', 'topic/basics', 'topic/platform', 'topic/engine', 'topic/frontend', 'read/tauri', 'read/vibe', 'lexicon', 'ui'])
 
 async function auditPage(page, route, vpName) {
   await page.evaluate(r => { location.hash = r }, route)
   await page.waitForFunction(r => {
     const m = document.querySelector('#main')
-    return m && !m.hasAttribute('aria-busy') && m.innerHTML.trim().length > 40
-  }, route, { timeout: 10000 })
-  await page.waitForTimeout(260)
+    return m && !m.hasAttribute('aria-busy') && m.innerHTML.trim().length > 40 && (typeof pathNow === 'undefined' || pathNow === r || pathNow.startsWith(r))
+  }, route, { timeout: 12000 })
+  await page.evaluate(() => document.fonts?.ready).catch(() => {})
+  await page.waitForTimeout(320)
 
   const metrics = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth
@@ -187,15 +213,51 @@ async function auditPage(page, route, vpName) {
       }
     }
 
+    // v6: 홈 히어로 이중 테두리 검사 & 퀘스트 맵 노드 겹침·44px 터치 검사
+    const doubleBorders = []
+    const deck = document.querySelector('.px-hero-deck')
+    if (deck && isVisible(deck)) {
+      const ds = getComputedStyle(deck)
+      if (parseFloat(ds.borderTopWidth) > 0 || parseFloat(ds.borderLeftWidth) > 0) {
+        doubleBorders.push({ el: '.px-hero-deck', bw: ds.borderTopWidth })
+      }
+    }
+    const questOverlaps = []
+    const qNodes = [...document.querySelectorAll('[data-q-node]')].filter(isVisible).map(el => ({
+      n: el.dataset.qNode,
+      r: el.getBoundingClientRect(),
+      orb: (el.querySelector('.px-q-orb') || el).getBoundingClientRect()
+    }))
+    const qHud = [...document.querySelectorAll('.px-q-map-pill, .px-q-map-pct, .px-q-map-foot > div, .px-q-mini-badges')]
+      .filter(isVisible).map(el => ({ cls: el.className || 'hud', r: el.getBoundingClientRect() }))
+    for (let i = 0; i < qNodes.length; i++) {
+      if (qNodes[i].orb.width < 43.5 || qNodes[i].orb.height < 43.5) {
+        questOverlaps.push({ type: 'small-touch', n: qNodes[i].n, w: Math.round(qNodes[i].orb.width), h: Math.round(qNodes[i].orb.height) })
+      }
+      for (const h of qHud) {
+        const a = qNodes[i].r, b = h.r
+        const hit = !(a.right < b.left - 1 || a.left > b.right + 1 || a.bottom < b.top - 1 || a.top > b.bottom + 1)
+        if (hit) questOverlaps.push({ type: 'hud-overlap', n: qNodes[i].n, hud: h.cls })
+      }
+      for (let j = i + 1; j < qNodes.length; j++) {
+        const a = qNodes[i].r, b = qNodes[j].r
+        const hit = !(a.right < b.left - 2 || a.left > b.right + 2 || a.bottom < b.top - 2 || a.top > b.bottom + 2)
+        if (hit) questOverlaps.push({ type: 'node-overlap', a: qNodes[i].n, b: qNodes[j].n })
+      }
+    }
+
     return {
       overflowX,
       lost,
+      scrollH: Math.round(document.documentElement.scrollHeight),
       clippedCount: clipped.length,
       clipped: clipped.slice(0, 8),
       wrappedCount: wrapped.length,
       wrapped: wrapped.slice(0, 8),
       brokenImgs,
-      barOverlaps
+      barOverlaps,
+      doubleBorders,
+      questOverlaps
     }
   })
 
@@ -222,7 +284,7 @@ async function auditPage(page, route, vpName) {
 (async () => {
   const { server, base } = await startServer(siteDir)
   const browser = await chromium.launch({ headless: true })
-  const summary = { siteDir, viewports: {}, totals: { errors: 0, lost: 0, overflowX: 0, clipped: 0, wrapped: 0, brokenImgs: 0, barOverlaps: 0 } }
+  const summary = { siteDir, viewports: {}, totals: { errors: 0, lost: 0, overflowX: 0, clipped: 0, wrapped: 0, brokenImgs: 0, barOverlaps: 0, doubleBorders: 0, questOverlaps: 0 } }
 
   try {
     const viewports = [
@@ -253,25 +315,29 @@ async function auditPage(page, route, vpName) {
         summary.totals.wrapped += res.wrappedCount
         summary.totals.brokenImgs += res.brokenImgs.length
         summary.totals.barOverlaps += res.barOverlaps.length
+        summary.totals.doubleBorders += (res.doubleBorders || []).length
+        summary.totals.questOverlaps += (res.questOverlaps || []).length
       }
       summary.totals.errors += errs.length
       summary.viewports[vp.name] = { errors: errs, routes: routesOut }
       if (vp.name === 'd1440') {
-        // 계정별 러닝패스 체크 → /api/auth/sync 서버 저장 → 새로고침 후 복원 검증
+        // 계정별 v6 퀘스트 완료 → /api/auth/sync v2 저장 → 새로고침 후 복원 검증
         await page.evaluate(() => { location.hash = 'topic/platform' })
-        await page.waitForSelector('.px-lp-check[data-lp-toggle]')
-        await page.click('.px-lp-check[data-lp-toggle]')
+        await page.waitForSelector('[data-q-toggle]')
+        await page.click('[data-q-toggle]')
         await page.waitForTimeout(1050)
         const syncedLp = JSON.parse(JSON.stringify(TEST_AUTH.state.progress?.items?.['lp-platform'] || null))
         await page.reload({ waitUntil: 'networkidle' })
         await page.waitForFunction(() => !document.body.classList.contains('px-auth-checking'), null, { timeout: 10000 })
-        await page.waitForSelector('.px-lp-check[aria-checked="true"]')
-        const restoredCount = await page.locator('.px-lp-check[aria-checked="true"]').count()
+        await page.waitForSelector('[data-q-node].is-done')
+        const restoredCount = await page.locator('[data-q-node].is-done').count()
         const navBadge = await page.locator('[data-lp-badge="platform"]').textContent()
         summary.learningPathSync = { syncedLp, restoredCount, navBadge: (navBadge || '').trim() }
         // 원상 복구
-        await page.click('[data-lp-reset="platform"]')
-        await page.waitForTimeout(950)
+        if (await page.locator('[data-q-reset="platform"]').count()) {
+          await page.click('[data-q-reset="platform"]')
+          await page.waitForTimeout(950)
+        }
       }
       await ctx.close()
     }
@@ -283,7 +349,7 @@ async function auditPage(page, route, vpName) {
   console.log(JSON.stringify(summary, null, 2))
   if (strict) {
     const t = summary.totals
-    if (t.errors || t.lost || t.overflowX || t.clipped || t.wrapped || t.brokenImgs || t.barOverlaps) {
+    if (t.errors || t.lost || t.overflowX || t.clipped || t.wrapped || t.brokenImgs || t.barOverlaps || t.doubleBorders || t.questOverlaps) {
       process.exitCode = 1
     }
   }

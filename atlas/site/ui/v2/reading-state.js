@@ -36,7 +36,7 @@ const learningPath=window.PX_LEARNING_PATH=(()=>{
   if(!cur||cur.h!==h||!Array.isArray(cur.c))return []
   return cur.c.filter(n=>Number.isInteger(n)&&n>=0&&n<=maxN)
  }
- function writeNums(catId,h,nums){
+ function writeNums(catId,h,nums,op){
   if(window.PXAccount?.ownsProgress?.()===false)return false
   const raw=readStore('progress',null)
   const d=raw&&raw.v===1&&raw.items&&typeof raw.items==='object'?raw:{v:1,items:{}}
@@ -45,14 +45,27 @@ const learningPath=window.PX_LEARNING_PATH=(()=>{
   const entry={h,c:[...new Set(nums)].filter(n=>Number.isInteger(n)&&n>=0&&n<=500).sort((a,b)=>a-b)}
   d.items['lp-'+catId]=entry
   if(!saveStore('progress',d))return false
-  window.PXAccount?.queueProgress?.('lp-'+catId,entry,before)
+  if(window.PXAccount?.queueQuest){
+   if(location.protocol!=='file:'&&window.PX_AUTH_ENDPOINT!==false&&!window.PXAccount.queueQuest({cat:catId,h,...op})){
+    if(prev)d.items['lp-'+catId]=prev
+    else delete d.items['lp-'+catId]
+    saveStore('progress',d)
+    return false
+   }
+  }else window.PXAccount?.queueProgress?.('lp-'+catId,entry,before)
   return true
  }
  function get(catId){
   const def=defOf(catId)
   const maxN=def.steps.reduce((m,s)=>Math.max(m,s.n),0)
   const checkedSet=new Set(readNums(catId,def.h,maxN))
-  const steps=def.steps.map(s=>({...s,doneState:checkedSet.has(s.n)}))
+  let blocked=false
+  const steps=def.steps.map(s=>{
+   const doneState=checkedSet.has(s.n)
+   const locked=def.lockOrder&&blocked&&!doneState
+   if(!s.opt&&!doneState)blocked=true
+   return {...s,doneState,locked}
+  })
   const required=steps.filter(s=>!s.opt)
   const optional=steps.filter(s=>s.opt)
   const completed=steps.filter(s=>s.doneState).map(s=>s.id)
@@ -70,21 +83,22 @@ const learningPath=window.PX_LEARNING_PATH=(()=>{
  }
  function toggle(catId,stepId,forceDone){
   const state=get(catId)
-  const target=state.steps.find(s=>s.id===stepId||s.slug===stepId)
+  const target=state.steps.find(s=>s.id===stepId||s.slug===stepId||s.n===stepId)
   if(!target)return state
   const nums=new Set(state.steps.filter(s=>s.doneState).map(s=>s.n))
   const nextDone=forceDone??!nums.has(target.n)
   if(nextDone===nums.has(target.n))return state
+  if(nextDone&&target.locked)return {...state,locked:true}
   if(nextDone)nums.add(target.n)
   else nums.delete(target.n)
-  if(writeNums(catId,state.h,[...nums])){
+  if(writeNums(catId,state.h,[...nums],{type:'set',n:target.n,done:nextDone})){
    window.dispatchEvent(new CustomEvent('px:lp-change',{detail:{catId,stepId:target.id,done:nextDone}}))
   }
   return get(catId)
  }
  function reset(catId){
   const state=get(catId)
-  if(writeNums(catId,state.h,[])){
+  if(writeNums(catId,state.h,[],{type:'reset'})){
    window.dispatchEvent(new CustomEvent('px:lp-change',{detail:{catId,reset:true}}))
   }
   return get(catId)
@@ -101,7 +115,14 @@ const learningPath=window.PX_LEARNING_PATH=(()=>{
    next:categories.find(c=>c.next)?.next??null
   }
  }
- return {get,toggle,reset,summary}
+ const getQuest=()=>window.PXAccount?.getQuest?.()||{v:1}
+ const getStreak=()=>getQuest().activity||{lastDay:'',run:0,best:0}
+ const getBadges=()=>getQuest().badges||[]
+ const getTrackMeta=catId=>getQuest().tracks?.[catId]||{epoch:0,doneAt:{}}
+ function recordReview(catId){
+  return get(catId).allDone&&Boolean(window.PXAccount?.queueQuest?.({type:'review',cat:catId}))
+ }
+ return {get,toggle,reset,summary,getQuest,getStreak,getBadges,getTrackMeta,recordReview}
 })()
 const readingMemory=(()=>{
  const visits=new Map()

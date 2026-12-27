@@ -3,7 +3,7 @@
 // 움직임은 모두 시간 계산으로 그려 OS의 동작 줄이기와 전역 CSS 전환 해제의 영향을 받지 않습니다.
 // 멈춤은 '가만히 있기'와 '숨기기'로만 정합니다. (design.md 마스코트 예외)
 window.PXPet=(()=>{
- const S=chatStore,SIZES={wide:{s:106,m:132,l:172},mid:{s:78,m:92,l:120},small:{s:54,m:62,l:78}},VIEW=2.1
+ const S=chatStore,SIZES={wide:{s:106,m:132,l:172},mid:{s:62,m:72,l:96},small:{s:44,m:50,l:64}},VIEW=2.1
  const NAMES={wave:'인사',jump:'점프',dance:'춤',backflip:'공중제비',spinjump:'회전',punch:'냥펀치',stretch:'기지개',groom:'세수',rollover:'뒹굴기',tailchase:'꼬리잡기',play:'게임',sleep:'낮잠'}
  // 키의 몇 배를 1초에 가는지
  const SPEED={walk:.30,sneak:.15,trot:.58,dash:2.3},HOUSE=1.72,SEAT=.112,INSIDE=.80,HOLD=.20,SMALL=.6
@@ -526,7 +526,7 @@ window.PXPet=(()=>{
  /* 첫 안내는 한 번만, 7초 */
  let tip
  function closeTip(){tip?.remove();tip=null}
- function greet(){if(S.settings.greeted||box.hidden||guideChat.isOpen()||mode==='home')return;S.save({greeted:true});calmDown();nextAct=now()+5200;force('wave');if(innerWidth<1280)return;tip=document.createElement('div');tip.id='petBubble';tip.setAttribute('role','status');tip.innerHTML='<button type="button" class="bare petBubbleClose" aria-label="안내 닫기">×</button><b>바이브냥이에요. 궁금한 걸 눌러 물어보세요!</b><small>끌어 옮기거나 집에 넣을 수 있습니다.</small>';document.body.append(tip);const w=tip.offsetWidth;tip.style.left=clamp(x+H*.4-w,12,innerWidth-w-12)+'px';tip.style.bottom=innerHeight-y+H+14+'px';const dismiss=()=>{closeTip();window.removeEventListener('scroll',dismiss);document.removeEventListener('pointerdown',dismiss)};tip.querySelector('button').onclick=dismiss;window.addEventListener('scroll',dismiss,{passive:true,once:true});document.addEventListener('pointerdown',dismiss,{passive:true,once:true});setTimeout(dismiss,3400)}
+ function greet(){if(S.settings.greeted||box.hidden||guideChat.isOpen()||mode==='home')return;S.save({greeted:true});calmDown();nextAct=now()+5200;force('wave');if(innerWidth<1280)return;tip=document.createElement('div');tip.id='petBubble';tip.setAttribute('role','status');tip.innerHTML='<button type="button" class="bare petBubbleClose" aria-label="안내 닫기">×</button><b>바이브냥이에요. 궁금한 걸 눌러 물어보세요!</b><small>끌어 옮기거나 집에 넣을 수 있습니다.</small>';document.body.append(tip);const w=tip.offsetWidth;tip.style.left=clamp(innerWidth-w-16,12,innerWidth-w-12)+'px';tip.style.bottom=innerHeight-y+H+14+'px';const dismiss=()=>{closeTip();window.removeEventListener('scroll',dismiss);document.removeEventListener('pointerdown',dismiss)};tip.querySelector('button').onclick=dismiss;window.addEventListener('scroll',dismiss,{passive:true,once:true});document.addEventListener('pointerdown',dismiss,{passive:true,once:true});setTimeout(dismiss,3400)}
 
  document.addEventListener('click',e=>{if(e.target.closest('[data-pet-call]')){S.save({petHidden:false});sync();stir();if(mode!=='home')force('wave')}})
  const begin=()=>{sync();if(!box.hidden){nextAct=now()+rand(2500,4500);load().then(()=>setTimeout(greet,700))}}

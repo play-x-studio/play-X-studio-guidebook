@@ -2,7 +2,7 @@
 id: content-ui-atlas-terms
 category: content
 status: accepted
-updated: 2026-12-23
+updated: 2026-12-27
 code_refs:
   - atlas/site/content/v2/terms.json
 ---
@@ -17,48 +17,48 @@ code_refs:
 - 이 이름을 쓰면 AI가 만드는 결과가 달라집니다.
 - 서로 다른 두 기관 이상의 문서에 나옵니다.
 
-후보 170개를 조사해 4개를 뺐습니다. 초기화 버튼, 거터, 뉴모피즘, 패럴랙스입니다. 남은 166개에서 15개는 다른 용어의 변형으로 합치고, 빠졌던 6개와 교차 검토에서 나온 3개(이미지 맞춤, 인쇄 화면, 스와이프)를 더해 **160개**로 정했습니다.
+후보 170개를 조사해 4개를 뺐습니다. 초기화 버튼, 거터, 뉴모피즘, 패럴랙스입니다. 남은 166개에서 15개는 다른 용어의 변형으로 합치고, 빠졌던 6개와 교차 검토에서 나온 3개(이미지 맞춤, 인쇄 화면, 스와이프)를 더해 160개로 정했습니다. 이후 패럴랙스 스크롤을 포함한 16개를 더해 **176개**로 늘렸습니다.
 
 팝업과 패널은 조사에서 너무 넓은 말이라는 판정을 받았습니다. 선생님이 가장 많이 쓰는 말이므로 싣되, 뜻풀이 대신 **갈림길 장**으로 만듭니다. 팝업을 누르면 모달, 경고창, 팝오버, 토스트, 안내 띠, 바텀 시트 그림이 나오고 그 가운데서 고릅니다.
 
-## 2. 8분류 160개
-굵은 이름은 값을 바꾸는 **조절판**(40개)이고 나머지는 한 번 움직이는 **작동 표본**(120개)입니다. 화살표 뒤는 백과의 `term` 값입니다. `나눔`은 백과 한 항목을 도감에서 둘로 보여 주는 용어, `새로`는 백과에 없어 새로 쓸 용어입니다.
+## 2. 8분류 176개
+굵은 이름은 값을 바꾸는 **조절판**(45개)이고 나머지는 한 번 움직이는 **작동 표본**(131개)입니다. 화살표 뒤는 백과의 `term` 값입니다. `나눔`은 백과 한 항목을 도감에서 둘로 보여 주는 용어, `새로`는 백과에 없어 새로 쓸 용어입니다.
 
 | 분류 | 묻는 말 | 전체 | 조절판 | 백과에 있음 | 새로 |
 |---|---|---:|---:|---:|---:|
-| 화면 구성 | 화면을 어떤 부분으로 나눕니까? | 21 | 5 | 13 | 8 |
-| 이동과 찾기 | 다른 내용으로 어떻게 옮겨 갑니까? | 18 | 2 | 8 | 10 |
-| 누르고 고르기 | 무엇을 누르고 어떻게 고릅니까? | 28 | 7 | 18 | 10 |
-| 창과 패널 | 지금 화면 위에 무엇을 더 엽니까? | 15 | 5 | 8 | 7 |
+| 화면 구성 | 화면을 어떤 부분으로 나눕니까? | 25 | 9 | 17 | 8 |
+| 이동과 찾기 | 다른 내용으로 어떻게 옮겨 갑니까? | 22 | 3 | 12 | 10 |
+| 누르고 고르기 | 무엇을 누르고 어떻게 고릅니까? | 31 | 7 | 21 | 10 |
+| 창과 패널 | 지금 화면 위에 무엇을 더 엽니까? | 17 | 5 | 10 | 7 |
 | 상태와 알림 | 지금 무슨 일이 일어나고 있습니까? | 17 | 8 | 12 | 5 |
-| 간격과 배치 | 어디를 얼마나 띄웁니까? | 24 | 7 | 20 | 4 |
+| 간격과 배치 | 어디를 얼마나 띄웁니까? | 25 | 7 | 21 | 4 |
 | 모양과 글자 | 어떤 모습으로 보이게 합니까? | 23 | 5 | 10 | 13 |
-| 움직임 | 언제 어떻게 바뀝니까? | 14 | 1 | 8 | 6 |
-| **합계** | | **160** | **40** | **97** | **63** |
+| 움직임 | 언제 어떻게 바뀝니까? | 16 | 1 | 10 | 6 |
+| **합계** | | **176** | **45** | **113** | **63** |
 
 ### 화면 구성
-**헤더** `header` → `HTML header` · **사이드바** `sidebar` → `Sidebar` · **히어로** `hero` → `Hero Section` · 섹션 `section` → 새로 · 컨테이너 `container` → 새로 · 푸터 `footer` → `HTML footer` · 툴바 `toolbar` → `Toolbar` · 상단 앱 바 `app-bar` → 새로 · 랜딩 페이지 `landing-page` → `Landing Page` · 대시보드 `dashboard` → `Dashboard` · **카드** `card` → `Card` · 목록 `list` → 새로 · 표 `table` → `Data Table` · **아코디언** `accordion` → `Accordion` · 캐러셀 `carousel` → `Carousel` · 아바타 `avatar` → `Avatar` · 구분선 `divider` → 새로 · 타임라인 `timeline` → 새로 · 콜아웃 `callout` → 새로 · 요약 목록 `summary-list` → 새로 · HUD `hud` → `HUD`
+**헤더** `header` → `HTML header` · **사이드바** `sidebar` → `Sidebar` · **히어로** `hero` → `Hero Section` · 섹션 `section` → 새로 · 컨테이너 `container` → 새로 · 푸터 `footer` → `HTML footer` · 툴바 `toolbar` → `Toolbar` · 상단 앱 바 `app-bar` → 새로 · 랜딩 페이지 `landing-page` → `Landing Page` · 대시보드 `dashboard` → `Dashboard` · **카드** `card` → `Card` · 목록 `list` → 새로 · 표 `table` → `Data Table` · **아코디언** `accordion` → `Accordion` · 캐러셀 `carousel` → `Carousel` · 아바타 `avatar` → `Avatar` · 구분선 `divider` → 새로 · 타임라인 `timeline` → 새로 · 콜아웃 `callout` → 새로 · 요약 목록 `summary-list` → 새로 · HUD `hud` → `HUD` · **커버플로우** `coverflow` → `Carousel` · **확장형 카드** `expanding-cards` → `Accordion` · **스플릿 스크린** `split-screen` → `Split Screen` · **칸반 보드** `kanban-board` → `Kanban`
 
 ### 이동과 찾기
-GNB `gnb` → `Navigation Bar` · **탭** `tab` → `Tab` · 브레드크럼 `breadcrumb` → `Breadcrumb` · 페이지네이션 `pagination` → 새로 · 더 보기 `load-more` → 새로 · 무한 스크롤 `infinite-scroll` → `Infinite Scroll` · 단계 표시기 `stepper` → `Stepper` · **햄버거 메뉴** `hamburger-menu` → `Hamburger Menu` · 하단 탭 바 `bottom-tab-bar` → 새로 · 검색창 `search-bar` → 새로 · 명령 팔레트 `command-palette` → `Command Palette` · 앵커 목차 `anchor-toc` → 새로 · 메가 메뉴 `mega-menu` → 새로 · 트리 뷰 `tree-view` → 새로 · 페이지 컨트롤 `page-control` → 새로 · 필터 바 `filter-bar` → 새로 · 맨 위로 버튼 `back-to-top` → 새로 · 본문 바로가기 `skip-link` → `Skip Link`
+GNB `gnb` → `Navigation Bar` · **탭** `tab` → `Tab` · 브레드크럼 `breadcrumb` → `Breadcrumb` · 페이지네이션 `pagination` → 새로 · 더 보기 `load-more` → 새로 · 무한 스크롤 `infinite-scroll` → `Infinite Scroll` · 단계 표시기 `stepper` → `Stepper` · **햄버거 메뉴** `hamburger-menu` → `Hamburger Menu` · 하단 탭 바 `bottom-tab-bar` → 새로 · 검색창 `search-bar` → 새로 · 명령 팔레트 `command-palette` → `Command Palette` · 앵커 목차 `anchor-toc` → 새로 · 메가 메뉴 `mega-menu` → 새로 · 트리 뷰 `tree-view` → 새로 · 페이지 컨트롤 `page-control` → 새로 · 필터 바 `filter-bar` → 새로 · 맨 위로 버튼 `back-to-top` → 새로 · 본문 바로가기 `skip-link` → `Skip Link` · **필름스트립** `filmstrip` → `Carousel` · 가로 스크롤 칸 `horizontal-scroll` → `overflow` · 독 `dock` → `Toolbar` · 스크롤 스파이 `scroll-spy` → `Intersection Observer`
 
 ### 누르고 고르기
-**드롭다운** `dropdown` → `Dropdown` · 컨텍스트 메뉴 `context-menu` → `Context Menu` · 케밥 메뉴 `kebab-menu` → 새로 · **CTA** `cta-button` → `CTA` · 보조 버튼 `secondary-button` → 새로 · 고스트 버튼 `ghost-button` → 새로 · 아이콘 버튼 `icon-button` → 새로 · FAB `fab` → 새로 · **체크박스** `checkbox` → `Checkbox` · **라디오** `radio-button` → `Radio Group` · **토글 스위치** `toggle-switch` → `Toggle Switch` · **세그먼트 컨트롤** `segmented-control` → 새로 · 선택 상자 `select` → `Select Box` · 콤보박스 `combobox` → `Combobox` · 슬라이더 `slider` → `Slider` · **입력칸** `text-input` → `HTML input` · 입력 라벨 `label` → `label` · 플레이스홀더 `placeholder` → `Placeholder` · 여러 줄 입력칸 `textarea` → `textarea` · 입력 도움말·오류 문구 `helper-error-text` → 새로 · 날짜 선택기 `date-picker` → `Date Picker` · 시간 선택기 `time-picker` → `Time Picker` · 숫자 증감기 `number-stepper` → `Number Input` · 파일 놓기 영역 `file-dropzone` → 새로 · 색상 선택기 `color-picker` → `Color Picker` · 인증번호 입력칸 `otp-input` → 새로 · 칩 `chip` → 새로 · 터치 영역 `touch-target` → `Touch Target`
+**드롭다운** `dropdown` → `Dropdown` · 컨텍스트 메뉴 `context-menu` → `Context Menu` · 케밥 메뉴 `kebab-menu` → 새로 · **CTA** `cta-button` → `CTA` · 보조 버튼 `secondary-button` → 새로 · 고스트 버튼 `ghost-button` → 새로 · 아이콘 버튼 `icon-button` → 새로 · FAB `fab` → 새로 · **체크박스** `checkbox` → `Checkbox` · **라디오** `radio-button` → `Radio Group` · **토글 스위치** `toggle-switch` → `Toggle Switch` · **세그먼트 컨트롤** `segmented-control` → 새로 · 선택 상자 `select` → `Select Box` · 콤보박스 `combobox` → `Combobox` · 슬라이더 `slider` → `Slider` · **입력칸** `text-input` → `HTML input` · 입력 라벨 `label` → `label` · 플레이스홀더 `placeholder` → `Placeholder` · 여러 줄 입력칸 `textarea` → `textarea` · 입력 도움말·오류 문구 `helper-error-text` → 새로 · 날짜 선택기 `date-picker` → `Date Picker` · 시간 선택기 `time-picker` → `Time Picker` · 숫자 증감기 `number-stepper` → `Number Input` · 파일 놓기 영역 `file-dropzone` → 새로 · 색상 선택기 `color-picker` → `Color Picker` · 인증번호 입력칸 `otp-input` → 새로 · 칩 `chip` → 새로 · 터치 영역 `touch-target` → `Touch Target` · 카드스택 `card-stack` → `Swipe` · 비포 애프터 슬라이더 `before-after` → `Slider` · 플로팅 액션 독 `floating-dock` → `Floating Action Button`
 
 ### 창과 패널
-**모달** `modal` → `Modal` · 비모달 창 `non-modal-dialog` → 새로 · 경고창 `alert-dialog` → `Alert Dialog` · **바텀 시트** `bottom-sheet` → `Sheet` 나눔 · 액션 시트 `action-sheet` → 새로 · **드로어** `drawer` → `Drawer` · 사이드 시트 `side-sheet` → `Sheet` 나눔 · **팝오버** `popover` → `Popover` · **툴팁** `tooltip` → `Tooltip` · 스크림 `scrim` → 새로 · 라이트박스 `lightbox` → 새로 · 코치마크 `coachmark` → 새로 · 포커스 트랩 `focus-trap` → `Focus Trap` · 팝업 `popup-window` → 새로 · 패널 `panel` → 새로
+**모달** `modal` → `Modal` · 비모달 창 `non-modal-dialog` → 새로 · 경고창 `alert-dialog` → `Alert Dialog` · **바텀 시트** `bottom-sheet` → `Sheet` 나눔 · 액션 시트 `action-sheet` → 새로 · **드로어** `drawer` → `Drawer` · 사이드 시트 `side-sheet` → `Sheet` 나눔 · **팝오버** `popover` → `Popover` · **툴팁** `tooltip` → `Tooltip` · 스크림 `scrim` → 새로 · 라이트박스 `lightbox` → 새로 · 코치마크 `coachmark` → 새로 · 포커스 트랩 `focus-trap` → `Focus Trap` · 팝업 `popup-window` → 새로 · 패널 `panel` → 새로 · 스포트라이트 투어 `product-tour` → `Onboarding` · 크기 조절 분할 창 `resizable-panes` → `CSS Grid`
 
 ### 상태와 알림
 **토스트** `toast` → `Toast` · **스낵바** `snackbar` → `Toast` 나눔 · 안내 띠 `banner` → `Banner` · 배지 `badge` → `Badge` · **호버** `hover` → `Hover` · **포커스** `focus` → `Focus` · 눌림 `pressed` → 새로 · **비활성** `disabled` → `disabled` · 읽기 전용 `read-only` → `HTML readonly` · 선택 `selected` → 새로 · 오류 상태 `error-state` → 새로 · 성공 상태 `success-state` → 새로 · 드래그 상태 `dragged-state` → 새로 · **스피너** `spinner` → `Spinner` · **스켈레톤** `skeleton-screen` → `Skeleton UI` · **진행률 막대** `progress-bar` → `Progress Bar` · 빈 상태 `empty-state` → `Empty State`
 
 ### 간격과 배치
-**마진** `margin` → `Margin / Padding` 나눔 · **패딩** `padding` → `Margin / Padding` 나눔 · **갭** `gap` → `gap` · **그리드** `grid` → `CSS Grid` · 플렉스박스 `flexbox` → `Flexbox` · 벤토 그리드 `bento-grid` → `Bento Grid` · 메이슨리 `masonry` → 새로 · **정렬** `alignment` → 새로 · **스티키** `sticky` → `position` 나눔 · 고정 배치 `fixed-positioning` → `position` 나눔 · **z-index** `z-index` → `z-index` · 오버플로 `overflow` → `overflow` · 종횡비 `aspect-ratio` → `aspect-ratio` · 이미지 맞춤 `object-fit` → `object-fit` · 인쇄 화면 `print-layout` → `Print Stylesheet` · 브레이크포인트 `breakpoint` → `Responsive Breakpoint` · 반응형 배치 `responsive-layout` → `Responsive Design` · 여백 `whitespace` → `White Space` · 안전 영역 `safe-area` → `Safe Area` · 박스 모델 `box-model` → `Box Model` · 줄바꿈 배치 `flex-wrap` → `flex-wrap` · 최대 너비 `max-width` → 새로 · 간격 체계 `spacing-scale` → 새로 · 뷰포트 `viewport` → `Viewport`
+**마진** `margin` → `Margin / Padding` 나눔 · **패딩** `padding` → `Margin / Padding` 나눔 · **갭** `gap` → `gap` · **그리드** `grid` → `CSS Grid` · 플렉스박스 `flexbox` → `Flexbox` · 벤토 그리드 `bento-grid` → `Bento Grid` · 메이슨리 `masonry` → 새로 · **정렬** `alignment` → 새로 · **스티키** `sticky` → `position` 나눔 · 고정 배치 `fixed-positioning` → `position` 나눔 · **z-index** `z-index` → `z-index` · 오버플로 `overflow` → `overflow` · 종횡비 `aspect-ratio` → `aspect-ratio` · 이미지 맞춤 `object-fit` → `object-fit` · 인쇄 화면 `print-layout` → `Print Stylesheet` · 브레이크포인트 `breakpoint` → `Responsive Breakpoint` · 반응형 배치 `responsive-layout` → `Responsive Design` · 여백 `whitespace` → `White Space` · 안전 영역 `safe-area` → `Safe Area` · 박스 모델 `box-model` → `Box Model` · 줄바꿈 배치 `flex-wrap` → `flex-wrap` · 최대 너비 `max-width` → 새로 · 간격 체계 `spacing-scale` → 새로 · 뷰포트 `viewport` → `Viewport` · 스티키 스태킹 카드 `sticky-stack` → `position`
 
 ### 모양과 글자
 **라운드** `border-radius` → `border-radius` · 알약 모양 `pill-shape` → 새로 · 테두리 `border` → 새로 · 헤어라인 `hairline` → 새로 · **그림자** `drop-shadow` → `box-shadow` · 엘리베이션 `elevation` → 새로 · 그라데이션 `gradient` → 새로 · 글래스모피즘 `glassmorphism` → `backdrop-filter` · 플랫 디자인 `flat-design` → 새로 · 불투명도 `opacity` → `opacity` · **자간** `letter-spacing` → `letter-spacing` · **줄간격** `line-height` → `line-height` · 글자 굵기 `font-weight` → 새로 · **말줄임** `text-truncation` → `text-overflow` · 어절 줄바꿈 `word-break` → `word-break` · 타이포그래피 위계 `typographic-hierarchy` → 새로 · 고정폭 숫자 `tabular-nums` → 새로 · 세리프와 산세리프 `serif-sans-serif` → 새로 · 색상 대비 `color-contrast` → `Color Contrast` · 시맨틱 컬러 `semantic-color` → 새로 · 강조색 `accent-color` → 새로 · 다크 모드 `dark-mode` → `Dark Mode` · 고대비 모드 `high-contrast-mode` → 새로
 
 ### 움직임
-페이드 `fade` → 새로 · 슬라이드 전환 `slide-transition` → 새로 · **이징** `easing` → `Easing` · 스프링 애니메이션 `spring-animation` → `Spring Animation` · 스태거 `stagger` → `Stagger` · 스크롤 리빌 `scroll-reveal` → 새로 · 마이크로 인터랙션 `microinteraction` → `Micro-interaction` · 리플 효과 `ripple` → 새로 · 스크롤 스냅 `scroll-snap` → `scroll-snap-type` · 당겨서 새로고침 `pull-to-refresh` → 새로 · 스와이프 `swipe` → `Swipe` · 화면 전환 모핑 `view-transition` → `View Transitions API` · 모션 줄이기 `reduced-motion` → `Reduced Motion` · 지속 시간 `duration` → 새로
+페이드 `fade` → 새로 · 슬라이드 전환 `slide-transition` → 새로 · **이징** `easing` → `Easing` · 스프링 애니메이션 `spring-animation` → `Spring Animation` · 스태거 `stagger` → `Stagger` · 스크롤 리빌 `scroll-reveal` → 새로 · 마이크로 인터랙션 `microinteraction` → `Micro-interaction` · 리플 효과 `ripple` → 새로 · 스크롤 스냅 `scroll-snap` → `scroll-snap-type` · 당겨서 새로고침 `pull-to-refresh` → 새로 · 스와이프 `swipe` → `Swipe` · 화면 전환 모핑 `view-transition` → `View Transitions API` · 모션 줄이기 `reduced-motion` → `Reduced Motion` · 지속 시간 `duration` → 새로 · 마퀴 `marquee` → `CSS Animation` · 패럴랙스 스크롤 `parallax-scroll` → `Parallax`
 
 ### 한 장 안에서 함께 보여 줄 변형 15개
 | 용어 | 함께 보여 줄 이름 |

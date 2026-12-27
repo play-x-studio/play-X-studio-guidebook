@@ -395,3 +395,55 @@ demo('skip-link',{
 })
 
 })
+
+UIA.push(({demo,board,btn,ic,lines})=>{
+const frames=['아침','낮','저녁']
+const landscape=i=>`<svg viewBox="0 0 160 76" aria-hidden="true"><circle cx="${[26,80,134][i]}" cy="${[38,16,42][i]}" r="12" fill="var(--px-accent)"/><path d="M0 65L58 27L95 62L119 44L160 68V76H0Z" fill="var(--px-accent-bright)"/></svg>`
+demo('filmstrip',{
+ init:{at:0},knobs:{large:['작은 그림',['기본','크게']]},
+ html:s=>board(`<div class="ua-moving-film">${landscape(s.at)}<b>${frames[s.at]}</b><div data-tag="필름스트립">${frames.map((x,i)=>`<button type="button" data-on="scene" data-i="${i}" aria-label="${x}" aria-pressed="${s.at===i}" style="width:${s.large?32:24}%">${landscape(i)}</button>`).join('')}</div></div>`,'is-wide'),
+ on:{scene:(a,b)=>a.set({at:+b.dataset.i},frames[b.dataset.i])},
+ line:s=>['필름스트립에서 ',frames[s.at],' 장면을 골라 보여 주고 아래 그림은 ',s.large?'크게':'기본 크기로',' 표시해 주세요.']
+})
+function move(a,d){
+ const rail=a.el('.ua-moving-meals')
+ rail.scrollBy({left:d*(rail.firstElementChild.offsetWidth+8),behavior:a.reduced?'instant':'smooth'})
+}
+demo('horizontal-scroll',{
+ html:()=>board(`<b>이번 주 급식</b><div class="ua-moving-meals" tabindex="0" role="group" aria-label="요일별 급식">${['비빔밥','카레','만둣국','잡곡밥','도시락'].map((x,i)=>`<div>${'월화수목금'[i]}요일<b>${x}</b></div>`).join('')}</div><div class="ua-hd">${btn(ic('chevron-left',16)+'이전','prev')}${btn('다음'+ic('chevron-right',16),'next')}</div><b>준비물</b>${lines(2)}`,'is-wide ua-moving-mealbox'),
+ on:{prev:a=>move(a,-1),next:a=>move(a,1)},
+ mount(box,a){
+  const rail=a.el('.ua-moving-meals')
+  const sync=()=>{
+   a.el('[data-on=prev]').disabled=rail.scrollLeft<1
+   a.el('[data-on=next]').disabled=rail.scrollWidth-rail.clientWidth-rail.scrollLeft<1
+  }
+  rail.addEventListener('scroll',sync,{signal:a.signal});sync()
+ }
+})
+const tools=['문제','시간','힌트','점수','설정']
+demo('dock',{
+ html:()=>board(`<b>수업 게임</b>${lines(3)}<div class="ua-moving-magnify">${[ic('file-text'),ic('timer'),ic('lightbulb'),ic('star'),ic('settings')].map((icon,i)=>`<button type="button" data-on="tool" data-i="${i}" aria-label="${tools[i]}">${icon}<span>${tools[i]}</span></button>`).join('')}</div>`,'is-wide'),
+ mount(box,a){
+  const items=a.all('[data-on=tool]')
+  let manual=false
+  const show=i=>items.forEach((b,j)=>b.toggleAttribute('data-big',j===i))
+  items.forEach((b,i)=>{
+   for(const event of ['pointerenter','focus','click'])b.addEventListener(event,()=>{manual=true;show(i)},{signal:a.signal})
+   if(!a.reduced)a.after(800*i,()=>{if(!manual)show(i)})
+  })
+  if(a.reduced)show(2)
+ },
+ again:'다시 보기'
+})
+const steps=['준비','작성','제출']
+demo('scroll-spy',{
+ html:()=>board(`<div class="ua-moving-spy"><div>${steps.map((x,i)=>`<button type="button" data-on="jump" data-i="${i}">${x}</button>`).join('')}</div><div role="group" aria-label="과제 설명" tabindex="0">${steps.map((x,i)=>`<div><b>${x}</b><p>${['책 한 권을 고릅니다.','기억에 남는 문장을 적습니다.','기록장을 제출합니다.'][i]}</p>${lines(3)}</div>`).join('')}</div></div>`,'is-wide'),
+ on:{jump:(a,b)=>{const el=a.el('[tabindex]');el.scrollTop=+b.dataset.i*el.clientHeight}},
+ mount(box,a){
+  const el=a.el('[tabindex]'),links=a.all('[data-on=jump]')
+  const sync=()=>links.forEach((b,i)=>b.setAttribute('aria-current',Math.round(el.scrollTop/el.clientHeight)===i?'location':'false'))
+  el.addEventListener('scroll',sync,{signal:a.signal});sync()
+ }
+})
+})

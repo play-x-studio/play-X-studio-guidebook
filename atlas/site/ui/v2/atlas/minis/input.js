@@ -36,3 +36,9 @@ mini('color-picker',win(r(53,33,94,32,6,'kb')+r(53,33,7,32,3,'ka')+lines(68,43,6
 mini('otp-input',win(seq(6).map(i=>box(36+i*22,54,18,28,i===3?'la':'ll')+(i<3?mid(45+i*22,73,'482'[i]):'')).join('')+p('M111 61v14')))
 mini('touch-target',win(r(71,39,58,58,5,'kb')+`<g opacity=".24">${seq(13).map(i=>p(`M${74+Math.max(0,i-6)*8} ${42+Math.min(i,6)*8}l${Math.min(i,12-i)*8} -${Math.min(i,12-i)*8}`)).join('')}</g>`+box(71,39,58,58)+icon(90,58,ic('bell',20))+o(119,86,4,'ka')+o(140,54,4)))
 })
+
+UIA.push(({mini,m:{win,r,o,p,lines}})=>{
+mini('card-stack',win(r(62,22,76,74,6,'k2')+r(56,29,88,74,6,'kb')+r(50,36,100,74,6,'ka')+lines(70,66,60,2,10,'k0')))
+mini('before-after',win(r(38,26,124,84,4)+r(100,26,62,84,4,'kb')+p('M40 96L86 54L150 96ZM100 24V112')+o(100,68,10,'ka')))
+mini('floating-dock',win(lines(46,28,104,5)+r(50,80,100,28,14,'ka')+[70,100,130].map(x=>o(x,94,7,'k0')).join('')))
+})

@@ -488,3 +488,51 @@ demo('touch-target',{
  }
 })
 })
+
+UIA.push(({demo,board,btn,phone})=>{
+const words=['구름','노을','소나기','무지개']
+function mark(a,yes){
+ const at=a.s.at+1
+ a.set({at,known:a.s.known+Number(yes)},words[at]||'분류를 마쳤습니다.')
+}
+demo('card-stack',{
+ init:{at:0,known:0},
+ html:s=>board(s.at===words.length?`<b>알아요 ${s.known}장 · 몰라요 ${s.at-s.known}장</b>${btn('다시 분류','reset')}`:
+ `<div class="ua-input-deck">${words.slice(s.at).reverse().map(x=>`<b>${x}</b>`).join('')}</div><div class="ua-hd">${btn('몰라요','no')}${s.at+1}/4${btn('알아요','yes','is-main')}</div>`,'is-wide'),
+ note:s=>s.at<4?'왼쪽은 몰라요, 오른쪽은 알아요입니다.':'',
+ on:{yes:a=>mark(a,true),no:a=>mark(a,false),reset:a=>a.set({at:0,known:0})},
+ mount(box,a){
+  const card=a.el('.ua-input-deck')
+  if(!card)return
+  let start
+  card.addEventListener('pointerdown',e=>{if(e.isPrimary){start=e.clientX;card.setPointerCapture(e.pointerId)}},{signal:a.signal})
+  card.addEventListener('pointerup',e=>{
+   if(e.isPrimary&&card.hasPointerCapture(e.pointerId)&&Math.abs(e.clientX-start)>40)mark(a,e.clientX>start)
+  },{signal:a.signal})
+ }
+})
+const sketch=`<svg viewBox="0 0 200 100" aria-hidden="true"><circle cx="146" cy="28" r="17"/><path d="M5 94L66 25L125 94ZM84 94L128 51L195 94Z"/></svg>`
+function shift(a,d){
+ const range=a.el('input')
+ range.value=+range.value+d
+ range.dispatchEvent(new Event('input'))
+}
+demo('before-after',{
+ html:()=>board(`<div class="ua-hd">채색 전<span>채색 후</span></div><div class="ua-input-reveal">${sketch}${sketch}<input type="range" value="50" aria-label="채색 전 비율"></div><div class="ua-hd">${btn('왼쪽','less')}<output>50%</output>${btn('오른쪽','more')}</div>`,'is-wide'),
+ on:{less:a=>shift(a,-10),more:a=>shift(a,10)},
+ mount(box,a){
+  a.el('input').addEventListener('input',e=>{
+   const value=e.target.value+'%'
+   e.target.parentElement.style.setProperty('--cut',value)
+   a.el('output').textContent=value
+  },{signal:a.signal})
+ }
+})
+const sums=[[6,7],[8,4],[9,6]]
+demo('floating-dock',{
+ init:{at:0,info:''},
+ html:s=>phone(`<div class="ua-input-island">${btn('힌트','hint')}${btn('정답','answer')}${btn('다음','next','is-main')}</div>`,
+ {title:'덧셈 퀴즈',body:`<div class="ua-input-sum"><b>${s.at+1}번 문제</b><p>${sums[s.at].join(' + ')} = ?</p>${s.info}</div>`}),
+ on:{hint:a=>a.set({info:'먼저 10을 만듭니다.'}),answer:a=>a.set({info:'정답은 '+sums[a.s.at].reduce((x,y)=>x+y)+'입니다.'}),next:a=>a.set({at:(a.s.at+1)%3,info:''})}
+})
+})

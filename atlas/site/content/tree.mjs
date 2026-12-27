@@ -5,67 +5,67 @@
 // 판단 문장은 순서가 있는 분야에서 '다음 단계 기준', 나머지 분야에서 '이럴 때 봅니다'로 보입니다.
 export const tree=[
  ['make','만드는 순서',[
- ['basics','바이브 코딩 6단계','list-checks','만들 것을 3줄로 줄이는 일부터 공개 전 보안 점검까지 순서대로 따라가요. 단계마다 다음으로 넘어가는 통과 기준이 있습니다.',[
- ['plan','만들 것 정하기','vibe scope prd','처음부터 완성본을 시키지 않고, 한 판의 크기를 3개 이하 기능으로 줄여 끝난 상태를 문장으로 고정합니다.','한 판의 시작과 성공, 실패를 각각 한 문장으로 적었고 예와 아니요로 판정할 수 있습니다.','target'],
- ['setup','작업 환경 준비','aitool harness context','AI가 파일을 고치면 그 자리에서 실행해 볼 수 있도록 도구, 실행 명령, 15줄 지침 파일을 먼저 준비합니다.','고친 게임을 한 동작으로 실행할 수 있고, 금지 규칙이 지침 파일에 남아 있습니다.','wrench'],
- ['request','요청하기','request prototype slice showing','한 번에 한 동작씩 쪼개어 대상, 조건, 결과, 그대로 둘 것, 확인 방법을 함께 전달합니다.','요청 하나에 바뀌는 동작이 하나이고, 눈으로 확인할 방법이 함께 적혀 있습니다.','send'],
- ['verify','실행하고 확인하기','playcheck diffcheck','완료 답변을 믿기 전에 5항목 확인표를 직접 눌러 보고 바뀐 파일과 지워진 줄을 훑습니다.','첫 실행, 일부러 실패, 다시 시작을 눌러 보았고 요청하지 않은 파일 변경이 없습니다.','play'],
- ['fix','고치고 되돌리기','debug stuck git','오류가 반드시 재현되는 짧은 순서를 찾고, 두 번 고쳐도 안 풀리면 저장한 시점으로 즉시 돌아갑니다.','문제가 생기는 순서를 다시 만들 수 있고, 언제든 돌아갈 커밋 시점이 남아 있습니다.','rotate-ccw'],
- ['finish','공개 전 점검','safecheck handoff','공개 파일에서 API 키와 학생 개인정보를 걸러 내고, 다음 작업을 위한 1페이지 기록을 남깁니다.','새 창에서 공개 주소를 열어도 비밀값과 학생 정보가 없고, 다음 1작업이 적혀 있습니다.','shield-check']],{steps:true}]]],
+ ['basics','바이브 코딩 6단계','list-checks','바이브 코딩 6단계는 만들 것을 3줄로 줄이는 일부터 공개 전 보안 점검까지 이어지는 제작 순서입니다. 단계마다 통과 기준을 확인하고 다음 단계로 넘어가요.',[
+ ['plan','만들 것 정하기','vibe scope prd','처음부터 완성본을 시키지 않고, 한 판을 기능 3개 이하로 줄여 끝난 상태를 문장으로 고정하는 단계입니다.','한 판의 시작과 성공, 실패를 각각 한 문장으로 적었고 예와 아니요로 판정할 수 있습니다.','target'],
+ ['setup','작업 환경 준비','aitool harness context','Claude Code 같은 AI 도구와 실행 명령, 15줄 안팎 지침 파일을 갖춰 AI가 고친 파일을 그 자리에서 실행해 보는 단계입니다.','고친 게임을 한 동작으로 실행할 수 있고, 금지 규칙이 지침 파일에 남아 있습니다.','wrench'],
+ ['request','요청하기','request prototype slice showing','대상, 조건, 결과, 그대로 둘 것, 확인 방법을 담아 한 번에 한 동작씩 쪼개어 전달하는 단계입니다.','요청 하나에 바뀌는 동작이 하나이고, 눈으로 확인할 방법이 함께 적혀 있습니다.','send'],
+ ['verify','실행하고 확인하기','playcheck diffcheck','완료 답변을 믿기 전에 5항목 확인표를 직접 눌러 보고 바뀐 파일과 지워진 줄을 훑는 단계입니다.','첫 실행, 일부러 실패, 다시 시작을 눌러 보았고 요청하지 않은 파일 변경이 없습니다.','play'],
+ ['fix','고치고 되돌리기','debug stuck git','오류가 반드시 재현되는 짧은 순서를 찾고, 두 번 고쳐도 안 풀리면 저장한 커밋 시점으로 즉시 돌아가는 단계입니다.','문제가 생기는 순서를 다시 만들 수 있고, 언제든 돌아갈 커밋 시점이 남아 있습니다.','rotate-ccw'],
+ ['finish','공개 전 점검','safecheck handoff','공개 파일에서 API 키와 학생 개인정보를 걸러 내고, 다음 작업을 위한 1페이지 기록을 남기는 단계입니다.','새 창에서 공개 주소를 열어도 비밀값과 학생 정보가 없고, 다음 1작업이 적혀 있습니다.','shield-check']],{steps:true}]]],
  ['game','게임 만들기',[
- ['design','게임 설계','gamepad-2','한 판에서 반복할 행동부터 정해요. 그다음 장르와 화면을 보는 방향을 고릅니다.',[
- ['rules','규칙과 재미','introgenre loop','무엇을 반복하고 무엇을 고르는 게임인지 정합니다.','수업 주제는 정했는데 학생이 한 판에서 반복할 행동을 고르지 못했습니다.','repeat'],
- ['genres','장르별 규칙','platformer racing rhythm shooter roguelike defense strategy puzzle','여덟 장르의 짧은 장면에서 규칙의 차이를 봅니다.','반복할 행동은 정했고, 그 행동에 맞는 이기는 조건과 조작을 찾고 있습니다.','gamepad-2'],
- ['view','시점과 카메라','topdown projection iso follow','어느 방향에서 볼지, 카메라가 언제 따라갈지 정합니다.','위에서 볼지 옆에서 볼지, 화면이 주인공을 따라갈지 정하지 못했습니다.','camera'],
- ['depth','평면에서 깊이 표현','depth parallax billboard','2D 그림의 앞뒤와 거리를 표현합니다.','2D 그림을 그대로 쓰면서 나무 뒤로 숨거나 먼 산이 천천히 움직이는 장면이 필요합니다.','layers']]],
- ['mechanics','게임 기능 구현','workflow','조작, 충돌, 적, 점수를 한 번에 하나씩 붙여요. 하나를 붙일 때마다 직접 눌러 확인합니다.',[
- ['input','조작 입력','pointer jump','터치와 마우스를 함께 받고, 늦거나 이른 점프를 보완합니다.','버튼을 눌렀는데 반응이 늦거나, 터치와 마우스에서 다르게 움직입니다.','pointer'],
- ['contact','이동과 충돌','body collision step joint','닿는 범위를 정하고 통과, 정지, 연결을 구분합니다.','물체끼리 부딪혔을 때 막을지, 통과시킬지, 이어 붙일지 정해야 합니다.','boxes'],
- ['flow','상태와 화면 전환','state sceneflow','지금 할 수 있는 행동을 정하고 시작부터 결과까지 잇습니다.','점프 중에 또 뛰거나, 다시 하기를 눌러도 앞 판의 값이 남아 있습니다.','workflow'],
- ['enemy','적과 맵, 난이도','astar wave seed','적이 길을 찾고, 나타나는 간격과 맵이 달라지게 합니다.','적이 벽을 돌아서 쫓아오게 하거나, 판마다 다른 맵을 열어야 합니다.','route'],
- ['reward','반응과 점수','feedback scoring','조작한 결과를 바로 알리고 점수를 남깁니다.','맞혔는지 놓쳤는지 알아보기 어렵거나, 점수를 남기고 순위를 매겨야 합니다.','trophy'],
- ['speed','느려질 때','pool drawcall','만들고 버리는 횟수와 그리는 횟수를 줄입니다.','규칙은 완성했는데 총알이나 나무가 늘어나면 화면이 끊깁니다.','gauge']]],
- ['art','그림·모델·소리','shapes','게임에 넣을 그림, 3D 모델, 움직임과 소리를 준비해요. 가져온 자료는 이용 조건부터 확인합니다.',[
- ['image','2D 그림','raster svg pixel','확대했을 때의 차이를 보고 파일 형식을 고릅니다.','버튼 그림, 배경 사진, 도트 캐릭터를 어떤 파일로 저장할지 정하지 못했습니다.','image'],
- ['model','3D 모델','mesh uv blender glb station','모형의 면과 표면 그림을 만들고 게임에서 읽을 파일로 내보냅니다.','만들거나 받은 입체 모형을 게임에 넣었더니 무늬나 부품이 빠져 보입니다.','box'],
- ['generate','AI로 만들기','imageai tripo meshy higgsfield','생성한 그림과 모형, 영상을 게임에 쓰기 전에 살핍니다.','직접 그리기 어려워 AI 서비스의 무료 범위와 이용 조건을 비교해야 합니다.','sparkles'],
- ['motion','움직임과 소리','sprites rig spine easing particles stateanim audio','자세와 속도, 효과음을 장면에 맞춥니다.','캐릭터가 걷고 뛰는 동작이나 버튼 반응, 효과음을 넣을 차례입니다.','clapperboard'],
- ['source','무료 자료와 글꼴','kenney freesound hangulfont','이용 조건을 확인하고 그림, 효과음, 글꼴을 가져다 씁니다.','직접 만들지 않고 써도 되는 그림, 효과음, 한글 글꼴을 찾고 있습니다.','download'],
- ['gpu','화면에 그리는 방식','canvas webgl webgpu shader','브라우저가 그림을 그리는 방법과 표면 색을 계산하는 방법입니다.','엔진 없이 브라우저에 직접 그리거나, 그림이 흐리고 빛이 깨지는 원인을 찾고 있습니다.','cpu']]]]],
+ ['design','게임 설계','gamepad-2','게임 설계는 한 판에서 반복할 행동과 장르, 화면을 보는 방향을 정하는 분야입니다. 반복 행동부터 정한 뒤 장르와 시점을 골라요.',[
+ ['rules','규칙과 재미','introgenre loop','핵심 플레이 루프처럼 학생이 한 판에서 무엇을 반복하고 무엇을 고르는지 정하는 기준입니다.','수업 주제는 정했는데 학생이 한 판에서 반복할 행동을 고르지 못했습니다.','repeat'],
+ ['genres','장르별 규칙','platformer racing rhythm shooter roguelike defense strategy puzzle','플랫폼, 리듬, 디펜스, 퍼즐처럼 여덟 장르의 짧은 장면으로 보는 규칙의 차이입니다.','반복할 행동은 정했고, 그 행동에 맞는 이기는 조건과 조작을 찾고 있습니다.','gamepad-2'],
+ ['view','시점과 카메라','topdown projection iso follow','탑다운, 쿼터뷰처럼 어느 방향에서 볼지와 카메라가 언제 주인공을 따라갈지 정하는 설정입니다.','위에서 볼지 옆에서 볼지, 화면이 주인공을 따라갈지 정하지 못했습니다.','camera'],
+ ['depth','평면에서 깊이 표현','depth parallax billboard','Y 정렬, 다층 배경처럼 2D 그림 안에서 앞뒤와 거리를 표현하는 방법입니다.','2D 그림을 그대로 쓰면서 나무 뒤로 숨거나 먼 산이 천천히 움직이는 장면이 필요합니다.','layers']]],
+ ['mechanics','게임 기능 구현','workflow','게임 기능 구현은 조작, 충돌, 적, 점수를 한 번에 하나씩 붙이는 분야입니다. 기능 하나를 붙일 때마다 직접 눌러 확인해요.',[
+ ['input','조작 입력','pointer jump','터치와 마우스를 함께 받고, 코요테 타임처럼 늦거나 이른 점프를 보완하는 입력 처리입니다.','버튼을 눌렀는데 반응이 늦거나, 터치와 마우스에서 다르게 움직입니다.','pointer'],
+ ['contact','이동과 충돌','body collision step joint','충돌체와 리지드 바디처럼 닿는 범위를 정하고 통과, 정지, 연결을 구분하는 기능입니다.','물체끼리 부딪혔을 때 막을지, 통과시킬지, 이어 붙일지 정해야 합니다.','boxes'],
+ ['flow','상태와 화면 전환','state sceneflow','상태 전환과 장면 흐름처럼 지금 할 수 있는 행동을 정하고 시작부터 결과 화면까지 잇는 구조입니다.','점프 중에 또 뛰거나, 다시 하기를 눌러도 앞 판의 값이 남아 있습니다.','workflow'],
+ ['enemy','적과 맵, 난이도','astar wave seed','A* 길찾기, 웨이브, 시드처럼 적이 길을 찾고 나타나는 간격과 맵이 달라지게 하는 기능입니다.','적이 벽을 돌아서 쫓아오게 하거나, 판마다 다른 맵을 열어야 합니다.','route'],
+ ['reward','반응과 점수','feedback scoring','효과음과 화면 반응으로 조작한 결과를 바로 알리고 점수를 남기는 기능입니다.','맞혔는지 놓쳤는지 알아보기 어렵거나, 점수를 남기고 순위를 매겨야 합니다.','trophy'],
+ ['speed','느려질 때','pool drawcall','오브젝트 풀과 드로 콜 줄이기처럼 만들고 버리는 횟수와 그리는 횟수를 줄이는 방법입니다.','규칙은 완성했는데 총알이나 나무가 늘어나면 화면이 끊깁니다.','gauge']]],
+ ['art','그림·모델·소리','shapes','그림·모델·소리는 게임에 넣을 그림, 3D 모델, 움직임과 소리를 준비하는 분야입니다. 가져온 자료는 이용 조건부터 확인합니다.',[
+ ['image','2D 그림','raster svg pixel','PNG, SVG, 도트 그림처럼 확대했을 때의 차이를 보고 고르는 2D 파일 형식입니다.','버튼 그림, 배경 사진, 도트 캐릭터를 어떤 파일로 저장할지 정하지 못했습니다.','image'],
+ ['model','3D 모델','mesh uv blender glb station','Blender에서 모형의 면과 표면 그림을 만들고 GLB처럼 게임이 읽는 파일로 내보내는 과정입니다.','만들거나 받은 입체 모형을 게임에 넣었더니 무늬나 부품이 빠져 보입니다.','box'],
+ ['generate','AI로 만들기','imageai tripo meshy higgsfield','Tripo, Meshy처럼 AI로 만든 그림과 모형, 영상을 게임에 쓰기 전에 살피는 기준입니다.','직접 그리기 어려워 AI 서비스의 무료 범위와 이용 조건을 비교해야 합니다.','sparkles'],
+ ['motion','움직임과 소리','sprites rig spine easing particles stateanim audio','스프라이트 시트, Spine, 효과음처럼 자세와 속도, 소리를 장면에 맞추는 작업입니다.','캐릭터가 걷고 뛰는 동작이나 버튼 반응, 효과음을 넣을 차례입니다.','clapperboard'],
+ ['source','무료 자료와 글꼴','kenney freesound hangulfont','Kenney, Freesound, 한글 글꼴처럼 이용 조건을 확인하고 가져다 쓰는 무료 자료입니다.','직접 만들지 않고 써도 되는 그림, 효과음, 한글 글꼴을 찾고 있습니다.','download'],
+ ['gpu','화면에 그리는 방식','canvas webgl webgpu shader','Canvas, WebGL, WebGPU처럼 브라우저가 그림을 그리고 셰이더로 표면 색을 계산하는 방식입니다.','엔진 없이 브라우저에 직접 그리거나, 그림이 흐리고 빛이 깨지는 원인을 찾고 있습니다.','cpu']]]]],
  ['tools','도구 고르기',[
- ['engine','엔진과 라이브러리','box','게임 전체를 만드는 엔진과 필요한 기능만 더하는 라이브러리를 나눠서 골라요. 학교 PC에 설치할 수 있는지가 첫 기준입니다.',[
- ['studio','설치해서 쓰는 엔진','unity godot unreal unitycli','PC에 설치한 편집기에서 장면과 동작을 만듭니다.','PC에 프로그램을 설치할 수 있고, 여러 장면으로 된 게임을 편집기에서 만들려고 합니다.','monitor'],
- ['visual','블록과 조건표로 만들기','entry scratch makecodearcade gdevelop construct','글로 된 코드 대신 블록이나 조건표로 규칙을 만듭니다.','코드를 처음 배우는 학생이 블록이나 조건표로 규칙을 만드는 수업입니다.','blocks'],
- ['web2d','웹 2D','phaser excalibur pixi konva kaplay','브라우저에서 2D 게임을 실행하거나 그림을 움직입니다.','설치 없이 링크로 여는 2D 게임을 만들거나, 웹 화면에서 도형을 끌어 옮겨야 합니다.','globe'],
- ['web3d','웹 3D','three babylon playcanvas reactthreefiber','브라우저에서 입체 장면을 그립니다.','브라우저에서 입체 모형을 돌려 보거나 공이 떨어지는 장면을 보여 주려고 합니다.','orbit'],
- ['compact','2D와 이야기 게임','defold cocos renpy pygame twine','작은 2D 게임이나 대화 중심 게임, 파이썬 수업에 맞춘 도구입니다.','작은 2D 게임, 갈림길 이야기, 파이썬 수업처럼 만들 것이 이미 정해져 있습니다.','book-open'],
- ['physics','물리 계산','arcade matter box2d rapier','충돌과 회전을 계산하는 기능만 따로 붙입니다.','쓰던 도구는 그대로 두고, 쌓기와 부딪힘을 계산하는 기능만 더하려고 합니다.','atom']]],
- ['frontend','프런트엔드','panels-top-left','설정, 점수표, 자료 화면처럼 사용자가 보고 누르는 화면을 만들어요. 기기 크기와 접근성을 함께 챙깁니다.',[
- ['ui','화면의 기본','webui responsive motionpref tailwind','기기 크기와 접근성을 고려해 버튼과 점수표를 놓습니다.','휴대폰에서 버튼이 잘리거나, 답안을 적는 동안 게임 캐릭터까지 움직입니다.','smartphone'],
- ['library','UI 라이브러리','react vue svelte angular htmx','값이 바뀌면 화면도 따라 바뀌게 하는 도구예요.','점수판, 목록, 창이 여럿이라 값이 바뀔 때마다 화면을 손으로 고치기 어렵습니다.','refresh-cw'],
- ['parts','컴포넌트·상태·모션','shadcn zustand motion','대화상자 같은 컴포넌트, 여러 화면이 함께 쓰는 상태, 움직임을 필요한 만큼만 더해요.','화면은 완성했고 대화상자, 함께 쓰는 점수, 카드 움직임 중 하나만 더하려고 합니다.','component'],
- ['app','웹 프레임워크','astro nextjs nuxt sveltekit','여러 쪽으로 된 사이트의 주소와 자료 읽기를 함께 다룹니다.','단원마다 주소가 따로 있는 사이트나 해설과 퀴즈를 함께 싣는 자료집을 만듭니다.','files'],
- ['check','시험과 오류 수집','vitest playwright sentry','계산 규칙과 화면 흐름을 자동으로 시험하고 공개한 뒤의 오류를 모읍니다.','고칠 때마다 점수 계산과 제출 화면을 손으로 눌러 보고 있습니다.','file-check'],
- ['tooling','언어와 빌드','vite typescript rust','쓸 언어를 고르고, 코드를 점검해 배포할 파일로 묶습니다.','파일이 여러 개로 늘었거나, 값의 종류가 어긋나는 실수를 실행하기 전에 잡으려고 합니다.','package']]],
- ['platform','웹·앱 플랫폼','monitor-smartphone','만든 화면을 웹 주소, PC 설치 파일, 모바일 앱 중 어떤 형식으로 나눠 줄지 정해요. 형식마다 설치 조건이 다릅니다.',[
- ['builder','AI 앱 빌더','appbuilder','하고 싶은 일을 글로 적으면 화면과 서버까지 만들어 주는 웹 도구를 비교해요.','코드를 직접 다루지 않고 글로 설명해 교사용 웹 앱을 만들어 보려고 합니다.','wand-sparkles'],
- ['desktop','데스크톱 앱','tauri electron','만들어 둔 웹 화면을 PC에 설치하는 프로그램으로 묶어요.','완성한 웹 퀴즈를 교실 PC에 설치해 실행하려고 합니다.','monitor'],
- ['hybrid','하이브리드·PWA','pwa capacitor ionic','웹 화면을 그대로 쓰면서 휴대전화에 설치하고 기기 기능을 연결해요.','완성한 웹 화면을 휴대전화에 설치하거나 카메라 같은 기기 기능과 연결하려고 합니다.','smartphone'],
- ['mobile','크로스플랫폼 앱','flutter flame reactnative expo','코드 하나로 Android와 iOS에서 함께 쓸 앱 화면을 새로 만들어요.','웹 화면 없이 처음부터 Android와 iOS 앱을 함께 만들려고 합니다.','tablet-smartphone'],
- ['share','멀티플랫폼 공유','kmp maui','한 번 짠 코드나 화면을 여러 운영체제에서 함께 써요.','채점 규칙 같은 코드를 Kotlin이나 C#으로 작성해 여러 기기에서 다시 쓰려고 합니다.','share-2'],
- ['native','네이티브 앱','swiftui jetpack winui','한 운영체제의 공식 도구로 그 기기의 기본 화면과 기능에 맞춰요.','iPad, Android, Windows 가운데 한 기기에서만 쓸 수업 도구를 만듭니다.','app-window']]]]],
+ ['engine','엔진과 라이브러리','box','엔진과 라이브러리는 게임 전체를 만드는 엔진과 필요한 기능만 더하는 라이브러리를 나눠 고르는 분야입니다. 학교 PC에 설치할 수 있는지가 첫 기준입니다.',[
+ ['studio','설치해서 쓰는 엔진','unity godot unreal unitycli','Unity, Godot, Unreal처럼 PC에 설치한 편집기에서 장면과 동작을 만드는 엔진입니다.','PC에 프로그램을 설치할 수 있고, 여러 장면으로 된 게임을 편집기에서 만들려고 합니다.','monitor'],
+ ['visual','블록과 조건표로 만들기','entry scratch makecodearcade gdevelop construct','엔트리, 스크래치, GDevelop처럼 글로 된 코드 대신 블록이나 조건표로 규칙을 만드는 도구입니다.','코드를 처음 배우는 학생이 블록이나 조건표로 규칙을 만드는 수업입니다.','blocks'],
+ ['web2d','웹 2D','phaser excalibur pixi konva kaplay','Phaser, PixiJS, Konva처럼 브라우저에서 2D 게임을 실행하거나 그림을 움직이는 라이브러리입니다.','설치 없이 링크로 여는 2D 게임을 만들거나, 웹 화면에서 도형을 끌어 옮겨야 합니다.','globe'],
+ ['web3d','웹 3D','three babylon playcanvas reactthreefiber','Three.js, Babylon.js처럼 브라우저에서 입체 장면을 그리는 라이브러리입니다.','브라우저에서 입체 모형을 돌려 보거나 공이 떨어지는 장면을 보여 주려고 합니다.','orbit'],
+ ['compact','2D와 이야기 게임','defold cocos renpy pygame twine','Defold, Twine, Pygame처럼 작은 2D 게임이나 대화 중심 게임, 파이썬 수업에 맞춘 도구입니다.','작은 2D 게임, 갈림길 이야기, 파이썬 수업처럼 만들 것이 이미 정해져 있습니다.','book-open'],
+ ['physics','물리 계산','arcade matter box2d rapier','Matter.js, Rapier처럼 쓰던 도구에 충돌과 회전 계산만 따로 붙이는 물리 라이브러리입니다.','쓰던 도구는 그대로 두고, 쌓기와 부딪힘을 계산하는 기능만 더하려고 합니다.','atom']]],
+ ['frontend','프런트엔드','panels-top-left','프런트엔드는 설정, 점수표, 자료 화면처럼 사용자가 보고 누르는 화면을 만드는 분야입니다. 기기 크기와 접근성을 함께 챙겨요.',[
+ ['ui','화면의 기본','webui responsive motionpref tailwind','반응형 배치와 움직임 줄이기처럼 기기 크기와 접근성을 고려해 버튼과 점수표를 놓는 기본기입니다.','휴대폰에서 버튼이 잘리거나, 답안을 적는 동안 게임 캐릭터까지 움직입니다.','smartphone'],
+ ['library','UI 라이브러리','react vue svelte angular htmx','React, Vue, Svelte처럼 값이 바뀌면 화면도 따라 바뀌게 하는 도구입니다.','점수판, 목록, 창이 여럿이라 값이 바뀔 때마다 화면을 손으로 고치기 어렵습니다.','refresh-cw'],
+ ['parts','컴포넌트·상태·모션','shadcn zustand motion','shadcn/ui, Zustand, Motion처럼 대화상자 같은 컴포넌트, 여러 화면이 함께 쓰는 상태, 움직임을 필요한 만큼만 더하는 도구입니다.','화면은 완성했고 대화상자, 함께 쓰는 점수, 카드 움직임 중 하나만 더하려고 합니다.','component'],
+ ['app','웹 프레임워크','astro nextjs nuxt sveltekit','Astro, Next.js처럼 여러 쪽으로 된 사이트의 주소와 자료 읽기를 함께 맡는 프레임워크입니다.','단원마다 주소가 따로 있는 사이트나 해설과 퀴즈를 함께 싣는 자료집을 만듭니다.','files'],
+ ['check','시험과 오류 수집','vitest playwright sentry','Vitest, Playwright, Sentry처럼 계산 규칙과 화면 흐름을 자동으로 시험하고 공개한 뒤의 오류를 모으는 도구입니다.','고칠 때마다 점수 계산과 제출 화면을 손으로 눌러 보고 있습니다.','file-check'],
+ ['tooling','언어와 빌드','vite typescript rust','Vite, TypeScript처럼 쓸 언어를 고르고 코드를 점검해 배포할 파일로 묶는 도구입니다.','파일이 여러 개로 늘었거나, 값의 종류가 어긋나는 실수를 실행하기 전에 잡으려고 합니다.','package']]],
+ ['platform','웹·앱 플랫폼','monitor-smartphone','웹·앱 플랫폼은 만든 화면을 웹 주소, PC 설치 파일, 모바일 앱 중 어떤 형식으로 나눠 줄지 정하는 분야입니다. 형식마다 설치 조건이 다릅니다.',[
+ ['builder','AI 앱 빌더','appbuilder','Lovable, Bolt, v0처럼 하고 싶은 일을 글로 적으면 화면과 서버까지 만들어 주는 웹 도구입니다.','코드를 직접 다루지 않고 글로 설명해 교사용 웹 앱을 만들어 보려고 합니다.','wand-sparkles'],
+ ['desktop','데스크톱 앱','tauri electron','Tauri, Electron처럼 만들어 둔 웹 화면을 PC에 설치하는 프로그램으로 묶는 도구입니다.','완성한 웹 퀴즈를 교실 PC에 설치해 실행하려고 합니다.','monitor'],
+ ['hybrid','하이브리드·PWA','pwa capacitor ionic','PWA, Capacitor처럼 웹 화면을 그대로 쓰면서 휴대전화에 설치하고 기기 기능을 연결하는 방식입니다.','완성한 웹 화면을 휴대전화에 설치하거나 카메라 같은 기기 기능과 연결하려고 합니다.','smartphone'],
+ ['mobile','크로스플랫폼 앱','flutter flame reactnative expo','Flutter, React Native처럼 코드 하나로 Android와 iOS에서 함께 쓸 앱 화면을 새로 만드는 도구입니다.','웹 화면 없이 처음부터 Android와 iOS 앱을 함께 만들려고 합니다.','tablet-smartphone'],
+ ['share','멀티플랫폼 공유','kmp maui','Kotlin Multiplatform, .NET MAUI처럼 한 번 짠 코드나 화면을 여러 운영체제에서 함께 쓰는 기술입니다.','채점 규칙 같은 코드를 Kotlin이나 C#으로 작성해 여러 기기에서 다시 쓰려고 합니다.','share-2'],
+ ['native','네이티브 앱','swiftui jetpack winui','SwiftUI, Jetpack Compose, WinUI처럼 한 운영체제의 공식 도구로 그 기기의 기본 화면과 기능에 맞추는 방식입니다.','iPad, Android, Windows 가운데 한 기기에서만 쓸 수업 도구를 만듭니다.','app-window']]]]],
  ['publish','저장과 공개',[
- ['backend','백엔드·데이터','database','점수와 기록을 어디에 저장할지 정하고, 여러 기기가 같은 내용을 보게 해요. 학생 기록은 계정별로 나눠 보관합니다.',[
- ['place','저장 위치 정하기','local serverapi baas sync','이 기기, 서버, 실시간 공유 중 필요한 범위를 정합니다.','점수나 진행 기록을 이 기기에만 둘지, 다른 기기에서도 볼지 정하지 못했습니다.','hard-drive'],
- ['data','로그인과 데이터 · BaaS','supabase firebase appwrite pocketbase convex appsscript d1','회원 확인과 기록 보관을 맡길 서비스를 비교합니다.','학생마다 다른 기기에서 제출하고, 교사가 한곳에서 기록을 봐야 합니다.','database'],
- ['api','요청을 처리하는 서버','api hono fastapi express fastify nestjs django','점수 검사와 AI 호출처럼 서버에서 할 일을 만듭니다.','점수를 서버에서 다시 검사하거나, AI 서비스의 비밀 키를 감춰야 합니다.','server'],
- ['room','실시간 게임 서버','colyseus nakama durableobjects socketio','같은 방의 차례와 상태를 맞춥니다.','여러 학생이 같은 방에서 동시에 문제를 풀거나 차례를 주고받습니다.','users']]],
- ['deploy','배포와 호스팅','cloud-upload','만든 파일을 링크로 공개해요. 서버가 필요하면 누가 관리하고 요금을 확인할지 정합니다.',[
- ['delivery','웹 게임과 파일 올리기','deploy workersstatic netlify githubpages itch r2','완성한 파일을 올려 링크로 공유합니다.','HTML, 그림, 소리로 된 완성 파일을 링크 하나로 나눠 주려고 합니다.','link'],
- ['apps','웹 앱 올리기','vercel firebasehosting amplify azurestatic','로그인이나 서버 기능이 붙은 웹 앱을 공개합니다.','화면과 서버 코드를 한 저장소에서 함께 올리려고 합니다.','app-window'],
- ['functions','함수만 실행 · FaaS','faas cloudflareworkers lambda','요청이 올 때만 짧은 코드를 실행합니다.','게임이 끝날 때 채점하는 일처럼 잠깐만 실행할 코드가 있습니다.','zap'],
- ['managed','관리형 PaaS·SaaS','paas saas cloudrun render flyio railway','실행 환경의 관리를 서비스에 맡깁니다.','계속 켜 둘 서버 앱은 있지만 운영체제까지 관리하기는 어렵습니다.','server-cog'],
- ['vm','서버 직접 관리 · IaaS','iaas lightsail ec2 ncpserver digitalocean','가상 서버를 빌려 설정과 보안까지 직접 관리합니다.','운영체제 설정과 포트를 직접 바꿔야 하고, 보안 점검과 요금 확인을 맡을 사람이 있습니다.','server']]]]]
+ ['backend','백엔드·데이터','database','백엔드·데이터는 점수와 기록을 어디에 저장하고 여러 기기가 같은 내용을 어떻게 보게 할지 정하는 분야입니다. 학생 기록은 계정별로 나눠 보관합니다.',[
+ ['place','저장 위치 정하기','local serverapi baas sync','이 기기 저장, 서버, 실시간 공유 중 기록을 둘 범위를 정하는 첫 선택입니다.','점수나 진행 기록을 이 기기에만 둘지, 다른 기기에서도 볼지 정하지 못했습니다.','hard-drive'],
+ ['data','로그인과 데이터 · BaaS','supabase firebase appwrite pocketbase convex appsscript d1','Supabase, Firebase처럼 회원 확인과 기록 보관을 맡기는 서비스입니다.','학생마다 다른 기기에서 제출하고, 교사가 한곳에서 기록을 봐야 합니다.','database'],
+ ['api','요청을 처리하는 서버','api hono fastapi express fastify nestjs django','Hono, FastAPI처럼 점수 검사와 AI 호출 같은 서버 일을 처리하는 프레임워크입니다.','점수를 서버에서 다시 검사하거나, AI 서비스의 비밀 키를 감춰야 합니다.','server'],
+ ['room','실시간 게임 서버','colyseus nakama durableobjects socketio','Colyseus, Durable Objects처럼 같은 방의 차례와 상태를 맞추는 실시간 서버입니다.','여러 학생이 같은 방에서 동시에 문제를 풀거나 차례를 주고받습니다.','users']]],
+ ['deploy','배포와 호스팅','cloud-upload','배포와 호스팅은 만든 파일을 링크로 공개하는 분야입니다. 서버가 필요하면 누가 관리하고 요금을 확인할지 정합니다.',[
+ ['delivery','웹 게임과 파일 올리기','deploy workersstatic netlify githubpages itch r2','Cloudflare Workers, GitHub Pages, Netlify처럼 완성한 파일을 올려 링크로 공유하는 서비스입니다.','HTML, 그림, 소리로 된 완성 파일을 링크 하나로 나눠 주려고 합니다.','link'],
+ ['apps','웹 앱 올리기','vercel firebasehosting amplify azurestatic','Vercel, Firebase Hosting처럼 로그인이나 서버 기능이 붙은 웹 앱을 공개하는 서비스입니다.','화면과 서버 코드를 한 저장소에서 함께 올리려고 합니다.','app-window'],
+ ['functions','함수만 실행 · FaaS','faas cloudflareworkers lambda','Cloudflare Workers, AWS Lambda처럼 요청이 올 때만 짧은 코드를 실행하는 서비스입니다.','게임이 끝날 때 채점하는 일처럼 잠깐만 실행할 코드가 있습니다.','zap'],
+ ['managed','관리형 PaaS·SaaS','paas saas cloudrun render flyio railway','Cloud Run, Render, Railway처럼 실행 환경의 관리를 맡기는 서비스입니다.','계속 켜 둘 서버 앱은 있지만 운영체제까지 관리하기는 어렵습니다.','server-cog'],
+ ['vm','서버 직접 관리 · IaaS','iaas lightsail ec2 ncpserver digitalocean','Lightsail, EC2처럼 가상 서버를 빌려 설정과 보안까지 직접 관리하는 방식입니다.','운영체제 설정과 포트를 직접 바꿔야 하고, 보안 점검과 요금 확인을 맡을 사람이 있습니다.','server']]]]]
 ]
 // 2026-12-22 개편 전의 분류 주소입니다. 공유된 링크가 새 위치로 이어지게 합니다.
 // 첫 값은 분야 전체의 새 위치, 나머지는 [옛 소분류, 새 위치]이며 순서는 옛 번호 주소(#topic/engine/1)와 같습니다.

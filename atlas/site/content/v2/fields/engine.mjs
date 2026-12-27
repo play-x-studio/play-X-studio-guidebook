@@ -9,7 +9,7 @@ export const body = {
    ['지원 기간과 실행 환경을 따로 봅니다','2026년 12월에 나온 장기 지원판인 6.7 LTS는 2년간 버그 수정과 주요 플랫폼 업데이트를 받습니다. 휴대폰으로 참여할 학생은 iOS에서는 Safari 15 이상, Android에서는 Chrome 58 이상인지 봅니다. 목록에 있는 브라우저라도 열차가 움직이기까지 걸리는 시간은 기기에서 직접 잽니다.'],
    ['서버 설정에 따라 압축을 푸는 방법이 달라집니다','브라우저가 파일을 받으며 압축을 풀 수 있도록 서버에 압축 방식을 지정합니다. 서버 설정을 바꿀 수 없을 때는 Decompression Fallback을 켜서 게임에 압축 해제 기능을 넣을 수 있습니다. 그만큼 처음 받아야 하는 프로그램이 커집니다.']
   ],
-  prompt:'Unity에서 같은 프리팹으로 열차 두 대를 배치해 주십시오. 각 열차의 출발점만 따로 정하고 속도는 원본에서 바꿉니다. 속도를 바꾼 뒤 두 열차의 움직임을 비교하고 웹 빌드의 압축 방식과 서버 응답이 일치하는지도 확인해 주십시오.',
+  prompt:'Unity에서 같은 프리팹으로 열차 두 대를 배치해 주세요. 각 열차의 출발점만 따로 정하고 속도는 원본에서 바꿉니다. 속도를 바꾼 뒤 두 열차의 움직임을 비교하고 웹 빌드의 압축 방식과 서버 응답이 일치하는지도 확인해 주세요.',
   refs:[
    ['Unity: 6.7 LTS 발표 (영어)','https://unity.com/blog/unity-6.7-lts-is-now-available'],
    ['Unity: Personal 재정 기준 (영어)','https://unity.com/legal/editor-terms-of-service/software'],
@@ -46,7 +46,7 @@ export const body = {
    ['문제를 넘기는 타이머는 한 번만 예약합니다','정답을 맞히고 1초 뒤 다음 문제로 넘어가는 코드는 학생이 버튼을 연달아 누르면 여러 번 예약됩니다. 정답을 받는 즉시 입력을 잠그고 **그때의 문제 번호**를 기억합니다. 1초 뒤에도 같은 문제일 때만 넘깁니다.'],
    ['저장과 연결은 새 탭에서 시험합니다','웹 게임의 user:// 저장은 브라우저 안에 남습니다. 수업 자료 사이트에 끼워 넣은 화면이나 시크릿 창에서는 다음 접속 때 사라질 수 있으므로 게임 주소를 **일반 창에서 직접** 엽니다. 다른 탭을 오래 보다 돌아오면 여러 명이 하는 게임의 연결이 끊길 수 있으니 돌아온 뒤의 화면도 봅니다.']
   ],
-  prompt:'Godot 4.8의 GDScript로 2D 캐릭터 이동을 만들어 주십시오. CharacterBody2D가 _physics_process에서 velocity를 바꾸고 move_and_slide()는 인자 없이 부릅니다. 바닥에서만 점프하고, 필요한 입력 이름과 충돌 모양 설정도 적어 주십시오. 지도는 층마다 TileMapLayer를 씁니다. 웹으로 내보낼 계획이니 Compatibility 렌더러를 쓰고 C#과 스레드는 쓰지 마십시오. 공중에서 점프를 다시 눌러도 더 뛰지 않는지 확인하는 방법까지 알려 주십시오.',
+  prompt:'Godot 4.8의 GDScript로 2D 캐릭터 이동을 만들어 주세요. CharacterBody2D가 _physics_process에서 velocity를 바꾸고 move_and_slide()는 인자 없이 부릅니다. 바닥에서만 점프하고, 필요한 입력 이름과 충돌 모양 설정도 적어 주세요. 지도는 층마다 TileMapLayer를 씁니다. 웹으로 내보낼 계획이니 Compatibility 렌더러를 쓰고 C#과 스레드는 쓰지 말아 주세요. 공중에서 점프를 다시 눌러도 더 뛰지 않는지 확인하는 방법까지 알려 주세요.',
   refs:[
    ['Godot: 웹으로 내보내기 (영어)','https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html'],
    ['Godot: 내보내기 준비 파일 설치 (영어)','https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html'],
@@ -67,7 +67,7 @@ export const body = {
    ['웹 빌드는 준비할 도구와 파일 크기를 먼저 봅니다','실험 단계인 웹 빌드는 브라우저에서 코드를 실행하는 WebAssembly와 그래픽을 그리는 WebGPU를 씁니다. 블루프린트로만 만들었다면 Tools > New C++ Class에서 클래스 하나를 추가하고 Emscripten SDK 6.0.10을 설치합니다. 외부 서버나 다른 기기에서 시험할 때는 HTTPS가 필요합니다. Third Person 예제에서 **.wasm 파일 하나**는 140 MB이고 Brotli로 압축해 보내면 26 MB입니다. Cloudflare Pages처럼 파일당 25 MiB 한도가 있는 호스트에는 올리지 못할 수 있습니다.'],
    ['수업용 구독과 판매 수익은 따로 계산합니다','학교에서 교육 목적으로만 사용할 때는 사용자별 좌석 구독 의무가 없습니다. 판매한 게임의 누적 총매출이 미화 100만 달러를 넘으면 일반 요율은 초과분의 5%입니다. Epic Games Store 판매 수익은 면제됩니다.']
   ],
-  prompt:'언리얼 엔진에서 창문을 닫은 복도를 만들어 주십시오. 조명과 카메라는 고정하고 얇은 벽을 두께 10 cm인 벽으로 교체합니다. 모서리에 남은 빛을 비교하고 차이가 없으면 광선 추적 거리도 점검해 주십시오.',
+  prompt:'언리얼 엔진에서 창문을 닫은 복도를 만들어 주세요. 조명과 카메라는 고정하고 얇은 벽을 두께 10 cm인 벽으로 교체합니다. 모서리에 남은 빛을 비교하고 차이가 없으면 광선 추적 거리도 점검해 주세요.',
   refs:[
    ['Epic Games: 5.9 출시 (영어)','https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available'],
    ['Epic Games: 웹 실행 지원 범위 (영어)','https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-5-9-release-notes'],
@@ -88,7 +88,7 @@ export const body = {
    ['명령을 보내기 전에 경로와 패키지 판을 읽습니다','Unity Personal은 Unity Hub에 로그인해 활성화합니다. Unity Pipeline으로 편집기를 연결한 뒤 unity status로 프로젝트 경로를 대조합니다. 비동기 시험을 끝까지 기다릴 때는 `unity command test run --async-tests true --wait --timeout 1200`처럼 씁니다. 여기서 1200은 초 단위로 늘린 대기 시간이며, `--wait`는 Unity Pipeline 1.2.0-pre.1 이상에서만 끝까지 기다립니다. 그보다 낮은 판은 경고만 출력하고 바로 반환합니다.'],
    ['시험과 빌드의 결과를 구분합니다','Windows 빌드 예시는 `unity command build run --confirm true --output-path Builds/Win/Game.exe --wait`입니다. 이 명령이 6으로 끝나면 컴파일이나 빌드 과정에서 오류가 났습니다. 12는 작업 도중 편집기가 닫혔다는 뜻입니다.']
   ],
-  prompt:'unity status로 연결된 프로젝트 경로와 편집기 판을 보고해 주십시오. Unity Pipeline 1.2.0-pre.1 이상을 확인한 뒤 unity command로 비동기 시험을 실행하고 --wait로 기다립니다. 종료 코드(6·8·12·14)와 원인을 함께 적고, 편집기를 저장 없이 unity close로 닫거나 열린 프로젝트를 배치 모드로 다시 열지 마십시오.',
+  prompt:'unity status로 연결된 프로젝트 경로와 편집기 판을 보고해 주세요. Unity Pipeline 1.2.0-pre.1 이상을 확인한 뒤 unity command로 비동기 시험을 실행하고 --wait로 기다립니다. 종료 코드(6·8·12·14)와 원인을 함께 적고, 편집기를 저장 없이 unity close로 닫거나 열린 프로젝트를 배치 모드로 다시 열지 말아 주세요.',
   refs:[
    ['Unity: CLI 연간 출시 기록 (영어)','https://docs.unity.com/en-us/unity-cli/release-notes/2026'],
    ['Unity: 연결 명령과 종료 코드 (영어)','https://docs.unity.com/en-us/unity-cli/reference/editor-project-commands'],
@@ -121,7 +121,7 @@ export const body = {
    ['학급 계정을 정리하기 전에 작품을 보관합니다','학급에는 최대 **999명**까지 추가할 수 있습니다. 그 학급에 가입하지 않은 회원은 학급 페이지에 들어올 수 없습니다. 교사는 임시 학급 회원에게 발급한 아이디와 임시 비밀번호를 관리합니다. 선생님 계정을 일반 계정으로 바꾸면 기존 학급 정보가 사라지므로 필요한 작품을 먼저 보관합니다.'],
    ['점수를 저장하는 시점을 정합니다','공유 변수는 작품을 정지할 때, 실시간 변수는 실행 중에 서버에 저장됩니다. 수업이 끝난 뒤 남길 기록과 게임 도중에 보여 줄 값을 구분합니다. 화면 밖으로 나간 별은 **이 복제본 삭제하기**로 지워 다른 별의 움직임을 유지합니다.']
   ],
-  prompt:'엔트리 기본형 별 피하기 게임을 오브젝트별 블록 순서로 적어 주십시오. 별 복제본을 x -240~240, y 135에서 하나씩 만들고 아래로 움직인 뒤 y가 -135 이하이면 이 복제본 삭제하기를 실행합니다. 한 번에 4씩 내려가서 경곗값을 건너뛰는 경우도 확인해 주십시오.',
+  prompt:'엔트리 기본형 별 피하기 게임을 오브젝트별 블록 순서로 적어 주세요. 별 복제본을 x -240~240, y 135에서 하나씩 만들고 아래로 움직인 뒤 y가 -135 이하이면 이 복제본 삭제하기를 실행합니다. 한 번에 4씩 내려가서 경곗값을 건너뛰는 경우도 확인해 주세요.',
   refs:[
    ['엔트리: 교과서 실습하기 (한국어)','https://playentry.org/study/textbook'],
    ['네이버 커넥트재단: 나의 학급과 학생 계정 안내 (한국어)','https://playentry.org/group'],
@@ -158,7 +158,7 @@ export const body = {
    ['클라우드 변수는 교실 점수판으로 쓰기 어렵습니다','클라우드 변수에 저장한 데이터는 작품을 여는 사람이 볼 수 있습니다. 학생 이름을 숫자로 바꿔 올리는 방법도 피합니다. 처음 만드는 퀴즈에서는 **일반 변수**에 각자 점수를 저장하고 다시 시작할 때 0으로 맞춥니다.'],
    ['학교 홈페이지에 올릴 때는 자료별 허락을 확인합니다','**TurboWarp Packager**로 Scratch 작품을 HTML 파일로 바꿀 수 있습니다. 현행 Scratch 약관에서 다른 이용자에게 주는 게시물 이용 허락은 서비스 안에서의 개인 이용에 한정됩니다. 리믹스한 작품을 외부에 게시하려면 원작과 소리, 그림마다 별도 허락이 있는지 확인합니다.']
   ],
-  prompt:'30명이 각자 기기에서 풀 Scratch 퀴즈 블록을 설계해 주십시오. 이름과 클라우드 변수는 쓰지 않고 일반 변수로 정답마다 1점씩 더합니다. 다시 시작할 때 점수를 0으로 만들고 오프라인 시험 순서를 적어 주십시오.',
+  prompt:'30명이 각자 기기에서 풀 Scratch 퀴즈 블록을 설계해 주세요. 이름과 클라우드 변수는 쓰지 않고 일반 변수로 정답마다 1점씩 더합니다. 다시 시작할 때 점수를 0으로 만들고 오프라인 시험 순서를 적어 주세요.',
   refs:[
    ['Scratch Foundation: 교사 계정 FAQ (영어)','https://scratch.mit.edu/educators/faq'],
    ['Scratch Foundation: 개인정보 처리방침 (영어)','https://mitscratch.freshdesk.com/en/support/solutions/articles/4000219339-privacy-policy'],
@@ -196,7 +196,7 @@ export const body = {
    ['블록과 코드 전환에는 부분 집합 경계가 있습니다','MakeCode의 JavaScript는 Static TypeScript, Python은 Static Python으로 둘 다 **전체 언어의 부분 집합**입니다. Blocks와 Python 모두 컴파일 전에 Static TypeScript로 바뀝니다. MakeCode Python에서는 `f-string`, 복소수, 큰 정수를 쓰지 못합니다. 텍스트 편집기에서 블록으로 표현하기 복잡한 문법을 넣으면 Blocks 탭으로 되돌리기 어려워집니다.'],
    ['게임기에서는 큰 그림을 반복해서 복사하지 않습니다','게임 화면 한 장에 필요한 픽셀 데이터는 160 × 120 × 4비트로, **9,600바이트**입니다. 작은 캐릭터 하나가 차지하는 메모리와는 다릅니다. 색만 바뀌는 캐릭터는 실행 중에 매번 그림을 복제하지 말고 이미지 편집기에서 미리 그려 둡니다.']
   ],
-  prompt:'MakeCode Arcade에서 두 선수가 각자 방향키로 움직이는 달리기 게임을 설계해 주십시오. Controller의 멀티플레이 블록을 선수마다 하나씩 연결하고 Python으로 전환해 비교하는 순서를 적습니다. f-string과 외부 모듈은 빼고 Blocks로 돌아가 점검하는 방법도 적어 주십시오.',
+  prompt:'MakeCode Arcade에서 두 선수가 각자 방향키로 움직이는 달리기 게임을 설계해 주세요. Controller의 멀티플레이 블록을 선수마다 하나씩 연결하고 Python으로 전환해 비교하는 순서를 적습니다. f-string과 외부 모듈은 빼고 Blocks로 돌아가 점검하는 방법도 적어 주세요.',
   refs:[
    ['Microsoft MakeCode: 온라인 멀티플레이와 4인 상한 (영어)','https://arcade.makecode.com/multiplayer'],
    ['Microsoft MakeCode: 편집기 화면과 PNG 저장·로그인 안내 (영어)','https://arcade.makecode.com/ide-tour'],
@@ -219,7 +219,7 @@ export const body = {
    ['공개 범위와 시험 링크를 나눠 관리합니다','첫 게시로 만든 게임 페이지는 gd.games에 공개되므로 검색과 프로필에서 숨기려면 대시보드 Edit details의 Visibility를 바꿉니다. 수정본을 먼저 시험하려면 Publish new version 아래의 Update game page를 끄고 별도 주소를 받습니다. **링크를 받은 사람은 누구나 실행할 수 있어 학생 개인정보는 넣지 않습니다.**'],
    ['확장 기능은 조건이 겹칠 때 시험합니다','Community 확장은 검토자가 짧게 실행해 보지만 예외 상황까지 살피지는 않습니다. 적이 하나일 때 잘 움직인다면 두 적의 감지 범위가 겹치는 곳에서도 차례로 반응하는지 봅니다.']
   ],
-  prompt:'GDevelop에서 동전을 주울 때마다 점수가 1씩 오르는 게임을 만들어 주십시오. 충돌한 동전만 지우고 다른 동전은 남깁니다. 동전 두 개를 떨어뜨려 놓고 한 개를 주운 자리에 서 있어도 점수가 더 오르지 않는지 확인해 주십시오.',
+  prompt:'GDevelop에서 동전을 주울 때마다 점수가 1씩 오르는 게임을 만들어 주세요. 충돌한 동전만 지우고 다른 동전은 남깁니다. 동전 두 개를 떨어뜨려 놓고 한 개를 주운 자리에 서 있어도 점수가 더 오르지 않는지 확인해 주세요.',
   refs:[
    ['GDevelop: 편집기 출시 기록 (영어)','https://github.com/4ian/GDevelop/releases/tag/v5.7.290'],
    ['GDevelop: 무료 계정 한도 (영어)','https://gdevelop.io/pricing'],
@@ -255,7 +255,7 @@ export const body = {
    ['인터넷이 끊기기 전에 편집기를 엽니다','처음에는 인터넷에 연결해 화면 모서리에 오프라인 작업 준비 알림이 뜰 때까지 기다립니다. 무료판은 그 뒤 오프라인으로 쓸 수 있는 기간에 제한이 없습니다. 구독판은 적어도 7일에 한 번 인터넷에 연결한 상태에서 편집기를 열어야 합니다.'],
    ['그림이 빠지면 파일과 서버 설정을 함께 봅니다','웹으로 내보낸 ZIP에는 게임에 필요한 그림과 코드가 함께 들어 있습니다. 서버에서 그림을 찾을 수 없다는 404 응답이 오면 해당 폴더를 빠뜨렸는지 봅니다. 파일이 제자리에 있어도 서버가 확장자를 인식하지 못하면 같은 응답을 보낼 수 있습니다.']
   ],
-  prompt:'Construct 3에서 손님으로 만들 수 있도록 상자 세 개와 문 하나를 배치하는 퍼즐을 설계해 주십시오. 이벤트는 25개, 레이어는 2개 이내로 구성합니다. 세 상자가 제자리에 있으면 문이 열리고 하나라도 빼면 다시 닫히는지 확인하는 순서를 적어 주십시오.',
+  prompt:'Construct 3에서 손님으로 만들 수 있도록 상자 세 개와 문 하나를 배치하는 퍼즐을 설계해 주세요. 이벤트는 25개, 레이어는 2개 이내로 구성합니다. 세 상자가 제자리에 있으면 문이 열리고 하나라도 빼면 다시 닫히는지 확인하는 순서를 적어 주세요.',
   refs:[
    ['Construct: 무료판 기능 비교 (영어)','https://www.construct.net/en/make-games/buy-construct'],
    ['Construct: 안정판 목록 (영어)','https://www.construct.net/en/make-games/releases/stable'],
@@ -305,7 +305,7 @@ export const body = {
    ['태블릿 조작은 손가락 수부터 정합니다','처음 설정은 손가락 **하나**만 받습니다. 이동 버튼을 누른 채 점프하려면 input.activePointers를 2로 둡니다. 최대 10개까지 받을 수 있습니다. 어느 손가락이 어떤 버튼을 눌렀는지 따로 기억해야 점프에서 손을 떼도 이동이 이어집니다.'],
    ['장면을 다시 시작할 때 직접 붙인 것을 뗍니다','게임 오버 뒤 바로 다시 시작하는 게임에서는 창 전체에 직접 등록한 이벤트와 장면 이벤트가 남아 점수가 두 번 오를 수 있습니다. 장면이 끝나는 **SHUTDOWN**에서 이름과 함수를 맞춰 떼어 냅니다. 이름 입력칸이 있다면 입력하는 동안 게임의 키 입력을 잠시 꺼야 공백과 화살표가 글자에 쓰입니다.']
   ],
-  prompt:'Phaser 4.3.0으로 2D 점프 게임을 만들어 주십시오. 먼저 node_modules/phaser/skills/phaser4-core/SKILL.md를 읽고 3판의 preFX와 postFX는 쓰지 마십시오. 화면은 Phaser.Scale.FIT과 CENTER_BOTH로 맞추고, 늘린 정적 발판은 setDisplaySize() 다음에 refreshBody()를 부릅니다. input.activePointers는 2로 두고 이동과 점프를 손가락별로 구분합니다. 장면이 끝나면 직접 등록한 이벤트를 떼어 내고, 세 번 다시 시작해도 점수와 음악이 겹치지 않는지 확인해 주십시오.',
+  prompt:'Phaser 4.3.0으로 2D 점프 게임을 만들어 주세요. 먼저 node_modules/phaser/skills/phaser4-core/SKILL.md를 읽고 3판의 preFX와 postFX는 쓰지 말아 주세요. 화면은 Phaser.Scale.FIT과 CENTER_BOTH로 맞추고, 늘린 정적 발판은 setDisplaySize() 다음에 refreshBody()를 부릅니다. input.activePointers는 2로 두고 이동과 점프를 손가락별로 구분합니다. 장면이 끝나면 직접 등록한 이벤트를 떼어 내고, 세 번 다시 시작해도 점수와 음악이 겹치지 않는지 확인해 주세요.',
   refs:[
    ['Phaser: 4.3.0에서 바뀐 점 (영어)','https://phaser.io/download/release/v4.3.0/changelog'],
    ['Phaser: 3판 코드를 4판으로 옮기기 (영어)','https://github.com/phaserjs/phaser/blob/v4.3.0/changelog/v4/4.0/MIGRATION-GUIDE.md'],
@@ -321,14 +321,14 @@ export const body = {
   next:['arcade','matter','vite']
  },
  excalibur:{
-  lead:'Excalibur.js는 캐릭터마다 움직임과 충돌을 정하는 2D 게임 엔진입니다. 기본 설정에서는 서로 닿아도 그대로 지나갑니다.',
+  lead:'Excalibur.js는 캐릭터마다 움직임과 충돌을 정하는 2D 게임 엔진입니다. 자동차 한 대를 Actor로 만들고 충전 구역에 들어오면 불이 켜지게 해요.',
   fit:'자동차가 충전 구역에 들어왔을 때만 불이 켜지는 게임에 맞습니다. 차 한 대를 Actor라는 단위로 만들어 위치와 속도, 접촉 판정을 한곳에 둡니다.',
-  risk:'단순한 발판과 회전하는 물체에 서로 다른 물리 엔진을 쓰려면 엔진을 고를 수 있어야 합니다. 이때는 Arcade와 Matter를 내장한 Phaser를 살펴봅니다.',
+  risk:'기본 설정에서는 서로 닿아도 그대로 지나갑니다.단순한 발판과 회전하는 물체에 서로 다른 물리 엔진을 쓰려면 엔진을 고를 수 있어야 합니다. 이때는 Arcade와 Matter를 내장한 Phaser를 살펴봅니다.',
   essay:[
    ['접촉 반응은 네 단계로 나누어 고릅니다','충돌을 아예 끄려면 `PreventCollision`, 통과하면서 접촉 알림만 받으려면 `Passive`를 씁니다. 벽처럼 밀리지 않는 장애물은 `Fixed`, 움직이며 부딪히는 차는 `Active`로 정합니다. `Actor`는 충돌 영역으로 클릭도 판정하므로 크기나 충돌체를 꼭 지정합니다.'],
    ['경고음 길이도 판에 따라 달라집니다','1.0.0부터 소리를 재생할 시간을 밀리초로 적습니다. `duration`에 500을 넣으면 0.5초 동안 울립니다. 예전 코드를 가져올 때는 초 단위로 적은 값이 남았는지 확인합니다.']
   ],
-  prompt:'Excalibur.js로 충전 구역과 벽을 만들어 주십시오. 구역에 들어가면 표시등을 켜고 빠져나오면 끕니다. 벽에 닿을 때는 차를 멈추고 0.5초 동안 경고음이 들리는지 확인해 주십시오.',
+  prompt:'Excalibur.js로 충전 구역과 벽을 만들어 주세요. 구역에 들어가면 표시등을 켜고 빠져나오면 끕니다. 벽에 닿을 때는 차를 멈추고 0.5초 동안 경고음이 들리는지 확인해 주세요.',
   refs:[
    ['npm: excalibur 배포 기록 (영어)','https://registry.npmjs.org/excalibur'],
    ['Excalibur: 1.0 변경 사항 (영어)','https://github.com/excaliburjs/Excalibur/releases/tag/v1.0.0'],
@@ -347,7 +347,7 @@ export const body = {
    ['시작 버튼보다 먼저 준비할 것','8판에서는 `new Application()`으로 앱을 만든 다음 `init()`으로 그림을 그릴 준비를 합니다. 화면 크기를 읽는 코드가 **초기화가 끝날 때까지 기다리는지** 확인합니다. 첫 구슬을 가운데 놓으려면 그때 읽은 너비와 높이가 필요합니다.'],
    ['점수판을 남기고 퍼즐판만 치웁니다','다음 판에서도 같은 글꼴로 점수를 보여 줍니다. 이때 구슬 그림과 글꼴을 한꺼번에 비우면 점수판에 쓸 글꼴까지 등록이 풀립니다. 지난 판에서만 쓴 그림을 골라 비웁니다. 오래된 태블릿에서 움직임이 끊길 때는 배경 그림의 해상도부터 낮춰 봅니다.']
   ],
-  prompt:'PixiJS 8로 구슬 퍼즐을 만들어 주십시오. 화면 준비가 끝난 뒤 구슬을 배치하고 불꽃만 입자로 묶습니다. 구슬을 한 번 누르면 점수가 한 번 오르고 다음 판에서도 점수판 글꼴이 유지되는지 확인해 주십시오.',
+  prompt:'PixiJS 8로 구슬 퍼즐을 만들어 주세요. 화면 준비가 끝난 뒤 구슬을 배치하고 불꽃만 입자로 묶습니다. 구슬을 한 번 누르면 점수가 한 번 오르고 다음 판에서도 점수판 글꼴이 유지되는지 확인해 주세요.',
   refs:[
    ['PixiJS: 8.24.0 변경점 (영어)','https://github.com/pixijs/pixijs/releases/tag/v8.24.0'],
    ['PixiJS: 8.24.0 배포 기록 (영어)','https://api.github.com/repos/pixijs/pixijs/releases/tags/v8.24.0'],
@@ -369,7 +369,7 @@ export const body = {
    ['집는 순간과 놓는 순간을 구별합니다','말을 어느 칸에 놓았는지만 채점한다면 손을 뗄 때 한 번 확인하면 됩니다. 놓을 수 있는 칸을 미리 알려 주려면 말이 지나가는 곳도 살펴야 합니다. 이때는 표시가 필요한 칸만 따로 떼어 입력을 받게 합니다.'],
    ['게임판을 확대해도 인쇄할 그림은 작을 수 있습니다','판에서 작은 칸을 고를 때는 커서 아래의 칸을 고정한 채 확대합니다. 인쇄할 파일이 작다면 저장할 때의 `pixelRatio`를 확인합니다. 기본값은 1이라서 게임판 너비가 500픽셀이면 저장한 파일도 그 너비로 나옵니다.']
   ],
-  prompt:'Konva로 게임판을 만들어 주십시오. 말을 끌면 놓을 수 있는 칸만 밝히고 손을 떼면 선택한 칸을 표시합니다. 모서리를 확대해도 커서 아래 칸을 유지하고, 배경을 포함해 두 배 크기로 저장한 그림을 확인해 주십시오.',
+  prompt:'Konva로 게임판을 만들어 주세요. 말을 끌면 놓을 수 있는 칸만 밝히고 손을 떼면 선택한 칸을 표시합니다. 모서리를 확대해도 커서 아래 칸을 유지하고, 배경을 포함해 두 배 크기로 저장한 그림을 확인해 주세요.',
   refs:[
    ['npm: konva 배포 기록 (영어)','https://registry.npmjs.org/konva'],
    ['Konva: 도형 끌어 놓기 (영어)','https://konvajs.org/docs/drag_and_drop/Drag_and_Drop.html'],
@@ -396,15 +396,15 @@ export const body = {
   }
  },
  kaplay:{
-  lead:'Kaboom.js를 이어받은 2D JavaScript·TypeScript 게임 도구입니다. 컴포넌트 배열로 빠르게 만들지만 안정판과 시험판을 구분해 설치합니다.',
+  lead:'KAPLAY는 Kaboom.js를 이어받은 2D JavaScript·TypeScript 게임 도구입니다. add() 배열에 sprite, pos, area를 나열해 짧은 코드로 수업용 시제품을 만들어요.',
   fit:'add() 배열에 sprite, pos, area, body를 나열해 짧은 코드로 2D 수업용 시제품을 만들 때 고릅니다. 설치 없이 90개 이상 예제가 든 KAPLAYGROUND에서 시험하거나 옛 Kaboom.js 프로젝트를 이어 갈 때도 맞습니다.',
-  risk:'회전하는 다각형 강체나 기울어진 발판 물리가 필요하면 Arcade와 Matter 두 물리 엔진을 고를 수 있는 Phaser가 낫습니다. 초등학생이 블록을 직접 조립하는 수업에는 엔트리나 Scratch를 봅니다.',
+  risk:'컴포넌트 배열로 빠르게 만들지만 안정판과 시험판을 구분해 설치합니다.회전하는 다각형 강체나 기울어진 발판 물리가 필요하면 Arcade와 Matter 두 물리 엔진을 고를 수 있는 Phaser가 낫습니다. 초등학생이 블록을 직접 조립하는 수업에는 엔트리나 Scratch를 봅니다.',
   essay:[
    ['Replit이 중단한 Kaboom.js의 후속 포크입니다','Replit은 Kaboom.js 유지보수를 중단하고 커뮤니티가 개발을 이어 온 **KAPLAY**를 소개합니다. 이전 강좌를 옮길 때는 `kaplay@3001`을 설치하고 `import kaboom from "kaplay"`처럼 패키지 경로를 바꿉니다. 기존 호출 이름을 유지한 채 수업에서 쓸 조작과 충돌을 시험합니다.'],
    ['안정판 3001과 시험판 4000을 섞지 않습니다','npm의 기본 설치 태그 `latest`는 **3001.0.19**(2025-06-15)입니다. `next`는 4000.0.0-alpha.28(2026-12-08)을 가리킵니다. 태그는 바뀔 수 있으므로 수업 예제의 판을 유지하려면 `npm install --save-exact kaplay@3001.0.19`로 설치합니다.'],
    ['전역 오염을 막고 Phaser와 역할을 가릅니다','KAPLAY는 기본으로 `pos`, `sprite` 같은 짧은 이름을 `window` 전역에 올립니다. 배포 게임에서는 브라우저 기본 함수와 이름이 겹칠 수 있으므로 **`global: false`**를 켜고 `k.add()`처럼 컨텍스트 변수로 부릅니다. 물리는 `area`와 `body` 두 컴포넌트 중심이라 짧은 아케이드 게임에 알맞고, 물리 엔진 선택과 넓은 2D 구조가 필요하면 Phaser로 넘어갑니다.']
   ],
-  prompt:'KAPLAY 3001.0.19에서 const k = kaplay({ global: false })로 시작하는 점프 게임을 작성해 주십시오. k.setGravity(100)으로 중력을 설정합니다. 사각형 주인공과 그 아래 바닥을 따로 만들고 두 객체 모두에 k.area()를 붙입니다. 주인공은 k.body(), 바닥은 k.body({ isStatic: true })로 설정합니다. k.onKeyPress로 스페이스 키를 받아 주인공이 isGrounded()일 때만 jump()를 호출해 주십시오. 착지와 공중 재입력을 시험하는 방법도 적어 주십시오.',
+  prompt:'KAPLAY 3001.0.19에서 const k = kaplay({ global: false })로 시작하는 점프 게임을 작성해 주세요. k.setGravity(100)으로 중력을 설정합니다. 사각형 주인공과 그 아래 바닥을 따로 만들고 두 객체 모두에 k.area()를 붙입니다. 주인공은 k.body(), 바닥은 k.body({ isStatic: true })로 설정합니다. k.onKeyPress로 스페이스 키를 받아 주인공이 isGrounded()일 때만 jump()를 호출해 주세요. 착지와 공중 재입력을 시험하는 방법도 적어 주세요.',
   refs:[
    ['KAPLAY Team: 공식 저장소와 KAPLAYGROUND 안내 (영어)','https://github.com/kaplayjs/kaplay/blob/master/README.md'],
    ['Replit: Kaboom 유지보수 중단과 KAPLAY 포크 안내 (영어)','https://github.com/replit/kaboom/blob/master/README.md'],
@@ -418,15 +418,15 @@ export const body = {
   next:['phaser','arcade','vite']
  },
  three:{
-  lead:'Three.js는 웹에서 모형과 카메라, 조명을 배치해 입체 장면을 그립니다. 예전에 만든 재질 효과를 유지하려면 화면을 그리는 방식부터 고릅니다.',
+  lead:'Three.js는 웹에서 모형과 카메라, 조명을 배치해 입체 장면을 그리는 라이브러리입니다. 과학 시간의 지층 모형을 브라우저에서 여러 각도로 돌려 보여 줘요.',
   fit:'과학 시간에 지층 모형을 여러 각도에서 보여 줄 때 고릅니다. 같은 카메라를 두고 모형이나 조명만 바꿔 차이를 보여 줄 수 있습니다.',
-  risk:'교사 두 명이 한 장면을 동시에 꾸밀 계획이라면 공동 편집 기능이 필요합니다. 브라우저에서 함께 배치할 수 있는 PlayCanvas 편집기를 살펴봅니다.',
+  risk:'예전에 만든 재질 효과를 유지하려면 화면을 그리는 방식부터 고릅니다.교사 두 명이 한 장면을 동시에 꾸밀 계획이라면 공동 편집 기능이 필요합니다. 브라우저에서 함께 배치할 수 있는 PlayCanvas 편집기를 살펴봅니다.',
   essay:[
    ['기존 효과가 그리기 방식을 결정합니다','화면을 그리는 도구를 렌더러라고 합니다. 직접 만든 효과가 `ShaderMaterial`에 의존한다면 WebGLRenderer를 유지합니다. WebGPURenderer는 WebGPU를 쓸 수 없는 기기에서 WebGL 2로 전환할 수 있지만 그 재질을 지원하지 않습니다. 전환한 화면은 `forceWebGL`을 켜서 미리 확인합니다.'],
    ['금속 모형이 밝아졌다면 같은 각도로 비교합니다','r187에서 r188로 올리면 표준 재질에 주변광과 반구광의 반사가 더해집니다. 주변 풍경 그림이 없던 금속은 더 이상 검게만 나오지 않습니다. 반대로 풍경 그림과 이 조명을 보조광으로 함께 쓰던 장면이 밝아졌다면 모형을 고치기 전에 **보조광의 세기**부터 낮춥니다.'],
    ['화면 전체가 어두울 때는 색 변환부터 셉니다','화면에 맞게 색을 sRGB로 바꾸는 단계가 빠지면 어두워지고 두 번 거치면 밝아질 수 있습니다. 오래된 예제라면 `outputEncoding`이 `outputColorSpace`로 바뀌었는지 봅니다. r155 이전의 조명 방식을 쓰던 장면이라면 점광원의 세기도 다시 맞춥니다. 이제 점광원은 빛의 세기를 나타내는 칸델라 단위를 씁니다.']
   ],
-  prompt:'Three.js로 지층 모형을 열어 주십시오. 파일을 읽지 못하면 오류를 표시하고 카메라와 조명을 따로 시험할 수 있게 합니다. 같은 모형을 바꿔 끼우며 쓰지 않는 도형과 그림이 계속 쌓이지 않는지 확인해 주십시오.',
+  prompt:'Three.js로 지층 모형을 열어 주세요. 파일을 읽지 못하면 오류를 표시하고 카메라와 조명을 따로 시험할 수 있게 합니다. 같은 모형을 바꿔 끼우며 쓰지 않는 도형과 그림이 계속 쌓이지 않는지 확인해 주세요.',
   refs:[
    ['npm: three 배포 기록 (영어)','https://registry.npmjs.org/three'],
    ['Three.js: 버전을 올릴 때 달라지는 점 (영어)','https://github.com/mrdoob/three.js/wiki/Migration-Guide'],
@@ -453,14 +453,14 @@ export const body = {
   }
  },
  babylon:{
-  lead:'Babylon.js는 웹에서 입체 장면과 물리 실험을 만드는 엔진입니다. 공을 떨어뜨리려면 물리 계산을 맡을 도구를 장면에 연결합니다.',
+  lead:'Babylon.js는 웹에서 입체 장면과 물리 실험을 만드는 엔진입니다. 공을 떨어뜨리려면 물리 계산을 맡을 도구를 장면에 연결해요.',
   fit:'고정된 바닥에 공을 떨어뜨리고 장면 검사기로 물체를 살필 때 고릅니다. 실험값은 Babylon GUI로 화면에 표시할 수 있습니다.',
   risk:'교사들이 동시에 실험실을 꾸미려면 같은 장면을 함께 편집할 공간이 필요합니다. 이때는 PlayCanvas의 웹 편집기를 고릅니다.',
   essay:[
    ['공을 그리는 파일과 움직이는 파일을 구별합니다','Babylon.js에서 물리 계산을 연결하는 부품을 플러그인이라고 합니다. 실제로 계산을 맡는 **Havok은 별도 패키지**라서 엔진과 버전 번호가 다릅니다. 장면 검사기인 Inspector도 처음 열 때 외부 CDN에서 파일을 따로 받으므로, 외부 접속이 막힌 학교망이라면 앱에 직접 포함해 씁니다.'],
    ['측정은 getFps, 품질 조절은 SceneOptimizer입니다','공을 하나씩 늘리며 태블릿의 실제 그리기 속도를 잴 때는 `engine.getFps()`를 읽습니다. `SceneOptimizer`는 목표 속도인 초당 60장에 못 미치면 2000밀리초마다 화질을 단계적으로 낮추는 도구입니다. 실험 중 **화질이 자동으로 낮아지지 않게** 측정과 조절을 분리합니다.']
   ],
-  prompt:'Babylon.js로 낙하 실험을 구성해 주십시오. await HavokPhysics()로 Havok을 준비한 뒤 enablePhysics()로 중력을 켜고 바닥 질량은 0, 공은 1로 만듭니다. 공을 하나씩 늘리면서 engine.getFps()로 실제 그리기 속도를 화면에 표시해 주십시오.',
+  prompt:'Babylon.js로 낙하 실험을 구성해 주세요. await HavokPhysics()로 Havok을 준비한 뒤 enablePhysics()로 중력을 켜고 바닥 질량은 0, 공은 1로 만듭니다. 공을 하나씩 늘리면서 engine.getFps()로 실제 그리기 속도를 화면에 표시해 주세요.',
   refs:[
    ['npm: @babylonjs/core 배포 기록 (영어)','https://registry.npmjs.org/@babylonjs/core'],
    ['Babylon.js: 검사기 패키지 (영어)','https://raw.githubusercontent.com/BabylonJS/Babylon.js/9.40.0/packages/dev/inspector/README.md'],
@@ -474,14 +474,14 @@ export const body = {
   next:['three','playcanvas','reactthreefiber']
  },
  playcanvas:{
-  lead:'PlayCanvas는 입체 장면을 함께 꾸미는 웹 편집기와 3D 엔진을 제공합니다. 무료 요금제의 프로젝트는 다른 이용자에게도 보입니다.',
+  lead:'PlayCanvas는 입체 장면을 함께 꾸미는 웹 편집기와 3D 엔진입니다. 두 교사가 같은 실험실 장면에서 조명과 모형을 나눠 배치할 수 있어요.',
   fit:'두 교사가 같은 실험실에서 조명과 모형을 나눠 배치할 때 고릅니다. 공개해도 되는 수업용 모형으로 시작합니다.',
-  risk:'반 안에서만 볼 자료는 공개 프로젝트에 올리지 않습니다. 편집기를 거치지 않고 엔진을 직접 쓰거나 비공개 프로젝트를 지원하는 요금제를 검토합니다.',
+  risk:'무료 요금제의 프로젝트는 다른 이용자에게도 보입니다.반 안에서만 볼 자료는 공개 프로젝트에 올리지 않습니다. 편집기를 거치지 않고 엔진을 직접 쓰거나 비공개 프로젝트를 지원하는 요금제를 검토합니다.',
   essay:[
    ['볼 사람과 고칠 사람을 따로 정합니다','무료 요금제는 공개 프로젝트 수와 그 팀원 수에 제한이 없고 저장 공간은 1 GB입니다. 동료 한 명에게만 편집 권한을 주더라도 **공개 프로젝트는 모든 이용자가 볼 수 있습니다**. 비공개 프로젝트를 지원하는 Personal(월 15달러)과 Organization(좌석당 월 50달러)은 매달 자동 결제됩니다.'],
    ['상대가 고른 물체부터 살핍니다','동료가 조명을 고르면 물체 목록인 Hierarchy에서 그 항목 오른쪽에 작은 사각형이 나타납니다. 한 사람은 조명을 맡고 다른 사람은 모형을 움직입니다. 카메라는 그대로 두면 어느 쪽을 바꿨을 때 그림이 달라졌는지 비교할 수 있습니다.']
   ],
-  prompt:'PlayCanvas에서 공개 가능한 모형으로 실험대를 구성해 주십시오. 카메라를 고정하고 모형과 조명을 따로 고를 수 있게 합니다. 동료가 고른 조명을 목록에서 구별할 수 있는지 확인해 주십시오.',
+  prompt:'PlayCanvas에서 공개 가능한 모형으로 실험대를 구성해 주세요. 카메라를 고정하고 모형과 조명을 따로 고를 수 있게 합니다. 동료가 고른 조명을 목록에서 구별할 수 있는지 확인해 주세요.',
   refs:[
    ['npm: playcanvas 배포 기록 (영어)','https://registry.npmjs.org/playcanvas'],
    ['PlayCanvas: 편집기 요금 (영어)','https://playcanvas.com/plans'],
@@ -495,14 +495,14 @@ export const body = {
   next:['three','babylon','reactthreefiber']
  },
  reactthreefiber:{
-  lead:'React Three Fiber는 Three.js 모형을 React 화면의 한 부품으로 다룹니다. React 18에는 8판, 19에는 9판을 맞춥니다.',
+  lead:'React Three Fiber는 Three.js 모형을 React 화면의 한 부품으로 다루는 렌더러입니다. 행성 목록에서 고른 행성이 입체 모형에서도 함께 선택돼요.',
   fit:'행성 목록과 입체 모형에서 같은 행성을 선택하게 만들 때 씁니다. 선택한 이름은 React가 기억하고 공전은 모형 쪽에서 계산합니다.',
-  risk:'단순한 모형 뷰어 하나를 넣을 때는 기존 페이지가 React를 쓰는지 봅니다. React가 없는 페이지라면 Three.js로 카메라와 모형을 직접 배치합니다.',
+  risk:'React 18에는 8판, 19에는 9판을 맞춥니다.단순한 모형 뷰어 하나를 넣을 때는 기존 페이지가 React를 쓰는지 봅니다. React가 없는 페이지라면 Three.js로 카메라와 모형을 직접 배치합니다.',
   essay:[
    ['선택은 한 번, 공전은 매 순간입니다','행성을 고르면 이름과 설명이 함께 바뀌어야 하므로 선택 결과를 React 상태에 넣습니다. 반면 공전 각도를 바꿀 때마다 `setState`를 호출하면 React가 부품을 다시 그립니다. 화면을 그릴 때마다 실행되는 `useFrame`에서 행성의 위치만 직접 바꿉니다.'],
    ['멈춘 모형을 다시 그릴 때','행성을 골라 설명을 읽는 동안 모형이 멈춰 있다면 `frameloop`을 `demand`로 설정해 배터리를 아낄 수 있습니다. 이 모드에서 카메라를 직접 움직였다면 `invalidate()`로 다음 그림을 요청합니다. 공전처럼 계속 움직여야 하는 장면과 구분합니다.']
   ],
-  prompt:'행성 목록과 React Three Fiber 모형을 연결해 주십시오. 선택한 행성만 React 상태에 넣고 useFrame은 Canvas 안 부품에서 지난 시간에 맞춰 공전을 계산합니다. 행성을 바꿔도 이전 모형의 자원이 쌓이지 않는지 확인해 주십시오.',
+  prompt:'행성 목록과 React Three Fiber 모형을 연결해 주세요. 선택한 행성만 React 상태에 넣고 useFrame은 Canvas 안 부품에서 지난 시간에 맞춰 공전을 계산합니다. 행성을 바꿔도 이전 모형의 자원이 쌓이지 않는지 확인해 주세요.',
   refs:[
    ['npm: @react-three/fiber 배포 기록 (영어)','https://registry.npmjs.org/@react-three/fiber'],
    ['React Three Fiber: React 판 맞추기 (영어)','https://r3f.docs.pmnd.rs/getting-started/introduction'],
@@ -523,7 +523,7 @@ export const body = {
    ['그림과 소리를 넣고 다시 잽니다','Defold가 공개한 웹 다운로드 크기 0.83 MB는 1.13.0에서 기본 설정으로 내보낸 **빈 프로젝트**의 수치입니다. 압축 방식은 표와 각주의 설명이 다릅니다. 수업에 쓸 게임을 처음 여는 기기에서 전송량을 따로 잽니다. 서버가 사이트 격리를 지원하지 않으면 단일 스레드 방식인 wasm-web을 포함해 내보냅니다.'],
    ['학생 작품에도 저작권 고지를 넣습니다','엔진과 편집기는 무료이고 완성한 게임을 팔아도 엔진 로열티가 없습니다. 작품에는 Defold 라이선스와 저작권 고지를 넣습니다. 편집기나 엔진 자체는 고쳐서 판매할 수 없습니다.']
   ],
-  prompt:'Defold에서 적 세 명이 같은 Lua 스크립트를 쓰도록 만들어 주십시오. 웹 호환을 위해 Lua 5.1 문법만 쓰고 방패 상태는 전역이나 최상단 local이 아닌 각자의 self에 저장합니다. 한 명만 방패를 든 장면을 웹으로 내보내고 다른 두 명의 상태가 바뀌지 않는지 확인해 주십시오.',
+  prompt:'Defold에서 적 세 명이 같은 Lua 스크립트를 쓰도록 만들어 주세요. 웹 호환을 위해 Lua 5.1 문법만 쓰고 방패 상태는 전역이나 최상단 local이 아닌 각자의 self에 저장합니다. 한 명만 방패를 든 장면을 웹으로 내보내고 다른 두 명의 상태가 바뀌지 않는지 확인해 주세요.',
   refs:[
    ['Defold Foundation: 안정판 기록 (영어)','https://github.com/defold/defold/releases/tag/1.14.2'],
    ['Defold Foundation: 편집기 지원 환경과 사용료 (영어)','https://defold.com/faq/faq/'],
@@ -544,7 +544,7 @@ export const body = {
    ['창을 줄이고 맨 끝 카드를 눌러 봅니다','Web Mobile을 고르면 게임 화면이 기본적으로 브라우저 창을 채웁니다. Web Desktop은 내보낼 때 정한 해상도를 창 크기와 무관하게 유지합니다. WeChat 미니게임을 시험할 때는 Preferences > Native Develop에 WeChat DevTools 경로를 지정한 뒤 앱 식별자를 넣고 Build와 Play를 실행합니다.'],
    ['예제의 판과 계정·라이선스를 먼저 읽습니다','공식 다운로드 목록에서 확인한 편집기는 3.8.8이고 3.8.8 런타임 엔진은 MIT 라이선스여서 배포할 때 저작권과 허가 문구를 포함합니다. Cocos Dashboard를 열면 Cocos Developer Account 로그인 화면이 나타납니다. 2.x와 3.x는 API가 완전히 호환되지 않아 예제의 판을 맞춥니다. 공식 포럼 운영진은 앞으로 COCOS 4와 PinK에 개발을 집중한다고 밝혔으며 3.8 지원 종료일은 안내하지 않았습니다.']
   ],
-  prompt:'Cocos Creator 3.8.8에서 카드 짝 맞추기를 TypeScript로 만들어 주십시오. Web Mobile(창 채움)과 Web Desktop(해상도 고정)으로 각각 내보내 창 너비를 좁혔을 때 맨 오른쪽 카드가 맞춰지는지 잘리는지 비교해 주십시오.',
+  prompt:'Cocos Creator 3.8.8에서 카드 짝 맞추기를 TypeScript로 만들어 주세요. Web Mobile(창 채움)과 Web Desktop(해상도 고정)으로 각각 내보내 창 너비를 좁혔을 때 맨 오른쪽 카드가 맞춰지는지 잘리는지 비교해 주세요.',
   refs:[
    ['Cocos: 공식 다운로드와 출시 기록 (영어)','https://www.cocos.com/en/creator-download'],
    ['Cocos: 3.8 설명서와 판 호환성 (영어)','https://docs.cocos.com/creator/3.8/manual/en/'],
@@ -566,7 +566,7 @@ export const body = {
    ['글꼴을 바꾼 뒤 긴 진술을 살핍니다','한글이 보이더라도 긴 대사가 어색한 곳에서 끊길 수 있습니다. 띄어쓰기를 쓰는 한국어 대본이라면 gui.rpy에서 `define gui.language = "korean-with-spaces"`를 시험합니다. 같은 진술을 휴대폰에서 다시 읽으며 줄이 바뀌는 자리를 비교합니다.'],
    ['다시 열 때도 같은 파일을 받을 수 있습니다','실행기의 Web (Beta)에서 Build and Open in Browser를 누르면 제작 PC에 시험용 웹 서버가 열립니다. Ren’Py 웹 안내에 따르면 **파일 하나가 50 MB를 넘으면** 브라우저가 보관하지 않아 게임을 열 때마다 다시 받습니다. 두 번째에도 오래 걸리면 진술을 녹음한 파일부터 확인합니다.']
   ],
-  prompt:'Ren’Py에서 두 증인의 진술을 어떤 순서로 들을지 선택하는 대본을 만들어 주십시오. 단서를 읽었을 때만 마지막 질문을 고를 수 있게 하고 다시 조사하는 선택지는 항상 남깁니다. 경로별로 학생이 읽는 대사와 공통 대사를 구분해 주십시오.',
+  prompt:'Ren’Py에서 두 증인의 진술을 어떤 순서로 들을지 선택하는 대본을 만들어 주세요. 단서를 읽었을 때만 마지막 질문을 고를 수 있게 하고 다시 조사하는 선택지는 항상 남깁니다. 경로별로 학생이 읽는 대사와 공통 대사를 구분해 주세요.',
   refs:[
    ['Ren’Py: 정식 배포판 (영어)','https://www.renpy.org/release/8.6.2'],
    ['Ren’Py: 웹 빌드와 파일 다운로드 (영어)','https://www.renpy.org/doc/html/web.html'],
@@ -588,7 +588,7 @@ export const body = {
    ['웹에서 멈추지 않도록 루프를 바꿉니다','`pygbag`은 미리 준비된 웹용 Python과 pygame-ce로 게임을 실행합니다. 게임 루프가 브라우저에 제어를 돌려주지 않으면 탭이 멈출 수 있습니다. 진입 파일 이름을 `main.py`로 두고 루프를 `async def main()`으로 감싼 뒤, 매 프레임 끝에 **`await asyncio.sleep(0)`**을 넣어야 합니다. `asyncio.run(main())` 아래에는 종료 코드를 적지 않습니다. 그림과 글꼴은 프로젝트 폴더 안에 모으고 소리는 WAV나 MP3 대신 OGG 형식으로 바꿉니다.'],
    ['느린 컴퓨터에서도 같은 거리를 움직입니다','`clock.tick(60)`은 초당 프레임 수에 상한을 둡니다. 한 프레임에 1픽셀씩 움직이면 1초에 30장을 그린 컴퓨터에서는 30픽셀만 이동합니다. **`dt = clock.tick(60) / 1000`**으로 지난 프레임부터 흐른 시간을 초로 구합니다. 초당 30픽셀로 움직이는 캐릭터라면 매번 `30 * dt`만큼 좌표를 바꿉니다.']
   ],
-  prompt:'pygame-ce 2.5.8용 미로 게임을 maze/main.py에 만들어 주십시오. import asyncio를 넣고 pygame.init() 뒤 pygame.key.set_repeat()으로 반복 입력을 끕니다. async def main() 안에서 매 프레임 pygame.event.get()으로 이벤트를 읽고 pygame.QUIT를 만나면 종료합니다. 방향키의 pygame.KEYDOWN마다 다음 한 칸이 통로일 때만 이동합니다. 한글 안내문은 maze 폴더에 함께 둔 배포 가능한 한글 .ttf 파일을 pygame.font.Font로 불러와 그립니다. 화면을 그린 뒤 pygame.display.flip(), clock.tick(60), await asyncio.sleep(0)을 차례로 실행합니다. 파일은 asyncio.run(main())으로 끝냅니다. PC에서 실행한 뒤 python -m pygbag maze로 localhost:8000에서도 엽니다. 두 화면에서 한글이 보이고 키를 길게 눌러도 한 칸만 이동하며 벽 앞에서 멈추는지 확인합니다.',
+  prompt:'pygame-ce 2.5.8용 미로 게임을 maze/main.py에 만들어 주세요. import asyncio를 넣고 pygame.init() 뒤 pygame.key.set_repeat()으로 반복 입력을 끕니다. async def main() 안에서 매 프레임 pygame.event.get()으로 이벤트를 읽고 pygame.QUIT를 만나면 종료합니다. 방향키의 pygame.KEYDOWN마다 다음 한 칸이 통로일 때만 이동합니다. 한글 안내문은 maze 폴더에 함께 둔 배포 가능한 한글 .ttf 파일을 pygame.font.Font로 불러와 그립니다. 화면을 그린 뒤 pygame.display.flip(), clock.tick(60), await asyncio.sleep(0)을 차례로 실행합니다. 파일은 asyncio.run(main())으로 끝냅니다. PC에서 실행한 뒤 python -m pygbag maze로 localhost:8000에서도 엽니다. 두 화면에서 한글이 보이고 키를 길게 눌러도 한 칸만 이동하며 벽 앞에서 멈추는지 확인합니다.',
   refs:[
    ['pygame-community: pygame-ce 2.5.8 출시와 충돌 방지 (영어)','https://github.com/pygame-community/pygame-ce/releases/tag/2.5.8'],
    ['pygame-web: 웹에서 종료 코드가 실행되는 순서 (영어)','https://github.com/pygame-web/pygbag/blob/main/README.md'],
@@ -625,7 +625,7 @@ export const body = {
    ['이야기 형식은 시작 전에 하나를 정합니다','Twine은 장면 카드를 엮는 편집기이고, 실제 브라우저에서 글, 조건문, 변수를 실행하는 엔진은 **Story Format**입니다. 내장 형식은 Harlowe, Chapbook, SugarCube, Snowman 네 가지입니다. 문법과 화면 방식이 서로 크게 달라 도중에 형식을 바꾸면 코드를 다시 고치는 데 시간이 많이 듭니다. Story Formats에서 기본 형식을 바꿔도 이미 만든 이야기에는 적용되지 않고 새 이야기부터 바뀝니다.'],
    ['발행 파일은 그 자체로 편집 가능한 원본입니다','Build > Publish to File로 내보낸 HTML을 브라우저에서 열어 이야기를 진행할 수 있습니다. Twine에서 **Library > Import**로 다시 편집할 수 있으므로 숨겨야 할 정답이나 비밀값은 넣지 않습니다. 파일 이름을 바꿔도 브라우저에 뜨는 이야기 제목은 Twine 안의 원래 제목을 따릅니다. 평문으로 편집하려면 `Export as Twee`로 `.twee` 파일을 내보냅니다.']
   ],
-  prompt:'Twine에서 Harlowe로 실행할 역사 이야기의 Twee 초안을 써 주십시오. 첫 장면에서 점수를 0으로 놓고 선택지 세 개에 각각 1점, 0점, -1점을 줍니다. 양수일 때와 나머지 경우의 결말을 나누고 다른 형식의 문법을 섞지 마십시오. 가져온 뒤 형식과 결말을 확인하는 절차도 적어 주십시오.',
+  prompt:'Twine에서 Harlowe로 실행할 역사 이야기의 Twee 초안을 써 주세요. 첫 장면에서 점수를 0으로 놓고 선택지 세 개에 각각 1점, 0점, -1점을 줍니다. 양수일 때와 나머지 경우의 결말을 나누고 다른 형식의 문법을 섞지 말아 주세요. 가져온 뒤 형식과 결말을 확인하는 절차도 적어 주세요.',
   refs:[
    ['IFTF: Twine 2.12.1 릴리스 노트 (영어)','https://twinery.org/reference/en/release-notes/2-12.html'],
    ['IFTF: 앱 버전과 브라우저 버전 설치 안내 (영어)','https://twinery.org/reference/en/getting-started/installing.html'],
@@ -639,9 +639,9 @@ export const body = {
   next:['renpy','itch','githubpages']
  },
  arcade:{
-  lead:'Phaser 4.3.0 안에서 축에 고정된 직사각형과 원으로 충돌을 계산하는 물리 엔진입니다. 그림을 돌려도 직사각형 충돌 상자는 회전하지 않습니다.',
+  lead:'Arcade Physics는 Phaser 4.3.0 안에서 축에 고정된 직사각형과 원으로 충돌을 계산하는 물리 엔진입니다. 발판 점프나 슈팅 게임에서 캐릭터와 타일의 충돌을 가볍게 처리해요.',
   fit:'발판 점프나 슈팅처럼 충돌 범위를 직사각형과 원으로 정할 수 있는 2D 게임에 맞습니다. 타일맵에서는 부딪힐 타일을 표시하고 캐릭터와 타일 레이어 사이에 충돌을 등록합니다.',
-  risk:'상자가 기울어 무너지거나 경사로를 굴러 내려가야 하면 Matter Physics로 옮깁니다. 빠른 공이 움직이는 장애물에 닿는지 이동 경로까지 검사하려면 Rapier를 봅니다.',
+  risk:'그림을 돌려도 직사각형 충돌 상자는 회전하지 않습니다.상자가 기울어 무너지거나 경사로를 굴러 내려가야 하면 Matter Physics로 옮깁니다. 빠른 공이 움직이는 장애물에 닿는지 이동 경로까지 검사하려면 Rapier를 봅니다.',
   howto:{
    steps:[
     ['Arcade 설정과 디버그 외곽선을 켭니다','`physics.default`를 `\'arcade\'`로 정합니다. **`physics.arcade`** 안에 `gravity: { y: 900 }`, `fixedStep: true`, `fps: 60`, `debug: true`를 넣습니다.'],
@@ -663,7 +663,7 @@ export const body = {
    ['고정 간격과 시간 배율을 맞춥니다','Phaser 4.3.0의 기본 설정은 `fixedStep: true`, `fps: 60`, `timeScale: 1`입니다. 한 물리 단계를 1/60초로 고정하므로 초당 120장을 그리는 화면에서는 일부 프레임에만 움직여 화면이 떨릴 수 있습니다. 이때는 `fps`를 화면에 맞춰 올리거나 `fixedStep: false`로 바꿉니다. 다만 `fixedStep: false`로 두면 **`fps`와 `timeScale`이 모두 무시**됩니다. `timeScale`은 2.0이 절반 속도이고 0.5가 두 배 속도이므로 반대로 넣지 않도록 주의합니다.'],
    ['움직이는 캐릭터와 고정 가시의 크기를 따로 맞춥니다','움직이는 캐릭터는 `body.setSize()`와 `body.setOffset()`에 **원본 그림의 픽셀 수**를 넣습니다. `setSize()`는 기본적으로 줄인 상자를 그림 가운데에 둡니다. 반면 고정 가시는 그림을 확대하고 `refreshBody()`를 부르면 충돌 상자가 그림 전체를 덮습니다. 투명 여백까지 제외하려면 그다음에 화면에 표시된 크기를 기준으로 상자를 줄입니다.']
   ],
-  prompt:'Phaser 4.3.0으로 발판 점프 게임을 만들어 주십시오. physics.default는 \'arcade\'로 정합니다. physics.arcade에 gravity: { y: 900 }, fixedStep: true, fps: 60, debug: true를 넣습니다. 정적 발판은 setDisplaySize 직후 refreshBody()를 부릅니다. 왕복 발판은 this.physics.add.image로 만들고 setImmovable(true).setDirectControl()을 적용합니다. 왕복 발판의 body.setAllowGravity(false)를 호출하고 트윈으로 좌우로 옮깁니다. 플레이어와 두 발판에는 collider를, 동전에는 overlap을 등록합니다. 점프 키를 새로 누르고 player.body.blocked.down이 참일 때만 점프합니다. player.body.setMaxVelocityY(600)으로 세로 속도를 제한합니다. D 키로 debugGraphic을 켜고 끄면서 양끝 착지와 왕복 발판 탑승을 확인합니다. 10회 낙하해도 발판을 통과하지 않고 공중에서 동전과 겹쳐도 재점프가 안 되는지 확인합니다.',
+  prompt:'Phaser 4.3.0으로 발판 점프 게임을 만들어 주세요. physics.default는 \'arcade\'로 정합니다. physics.arcade에 gravity: { y: 900 }, fixedStep: true, fps: 60, debug: true를 넣습니다. 정적 발판은 setDisplaySize 직후 refreshBody()를 부릅니다. 왕복 발판은 this.physics.add.image로 만들고 setImmovable(true).setDirectControl()을 적용합니다. 왕복 발판의 body.setAllowGravity(false)를 호출하고 트윈으로 좌우로 옮깁니다. 플레이어와 두 발판에는 collider를, 동전에는 overlap을 등록합니다. 점프 키를 새로 누르고 player.body.blocked.down이 참일 때만 점프합니다. player.body.setMaxVelocityY(600)으로 세로 속도를 제한합니다. D 키로 debugGraphic을 켜고 끄면서 양끝 착지와 왕복 발판 탑승을 확인합니다. 10회 낙하해도 발판을 통과하지 않고 공중에서 동전과 겹쳐도 재점프가 안 되는지 확인합니다.',
   refs:[
    ['Phaser: Arcade Physics 공식 안내서 (영어)','https://phaser.io/oss/docs/phaser/concepts/physics/arcade'],
    ['Phaser: Arcade와 Matter 선택 기준 (영어)','https://phaser.io/oss/docs/phaser/concepts/physics'],
@@ -677,15 +677,15 @@ export const body = {
   next:['phaser','matter','jump']
  },
  matter:{
-  lead:'JavaScript로 무게와 회전, 관절이 있는 2D 강체를 계산합니다. 연속 충돌 검출이 없어 빠른 공이 얇은 벽을 뚫는지 먼저 확인합니다.',
+  lead:'Matter.js는 JavaScript로 무게와 회전, 관절이 있는 2D 강체를 계산하는 물리 엔진입니다. 상자를 쌓아 무너뜨리거나 투석기를 쏘는 실험을 브라우저에서 실행해요.',
   fit:'상자를 쌓아 무너뜨리거나 경사로와 투석기, 다리 균형 실험을 브라우저에서 실행할 때 고릅니다. JavaScript로 작성돼 별도 WebAssembly 초기화가 필요 없습니다.',
-  risk:'회전하지 않는 발판 점프나 타일맵 충돌만 필요하다면 Phaser Arcade Physics가 더 가볍습니다. 고속 투사체의 연속 충돌 검출이나 3D 물리가 필요하면 Rapier로 옮깁니다.',
+  risk:'연속 충돌 검출이 없어 빠른 공이 얇은 벽을 뚫는지 먼저 확인합니다.회전하지 않는 발판 점프나 타일맵 충돌만 필요하다면 Phaser Arcade Physics가 더 가볍습니다. 고속 투사체의 연속 충돌 검출이나 3D 물리가 필요하면 Rapier로 옮깁니다.',
   essay:[
    ['수업 예제에서 어떤 판을 쓰는지 확인합니다','독립 라이브러리의 정식 판은 2024년 6월 23일에 나온 **0.20.0**입니다. Phaser에도 Matter 0.20.0이 들어 있지만 장면에서는 `this.matter`로 불러옵니다. 여러 부품을 합친 상자가 불안정하다면 예제가 쓰는 판을 확인합니다. 이 문제를 다룬 수정은 2026년 9월 24일 개발 브랜치에 들어갔으므로 앞서 나온 0.20.0에는 포함되지 않았습니다.'],
    ['초당 이동 거리를 60으로 나눕니다','`Body.setVelocity`에 넣는 속도는 **1/60초당 픽셀 수**입니다. 초당 200픽셀로 출발시킨다면 가로 속도에 `200 / 60`을 넣습니다. 200을 그대로 넣으면 초기 속도가 목표의 60배가 됩니다. 물리 계산을 더 자주 해도 이 기준은 같습니다.'],
    ['화면과 물리 계산 횟수를 구분합니다','빠른 공이 프레임 사이에 벽을 지나쳐 버리면 충돌을 놓칠 수 있습니다. `Runner`의 `delta`를 `1000 / 120`밀리초로 설정하면 **1/120초씩** 나눠 계산합니다. 화면을 초당 60장 그릴 때는 평균 두 번, 120장 그릴 때는 평균 한 번씩 계산하는 셈입니다. 실행기가 갱신하는 동안 그림을 그리는 코드에서 `Engine.update`를 또 부르면 게임이 빨라집니다.']
   ],
-  prompt:'Matter.js 0.20.0으로 상자 3개를 공으로 쓰러뜨리는 게임을 만들어 주십시오. Runner.create({ delta: 1000 / 120 })로 실행기를 하나 만듭니다. Runner.run(runner, engine)은 처음에 한 번만 부르고 Engine.update를 따로 부르지 않습니다. 실험값으로 외벽 두께는 40픽셀, 공의 초기 가로 속도는 1/60초당 15픽셀로 정합니다. 다시 시작할 때는 중력을 복원하고 기존 상자와 공을 빼고 처음 위치에 정지 상태로 새로 만듭니다. 시험 모드에서는 상자를 치우고 중력을 끈 뒤 가까운 벽을 향해 수평으로 쏩니다. 공과 벽의 collisionStart를 기록합니다. 출발점을 바꿔 10번 쏘고 매번 벽에 닿되 통과하지 않는지 확인합니다. 다시 시작한 뒤 발사 전에 탭을 5초 떠났다가 돌아와도 탑이 서 있는지 봅니다.',
+  prompt:'Matter.js 0.20.0으로 상자 3개를 공으로 쓰러뜨리는 게임을 만들어 주세요. Runner.create({ delta: 1000 / 120 })로 실행기를 하나 만듭니다. Runner.run(runner, engine)은 처음에 한 번만 부르고 Engine.update를 따로 부르지 않습니다. 실험값으로 외벽 두께는 40픽셀, 공의 초기 가로 속도는 1/60초당 15픽셀로 정합니다. 다시 시작할 때는 중력을 복원하고 기존 상자와 공을 빼고 처음 위치에 정지 상태로 새로 만듭니다. 시험 모드에서는 상자를 치우고 중력을 끈 뒤 가까운 벽을 향해 수평으로 쏩니다. 공과 벽의 collisionStart를 기록합니다. 출발점을 바꿔 10번 쏘고 매번 벽에 닿되 통과하지 않는지 확인합니다. 다시 시작한 뒤 발사 전에 탭을 5초 떠났다가 돌아와도 탑이 서 있는지 봅니다.',
   refs:[
    ['Matter.js: 0.20.0 변경 기록 (영어)','https://github.com/liabru/matter-js/blob/0.20.0/CHANGELOG.md'],
    ['Matter.js: PR #1357 오목·복합 물체 안정성 수정 (영어)','https://github.com/liabru/matter-js/pull/1357'],
@@ -699,14 +699,14 @@ export const body = {
   next:['rapier','arcade','box2d']
  },
  box2d:{
-  lead:'Box2D는 평면에서 물체의 충돌과 관절 움직임을 계산합니다. 3.x 원본은 C17로 작성돼 브라우저 수업에는 웹용 구현을 따로 고릅니다.',
+  lead:'Box2D는 평면에서 물체의 충돌과 관절 움직임을 계산하는 물리 엔진입니다. 진자의 회전축이나 관절 움직임은 Box2D가 계산하고 화면은 직접 그려요.',
   fit:'C17 라이브러리를 직접 연결해 2D 게임을 만들 때 고릅니다. 진자의 회전축이나 관절의 움직임을 계산하고 화면은 직접 그리는 실험에 맞습니다.',
-  risk:'웹에서 공식 JavaScript 패키지로 2D나 3D 물리를 붙이려면 Rapier를 검토합니다. Box2D 자체는 화면을 그리지 않으므로 계산한 위치를 그림에 직접 반영합니다.',
+  risk:'3.x 원본은 C17로 작성돼 브라우저 수업에는 웹용 구현을 따로 고릅니다.웹에서 공식 JavaScript 패키지로 2D나 3D 물리를 붙이려면 Rapier를 검토합니다. Box2D 자체는 화면을 그리지 않으므로 계산한 위치를 그림에 직접 반영합니다.',
   essay:[
    ['예제의 판과 언어를 먼저 확인합니다','Box2D 3.0은 C++에서 **C17**로 바뀌었습니다. 2.4 예제처럼 생성자를 부르지 않고 `b2CreateWorld`에서 받은 식별자로 월드를 다룹니다. 2026년 10월 19일에 나온 3.2.0은 관절 정의가 바뀌고 마우스 관절도 빠졌습니다. 진자 예제를 요청할 때는 3.x라고만 적지 말고 설치한 판까지 지정합니다.'],
    ['웹용 패키지의 판은 원본과 구분합니다','브라우저에서 원본을 웹용으로 옮긴 `box2d3-wasm`을 쓴다면 패키지 판을 따로 확인합니다. 예를 들어 7.0.1은 Box2D 3.3을 개발하던 중의 코드를 바탕으로 만들었습니다. 교차 출처 격리 헤더가 없는 학교 사이트에서는 기본 설정으로도 **`compat`**가 선택됩니다. WebAssembly 없이 실험하려면 JavaScript로 다시 작성한 Planck.js를 고릅니다.']
   ],
-  prompt:'브라우저에서 Planck.js로 경사면 실험을 만들어 주십시오. 100픽셀을 1미터로 정하고 한 변이 1미터인 상자를 new Box(0.5, 0.5)로 만듭니다. 상자와 경사면의 마찰은 0으로 두고 질량과 중력은 고정합니다. 경사 각도를 바꿀 때마다 상자 밑면을 경사면과 나란히 놓고 같은 지점에서 정지 상태로 출발시킵니다. world.step(1 / 60)을 60번 호출한 뒤 경사면을 따라 내려간 거리를 표시합니다. 15도와 30도 중 30도에서 더 멀리 가는지 확인합니다.',
+  prompt:'브라우저에서 Planck.js로 경사면 실험을 만들어 주세요. 100픽셀을 1미터로 정하고 한 변이 1미터인 상자를 new Box(0.5, 0.5)로 만듭니다. 상자와 경사면의 마찰은 0으로 두고 질량과 중력은 고정합니다. 경사 각도를 바꿀 때마다 상자 밑면을 경사면과 나란히 놓고 같은 지점에서 정지 상태로 출발시킵니다. world.step(1 / 60)을 60번 호출한 뒤 경사면을 따라 내려간 거리를 표시합니다. 15도와 30도 중 30도에서 더 멀리 가는지 확인합니다.',
   refs:[
    ['Box2D: v3.2.0 출시 기록 (영어)','https://github.com/erincatto/box2d/releases/tag/v3.2.0'],
    ['Box2D: v3.2.0 공식 README (영어)','https://github.com/erincatto/box2d/blob/v3.2.0/README.md'],
@@ -720,15 +720,15 @@ export const body = {
   next:['arcade','matter','joint']
  },
  rapier:{
-  lead:'Rust 기반 2D·3D 물리 엔진을 WebAssembly로 브라우저에서 실행합니다. 차원별 패키지를 고르고 비동기 초기화를 마쳐야 씁니다.',
+  lead:'Rapier는 WebAssembly로 브라우저에서 실행하는 Rust 기반 2D·3D 물리 엔진입니다. Three.js 장면에서 물체의 충돌과 센서 진입을 구분해 기록해요.',
   fit:'Three.js 같은 웹 3D 장면에서 물체의 충돌과 센서 진입을 구분해 기록할 때 고릅니다. 2D에서도 빠른 공의 이동 경로까지 검사할 때 맞습니다.',
-  risk:'WASM 초기화나 미터 단위 환산 없이 순수 JavaScript로 2D 상자 쌓기만 할 때는 Matter.js가 단순합니다. Phaser 2D 발판 점프는 Arcade Physics가 가볍습니다.',
+  risk:'차원별 패키지를 고르고 비동기 초기화를 마쳐야 씁니다.WASM 초기화나 미터 단위 환산 없이 순수 JavaScript로 2D 상자 쌓기만 할 때는 Matter.js가 단순합니다. Phaser 2D 발판 점프는 Arcade Physics가 가볍습니다.',
   essay:[
    ['차원별 패키지와 WASM 초기화 방식을 먼저 정합니다','npm에 2026년 9월 25일 올라온 JavaScript 패키지는 **0.21.0**입니다. 2D용은 `@dimforge/rapier2d`, 3D용은 `@dimforge/rapier3d`입니다. WebAssembly(WASM)를 불러올 수 있는 환경이라면 공식 예제처럼 동적 `import()`가 끝난 뒤 시작합니다. WASM을 별도로 불러오기 어렵다면 모듈을 내장한 `-compat` 패키지를 고릅니다. 이때는 `await RAPIER.init()`을 끝낸 뒤 물리 계산 공간인 `World`를 만듭니다. 그림은 Three.js나 캔버스에 직접 그립니다.'],
    ['결정론은 초기값과 생성 순서까지 맞춰야 합니다','기기마다 똑같은 결과를 얻으려면 같은 Rapier 판과 같은 초기 매개변수를 써야 합니다. 강체와 충돌체, 관절도 **정확히 같은 순서로 넣고 빼야** 합니다. 초기 좌표나 각도를 `Math.sin`이나 `Math.cos`로 계산하면 브라우저·CPU마다 미세하게 갈려 결정론이 깨질 수 있습니다. 같은 단계 수 뒤 `world.takeSnapshot()`의 바이트 배열을 비교합니다. 공식 빌드 스크립트는 `enhanced-determinism` 옵션을 켠 `-deterministic` 패키지를 따로 만듭니다. 기기 간 비트 단위 일치가 필요하면 이 패키지도 함께 시험합니다.'],
    ['빠른 공은 부딪힐 상대에 따라 설정합니다','한 번의 계산 사이에 빠른 공이 벽을 지나치는 일을 줄이려면 이동 경로까지 검사합니다. 이를 **연속 충돌 검출(CCD)**이라고 합니다. 기본 설정에서 빠른 동적 공과 고정 벽 사이에는 이 검사가 자동으로 적용됩니다. 움직이는 방패까지 검사하려면 공을 만들 때 `RigidBodyDesc`에 `setCcdEnabled(true)`를 지정합니다. 이미 만든 공에는 `enableCcd(true)`를 씁니다. 둘 다 빠르면 서로 지나칠 수 있으므로 실제 최고 속도로 마주 오게 해 봅니다.']
   ],
-  prompt:'@dimforge/rapier3d-compat 0.21.0과 Three.js로 주사위 30개의 도착을 세는 실험을 만들어 주십시오. 로딩 안내를 띄우고 await RAPIER.init()이 끝난 뒤 World를 만듭니다. 주사위마다 한 변이 1인 BoxGeometry와 ColliderDesc.cuboid(0.5, 0.5, 0.5)를 하나씩 연결합니다. 단단한 바닥 위에 모든 주사위가 통과할 별도 감지 영역을 두고 setSensor(true)를 적용합니다. 센서에 setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)를 적용합니다. 주사위를 서로 겹치지 않게 벌려 감지 영역 위에서 떨어뜨립니다. new RAPIER.EventQueue(true)로 큐를 하나 만듭니다. 매번 world.step(eventQueue) 직후 eventQueue.drainCollisionEvents로 읽습니다. started가 참이고 두 식별자 중 하나가 센서일 때만 다른 쪽 주사위 식별자를 Set에 넣습니다. world.debugRender()로 충돌선을 표시합니다. 30개가 모두 도착한 뒤 같은 주사위를 다시 떨어뜨려도 합계가 30인지 확인합니다.',
+  prompt:'@dimforge/rapier3d-compat 0.21.0과 Three.js로 주사위 30개의 도착을 세는 실험을 만들어 주세요. 로딩 안내를 띄우고 await RAPIER.init()이 끝난 뒤 World를 만듭니다. 주사위마다 한 변이 1인 BoxGeometry와 ColliderDesc.cuboid(0.5, 0.5, 0.5)를 하나씩 연결합니다. 단단한 바닥 위에 모든 주사위가 통과할 별도 감지 영역을 두고 setSensor(true)를 적용합니다. 센서에 setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)를 적용합니다. 주사위를 서로 겹치지 않게 벌려 감지 영역 위에서 떨어뜨립니다. new RAPIER.EventQueue(true)로 큐를 하나 만듭니다. 매번 world.step(eventQueue) 직후 eventQueue.drainCollisionEvents로 읽습니다. started가 참이고 두 식별자 중 하나가 센서일 때만 다른 쪽 주사위 식별자를 Set에 넣습니다. world.debugRender()로 충돌선을 표시합니다. 30개가 모두 도착한 뒤 같은 주사위를 다시 떨어뜨려도 합계가 30인지 확인합니다.',
   refs:[
    ['npm: Rapier 3D 호환 패키지 배포 기록 (영어)','https://registry.npmjs.org/@dimforge/rapier3d-compat'],
    ['Rapier: JavaScript 0.21 시작과 compat 초기화 (영어)','https://rapier.rs/docs/user_guides/javascript/getting_started_js/'],
@@ -909,9 +909,9 @@ export const extras = {
    cases:[
     {
      label:'피하기 게임',
-     bad:'초등학생이 엔트리로 할 수 있는 피하기 게임 블록 코드를 짜 주십시오.',
+     bad:'초등학생이 엔트리로 할 수 있는 피하기 게임 블록 코드를 짜 주세요.',
      bugs:['기본형과 교과형의 블록 이름이 다를 수 있습니다.','y가 -135와 같을 때만 지우면 경계를 넘은 별이 남습니다.'],
-     good:'엔트리 기본형 별 피하기 게임을 오브젝트별 블록 순서로 적어 주십시오. 별 복제본을 x -240~240, y 135에서 하나씩 만들고 아래로 움직인 뒤 y가 -135 이하이면 이 복제본 삭제하기를 실행합니다. 한 번에 4씩 내려가서 경곗값을 건너뛰는 경우도 확인해 주십시오.',
+     good:'엔트리 기본형 별 피하기 게임을 오브젝트별 블록 순서로 적어 주세요. 별 복제본을 x -240~240, y 135에서 하나씩 만들고 아래로 움직인 뒤 y가 -135 이하이면 이 복제본 삭제하기를 실행합니다. 한 번에 4씩 내려가서 경곗값을 건너뛰는 경우도 확인해 주세요.',
      verify:['첫 별이 y -133에서 -137로 내려가도 삭제되는지 확인합니다.','뒤따라오는 별은 계속 떨어지는지 봅니다.'],
      whyTitle:'경계를 지나친 별도 지웁니다',
      whyBody:'실행 화면의 아래쪽 경계는 **y -135**입니다. 모든 복제본 삭제하기를 쓰면 아직 내려오는 별까지 지워집니다.'
@@ -920,7 +920,7 @@ export const extras = {
      label:'엔트리파이썬',
      bad:'엔트리 작품을 파이썬 코드로 바꿔서 수업에 쓰고 싶습니다.',
      bugs:['일반 파이썬 예제만 받으면 엔트리의 어떤 블록에 대응하는지 알 수 없습니다.'],
-     good:'엔트리파이썬에서 점수가 10 이상이면 다음 장면으로 한 번만 넘어가게 해 주십시오. 외부 패키지를 빼고, 입력소로 끌어 놓을 블록과 대응 코드를 순서대로 적어 주십시오.',
+     good:'엔트리파이썬에서 점수가 10 이상이면 다음 장면으로 한 번만 넘어가게 해 주세요. 외부 패키지를 빼고, 입력소로 끌어 놓을 블록과 대응 코드를 순서대로 적어 주세요.',
      verify:['입력소에 블록을 끌어 놓았을 때 나오는 코드와 비교합니다.','점수가 10보다 작을 때 장면이 그대로이고 10에 이르면 한 번만 바뀌는지 봅니다.'],
      whyTitle:'입력소에서 대응 코드를 확인합니다',
      whyBody:'엔트리파이썬에서는 꾸러미의 블록을 텍스트 입력소로 끌어 놓을 수 있습니다.'
@@ -980,18 +980,18 @@ export const extras = {
    cases:[
     {
      label:'학급 퀴즈',
-     bad:'스크래치로 우리 반 30명이 실시간으로 점수를 겨루는 퀴즈 게임 블록을 짜 주십시오.',
+     bad:'스크래치로 우리 반 30명이 실시간으로 점수를 겨루는 퀴즈 게임 블록을 짜 주세요.',
      bugs:['프로젝트당 클라우드 변수는 10개라 30명에게 하나씩 줄 수 없습니다.','클라우드 데이터는 작품을 여는 사람이 볼 수 있습니다.'],
-     good:'30명이 각자 기기에서 풀 Scratch 퀴즈 블록을 설계해 주십시오. 이름과 클라우드 변수는 쓰지 않고 일반 변수로 정답마다 1점씩 더합니다. 다시 시작할 때 점수를 0으로 만들고 오프라인 시험 순서를 적어 주십시오.',
+     good:'30명이 각자 기기에서 풀 Scratch 퀴즈 블록을 설계해 주세요. 이름과 클라우드 변수는 쓰지 않고 일반 변수로 정답마다 1점씩 더합니다. 다시 시작할 때 점수를 0으로 만들고 오프라인 시험 순서를 적어 주세요.',
      verify:['인터넷 없이 정답 두 개와 오답 한 개를 차례로 넣어 2점인지 봅니다.','다시 시작하면 0점인지 확인합니다.'],
      whyTitle:'개인 점수는 기기에만 둡니다',
      whyBody:'여럿이 동시에 풀 때도 기기마다 일반 변수를 쓰면 학생별 기록을 외부에 보내지 않고 채점할 수 있습니다.'
     },
     {
      label:'웹 배포 변환',
-     bad:'스크래치로 만든 게임을 HTML로 바꿔 학교 홈페이지에 바로 올려 주십시오.',
+     bad:'스크래치로 만든 게임을 HTML로 바꿔 학교 홈페이지에 바로 올려 주세요.',
      bugs:['Scratch에서 리믹스할 수 있어도 외부 배포까지 허용된다는 뜻은 아닙니다.','Scratch 계정에 의존한 점수판은 HTML 파일만으로 재현할 수 없습니다.'],
-     good:'Scratch 퀴즈를 TurboWarp Packager로 HTML로 바꾸기 전 점검표를 만들어 주십시오. 클라우드 점수와 사용자명 의존을 없애고, 그림과 소리마다 출처와 외부 배포 허락을 기록합니다. 권리가 불명확한 자료는 빼거나 직접 만든 자료로 교체하고 게시하지 마십시오.',
+     good:'Scratch 퀴즈를 TurboWarp Packager로 HTML로 바꾸기 전 점검표를 만들어 주세요. 클라우드 점수와 사용자명 의존을 없애고, 그림과 소리마다 출처와 외부 배포 허락을 기록합니다. 권리가 불명확한 자료는 빼거나 직접 만든 자료로 교체하고 게시하지 말아 주세요.',
      verify:['외부 배포 허락이 없는 그림이나 소리가 남지 않았는지 기록과 대조합니다.','인터넷 연결을 끊고 HTML을 열어 시작, 득점, 다시 시작이 되는지 봅니다.'],
      whyTitle:'파일 변환과 이용 허락을 구분합니다',
      whyBody:'변환 도구로는 원작자가 부여한 이용 권한을 바꿀 수 없습니다.'
@@ -1044,18 +1044,18 @@ export const extras = {
    cases:[
     {
      label:'Python 전환',
-     bad:'MakeCode Arcade 파이썬으로 2인용 달리기 게임을 짜 주십시오.',
+     bad:'MakeCode Arcade 파이썬으로 2인용 달리기 게임을 짜 주세요.',
      bugs:['f-string은 MakeCode Python에서 지원하지 않습니다.','블록으로 표현하기 어려운 코드를 직접 넣으면 블록으로 돌아갈 때 문제가 생길 수 있습니다.'],
-     good:'MakeCode Arcade에서 두 선수가 각자 방향키로 움직이는 달리기 게임을 설계해 주십시오. Controller의 멀티플레이 블록을 선수마다 하나씩 연결하고 Python으로 전환해 비교하는 순서를 적습니다. f-string과 외부 모듈은 빼고 Blocks로 돌아가 점검하는 방법도 적어 주십시오.',
+     good:'MakeCode Arcade에서 두 선수가 각자 방향키로 움직이는 달리기 게임을 설계해 주세요. Controller의 멀티플레이 블록을 선수마다 하나씩 연결하고 Python으로 전환해 비교하는 순서를 적습니다. f-string과 외부 모듈은 빼고 Blocks로 돌아가 점검하는 방법도 적어 주세요.',
      verify:['Blocks로 돌아왔을 때 두 선수의 조작 블록이 남아 있는지 봅니다.','Share에서 Host a multiplayer game을 선택해 두 사람이 서로 다른 선수를 움직이는지 봅니다.'],
      whyTitle:'표준 Python과 범위를 가릅니다',
      whyBody:'MakeCode Python은 **Static Python** 부분 집합입니다. 블록 대응 API로 범위를 좁혀야 블록과 텍스트를 오가며 수업할 수 있습니다.'
     },
     {
      label:'게임기 실행',
-     bad:'Meowbit 게임기에 넣을 탄막 게임을 만들어 주십시오.',
+     bad:'Meowbit 게임기에 넣을 탄막 게임을 만들어 주세요.',
      bugs:['탄알이 계속 쌓이면 오브젝트를 만들 메모리가 부족해질 수 있습니다.'],
-     good:'MakeCode Arcade에서 160×120 화면의 탄막 게임을 설계해 주십시오. 실행 중 이미지를 복제하지 말고 미리 그린 그림을 재사용합니다. 화면을 벗어난 탄알은 자동으로 지우고 발사 간격과 동시에 남는 탄알 수를 제한해 주십시오.',
+     good:'MakeCode Arcade에서 160×120 화면의 탄막 게임을 설계해 주세요. 실행 중 이미지를 복제하지 말고 미리 그린 그림을 재사용합니다. 화면을 벗어난 탄알은 자동으로 지우고 발사 간격과 동시에 남는 탄알 수를 제한해 주세요.',
      verify:['발사를 멈추면 마지막 탄알까지 사라지는지 확인합니다.','같은 게임기에서 발사를 반복해 021이 발생하지 않는지 봅니다.'],
      whyTitle:'게임기에서 같은 장면을 다시 시험합니다',
      whyBody:'브라우저에서 실행한 결과만으로 게임기의 남은 메모리를 판단할 수 없습니다.'
@@ -1114,18 +1114,18 @@ export const extras = {
    cases:[
     {
      label:'주운 동전',
-     bad:'동전을 주우면 점수를 올려 주십시오.',
+     bad:'동전을 주우면 점수를 올려 주세요.',
      bugs:['동전을 남겨 두면 한 자리에서 점수가 거듭 오를 수 있습니다.'],
-     good:'주인공과 동전이 닿으면 점수에 1을 더하고 닿은 동전만 지워 주십시오.',
+     good:'주인공과 동전이 닿으면 점수에 1을 더하고 닿은 동전만 지워 주세요.',
      verify:['떨어져 있는 동전 두 개 중 하나만 밟고 기다려 남은 동전과 점수를 확인합니다.'],
      whyTitle:'충돌로 대상을 좁힙니다',
      whyBody:'이벤트의 조건은 행동을 실행할 때와 행동을 적용할 물체를 함께 정합니다.'
     },
     {
      label:'놀라는 적',
-     bad:'적이 가까워지면 한 번만 놀라게 해 주십시오.',
+     bad:'적이 가까워지면 한 번만 놀라게 해 주세요.',
      bugs:['Trigger once를 쓰면 첫 적의 조건이 계속 참인 동안 새로 접근한 적은 반응하지 않을 수 있습니다.'],
-     good:'Trigger once 대신 적의 오브젝트 변수로 놀란 상태를 각자 기록하고 아직 놀라지 않은 적만 처음 다가왔을 때 놀라는 동작을 실행해 주십시오.',
+     good:'Trigger once 대신 적의 오브젝트 변수로 놀란 상태를 각자 기록하고 아직 놀라지 않은 적만 처음 다가왔을 때 놀라는 동작을 실행해 주세요.',
      verify:['한 적과 가까운 상태를 유지한 채 다른 적에게 다가갑니다.'],
      whyTitle:'적마다 오브젝트 변수가 필요합니다',
      whyBody:'적마다 오브젝트 변수를 두면 한쪽이 이미 주인공을 봤어도 다른 쪽은 처음 본 순간에 반응할 수 있습니다.'
@@ -1174,18 +1174,18 @@ export const extras = {
    cases:[
     {
      label:'만들기 실습',
-     bad:'회원 가입 없이 퍼즐을 만들게 해 주십시오.',
+     bad:'회원 가입 없이 퍼즐을 만들게 해 주세요.',
      bugs:['손님이 쓸 수 있는 이벤트 수를 넘길 수 있습니다.'],
-     good:'가입하지 않은 학생도 따라 하도록 상자 세 개를 모두 옮기면 문이 열리는 퍼즐을 설계해 주십시오. 이벤트는 25개, 레이어는 2개 이내로 구성합니다.',
+     good:'가입하지 않은 학생도 따라 하도록 상자 세 개를 모두 옮기면 문이 열리는 퍼즐을 설계해 주세요. 이벤트는 25개, 레이어는 2개 이내로 구성합니다.',
      verify:['이벤트 수를 세고 상자 하나를 빼면 문이 닫히는지 봅니다.'],
      whyTitle:'규칙의 개수를 먼저 정합니다',
      whyBody:'손님이 그대로 따라 할 수 있는 단위로 예제를 나눕니다.'
     },
     {
      label:'완성본 전달',
-     bad:'수업에 쓸 게임 파일을 보내 주십시오.',
+     bad:'수업에 쓸 게임 파일을 보내 주세요.',
      bugs:['학생이 ZIP을 풀고 시작 파일을 직접 누르면 file:/// 제약으로 게임이 멈출 수 있습니다.'],
-     good:'Web (HTML5)로 내보낸 ZIP을 풀고 폴더 구조를 유지해 웹 서버(HTTPS·HTTP)에 올리는 절차와, file:///로 직접 열지 말아야 하는 안내를 함께 적어 주십시오.',
+     good:'Web (HTML5)로 내보낸 ZIP을 풀고 폴더 구조를 유지해 웹 서버(HTTPS·HTTP)에 올리는 절차와, file:///로 직접 열지 말아야 하는 안내를 함께 적어 주세요.',
      verify:['업로드한 주소가 https:// 또는 http://로 시작하는지 보고 Network 탭에 404 응답이 없는지 확인합니다.'],
      whyTitle:'브라우저의 주소를 봅니다',
      whyBody:'편집기의 미리 보기와 내보낸 파일을 여는 방식은 다릅니다.'
@@ -1244,18 +1244,18 @@ export const extras = {
    cases:[
     {
      label:'맞는 효과',
-     bad:'Phaser로 캐릭터가 맞으면 하얗게 번쩍이고 주변이 빛나게 해 주십시오.',
+     bad:'Phaser로 캐릭터가 맞으면 하얗게 번쩍이고 주변이 빛나게 해 주세요.',
      bugs:['AI가 3판 방식으로 쓰면 빛나는 순간 **오류로 멈춥니다**.','WebGL을 쓰지 못하는 기기에서는 효과가 아예 보이지 않습니다.'],
-     good:'Phaser 4.3.0입니다. 어느 기기에서나 맞았다는 글자를 띄우고, WebGL일 때만 sprite.enableFilters() 다음에 filters.internal.addGlow를 씁니다. 연달아 맞아도 효과를 겹쳐 넣지 마십시오.',
+     good:'Phaser 4.3.0입니다. 어느 기기에서나 맞았다는 글자를 띄우고, WebGL일 때만 sprite.enableFilters() 다음에 filters.internal.addGlow를 씁니다. 연달아 맞아도 효과를 겹쳐 넣지 말아 주세요.',
      verify:['WEBGL과 CANVAS로 각각 시작해 둘 다 글자가 나타났다 사라집니다.','연달아 세 번 맞아도 빛이 점점 세지지 않습니다.'],
      whyTitle:'판 번호가 요청의 절반입니다',
      whyBody:'Phaser 공식 문서도 AI가 4판에서 돌지 않는 **3판 코드**를 제안할 수 있다고 알립니다. 판 번호와 쓰지 말아야 할 이름을 함께 적으면 옛 예제를 따라 쓰는 일을 줄일 수 있습니다.'
     },
     {
      label:'소리와 터치',
-     bad:'배경 음악과 효과음을 넣고 태블릿에서도 움직이고 점프하게 해 주십시오.',
+     bad:'배경 음악과 효과음을 넣고 태블릿에서도 움직이고 점프하게 해 주세요.',
      bugs:['이미 소리가 풀린 뒤에 풀리기를 기다리면 **음악이 끝내 나오지 않습니다**.','이동 버튼을 누른 채로는 점프가 되지 않습니다.'],
-     good:'시작 버튼은 한 번만 처리하고, 소리가 막혀 있으면 UNLOCKED에 once로 연결하고 아니면 바로 재생해 주십시오. activePointers는 2로 두고 손가락마다 누른 버튼을 기억해 주십시오.',
+     good:'시작 버튼은 한 번만 처리하고, 소리가 막혀 있으면 UNLOCKED에 once로 연결하고 아니면 바로 재생해 주세요. activePointers는 2로 두고 손가락마다 누른 버튼을 기억해 주세요.',
      verify:['다른 곳을 먼저 누른 경우와 바로 시작한 경우 모두 음악이 한 겹입니다.','이동을 누른 채 점프하고, 점프 손가락만 떼도 계속 움직입니다.'],
      whyTitle:'소리가 풀리는 순간은 한 번뿐입니다',
      whyBody:'학생이 시작 버튼보다 다른 곳을 먼저 누르면 그때 이미 소리가 풀립니다. **지금 막혀 있는지**를 먼저 물어야 두 경우를 모두 처리합니다. 휴대전화가 무음이면 소리가 안 날 수 있으므로 정답 여부는 화면에도 표시합니다.'
@@ -1688,18 +1688,18 @@ export const extras = {
    cases:[
     {
      label:'분기 문법',
-     bad:'Twine으로 역사 선택형 게임 코드를 써 주십시오.',
+     bad:'Twine으로 역사 선택형 게임 코드를 써 주세요.',
      bugs:['문법이 섞이거나 가져올 때 다른 형식이 지정되면 점수에 따라 결말이 갈리지 않을 수 있습니다.'],
-     good:'Twine에서 Harlowe로 실행할 역사 이야기의 Twee 초안을 써 주십시오. 첫 장면에서 점수를 0으로 놓고 선택지 세 개에 각각 1점, 0점, -1점을 줍니다. 양수일 때와 나머지 경우의 결말을 나누고 다른 형식의 문법을 섞지 마십시오.',
+     good:'Twine에서 Harlowe로 실행할 역사 이야기의 Twee 초안을 써 주세요. 첫 장면에서 점수를 0으로 놓고 선택지 세 개에 각각 1점, 0점, -1점을 줍니다. 양수일 때와 나머지 경우의 결말을 나누고 다른 형식의 문법을 섞지 말아 주세요.',
      verify:['Library > Import로 가져온 뒤 Story > Details에서 Harlowe인지 확인합니다.','Build > Test로 매번 처음부터 시작해 첫 선택과 나머지 두 선택이 다른 결말로 이어지는지 봅니다.'],
      whyTitle:'형식 이름이 문법을 결정합니다',
      whyBody:'Twine은 형식마다 변수와 조건 문법이 다릅니다. **Harlowe**처럼 형식 이름을 못 박아야 실행되는 코드를 받습니다.'
     },
     {
      label:'이미지 연결',
-     bad:'Twine 이야기에 배경 그림과 버튼 스타일을 예쁘게 넣어 주십시오.',
+     bad:'Twine 이야기에 배경 그림과 버튼 스타일을 예쁘게 넣어 주세요.',
      bugs:['기기 전용 경로는 다른 기기에서 깨질 수 있습니다.','그림을 본문에 직접 넣으면 브라우저 저장 공간을 차지합니다.'],
-     good:'발행 HTML 옆의 images 폴더에 있는 bg.png를 images/bg.png로 참조하는 Harlowe용 배경 CSS를 작성해 주십시오. 절대 경로나 Base64는 쓰지 말고 폴더를 옮겨 시험하는 절차도 적어 주십시오.',
+     good:'발행 HTML 옆의 images 폴더에 있는 bg.png를 images/bg.png로 참조하는 Harlowe용 배경 CSS를 작성해 주세요. 절대 경로나 Base64는 쓰지 말고 폴더를 옮겨 시험하는 절차도 적어 주세요.',
      verify:['발행 HTML과 images 폴더를 함께 다른 위치에 복사하고 HTML을 열어 배경이 보이는지 확인합니다.'],
      whyTitle:'외부 폴더와 함께 발행합니다',
      whyBody:'Twine은 미디어를 내장하지 않습니다. **상대 경로**로 묶어 폴더째 ZIP이나 웹 호스팅에 올려야 다른 기기에서도 그림이 나옵니다.'
@@ -1796,20 +1796,20 @@ export const extras = {
    cases:[
     {
      label:'빠른 공과 상자 쌓기',
-     bad:'Matter.js로 공을 빠르게 쏴서 상자 탑을 무너뜨리고 다시 시작하게 해 주십시오.',
+     bad:'Matter.js로 공을 빠르게 쏴서 상자 탑을 무너뜨리고 다시 시작하게 해 주세요.',
      bugs:['초당 200픽셀을 의도하고 속도에 200을 넣으면 **60배 빠르게** 출발합니다.','화면을 그릴 때마다 같은 횟수로 물리를 갱신하면 기기마다 게임 속도가 달라질 수 있습니다.'],
-     good:'Matter.js 0.20.0으로 상자 3개를 공으로 쓰러뜨리는 게임을 만들어 주십시오. Runner.create({ delta: 1000 / 120 })로 실행기를 하나 만듭니다. Runner.run(runner, engine)은 처음에 한 번만 부르고 Engine.update를 따로 부르지 않습니다. 실험값으로 외벽 두께는 40픽셀, 공의 초기 가로 속도는 1/60초당 15픽셀로 정합니다. 다시 시작할 때는 중력을 복원하고 기존 상자와 공을 빼고 처음 위치에 정지 상태로 새로 만듭니다. 시험 모드에서는 상자를 치우고 중력을 끈 뒤 가까운 벽을 향해 수평으로 쏩니다. 공과 벽의 collisionStart를 기록합니다.',
+     good:'Matter.js 0.20.0으로 상자 3개를 공으로 쓰러뜨리는 게임을 만들어 주세요. Runner.create({ delta: 1000 / 120 })로 실행기를 하나 만듭니다. Runner.run(runner, engine)은 처음에 한 번만 부르고 Engine.update를 따로 부르지 않습니다. 실험값으로 외벽 두께는 40픽셀, 공의 초기 가로 속도는 1/60초당 15픽셀로 정합니다. 다시 시작할 때는 중력을 복원하고 기존 상자와 공을 빼고 처음 위치에 정지 상태로 새로 만듭니다. 시험 모드에서는 상자를 치우고 중력을 끈 뒤 가까운 벽을 향해 수평으로 쏩니다. 공과 벽의 collisionStart를 기록합니다.',
      verify:['벽만 남기고 출발점을 바꿔 10번 쏩니다. 매번 벽과의 접촉이 기록되고 공이 벽 밖으로 나가지 않습니다.','다시 시작하면 공과 상자 3개가 제자리로 돌아오고 중력도 복원됩니다. 발사 전에 탭을 5초 떠났다가 돌아와도 탑이 서 있습니다.'],
-     whyTitle:'왜 한 화면에서 두 번씩 계산하라고 하지 않습니까?',
+     whyTitle:'왜 한 화면에서 두 번씩 계산하라고 하지 않을까요?',
      whyBody:'초당 60장을 그리면서 매번 1/60초씩 두 번 갱신하면 실제 1초 동안 게임은 2초 진행합니다. **`Runner`**가 경과 시간에 맞춰 계산 횟수를 정하게 합니다.'
     },
     {
      label:'위가 열린 바구니',
-     bad:'Matter.js의 Bodies.fromVertices로 위가 열린 바구니를 만들어 구슬 5개를 담아 주십시오.',
+     bad:'Matter.js의 Bodies.fromVertices로 위가 열린 바구니를 만들어 구슬 5개를 담아 주세요.',
      bugs:['오목한 윤곽 하나를 주고 분해 도구를 연결하지 않으면 **볼록 껍질**이 입구를 막습니다.','바닥과 양쪽 벽을 합친 뒤 각 부품도 따로 추가하면 충돌체가 겹칩니다.'],
-     good:'Matter.js 0.20.0으로 위가 열린 바구니를 만들어 주십시오. 바닥과 양쪽 벽을 직사각형 3개로 만들어 Body.create({ parts, isStatic: true })로 합칩니다. 바구니는 합친 물체만 월드에 추가합니다. 구슬 5개가 나란히 들어갈 폭을 확보하고 각 구슬을 입구 위에서 떨어뜨립니다. 충돌 외곽선을 켜고 끄는 버튼을 넣습니다.',
+     good:'Matter.js 0.20.0으로 위가 열린 바구니를 만들어 주세요. 바닥과 양쪽 벽을 직사각형 3개로 만들어 Body.create({ parts, isStatic: true })로 합칩니다. 바구니는 합친 물체만 월드에 추가합니다. 구슬 5개가 나란히 들어갈 폭을 확보하고 각 구슬을 입구 위에서 떨어뜨립니다. 충돌 외곽선을 켜고 끄는 버튼을 넣습니다.',
      verify:['충돌선을 켜면 바닥과 양쪽 벽만 보이고 위쪽 입구는 열려 있습니다.','입구 위에서 떨어뜨린 구슬 5개가 모두 안에 머뭅니다.'],
-     whyTitle:'오목 도형이 막힐 때 무엇부터 봅니까?',
+     whyTitle:'오목 도형이 막힐 때 무엇부터 볼까요?',
      whyBody:'오목한 꼭짓점 목록을 그대로 쓰려면 `Bodies.fromVertices` 호출 전에 `Common.setDecomp`로 분해 도구를 연결합니다. **직사각형 세 조각**으로 만들면 자동 분해 없이도 빈 곳을 남길 수 있습니다.'
     }
    ]

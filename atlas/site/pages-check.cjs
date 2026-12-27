@@ -574,7 +574,7 @@ const run = async (type, width, height, part) => {
     }
     if (!part || part === 'read') {
       if (width >= 600) {
-        await p.click('.cover a[href="/guide/#read/station"]')
+        await p.click('.px-hero-deck a[href="/guide/#read/station"]')
         await ready('read/station')
         await p.click('[data-do=live]')
         await p.waitForSelector('.trainview canvas:visible')
@@ -720,7 +720,11 @@ const runGuideAccessAndCore = async () => {
       await p3.waitForFunction(k => pathNow === k && location.hash === '#' + k && !document.querySelector('main.lost'), to)
     }
     await p3.goto(guideBase + '#topic/basics')
-    await p3.waitForFunction(() => pathNow === 'topic/basics' && document.querySelectorAll('.px-step-band').length === 6 && document.querySelectorAll('.px-triage-btn').length === 6)
+    await p3.waitForFunction(() => pathNow === 'topic/basics' && document.querySelectorAll('[data-q-node]').length === 6)
+    await p3.click('[data-q-view="library"]')
+    await p3.waitForFunction(() => document.querySelectorAll('.px-step-band').length === 6)
+    await p3.click('[data-q-view="help"]')
+    await p3.waitForFunction(() => document.querySelectorAll('.px-triage-btn').length === 6)
     await p3.locator('.px-triage-btn').nth(2).click()
     await p3.waitForFunction(() => document.querySelector('.px-triage-rx a')?.getAttribute('href') === '/guide/#read/request')
     await p3.goto(guideBase + '#read/request')
@@ -767,30 +771,46 @@ const runGuideAccessAndCore = async () => {
     assert.equal(scopeHits, 2, '로더 재시도 네트워크 재요청 실패: ' + scopeHits)
     await p3.unroute('**/entries/scope.js*')
 
-    // 분야 첫 화면 9개: 묶음 띠, 증상 고르기, 글마다 한 줄, 찾는 방법 전환이 모두 채워져 있어야 합니다.
+    // 분야 첫 화면 9개: v6 퀘스트 맵 + [전체 글] 185편 전량 노출 + [상황별 찾기/증상] + [핵심 용어] 전환 검증
     const topicIds = await p3.evaluate(() => DATA.cats.filter(c => c.subs.length).map(c => c.id))
     assert.equal(topicIds.length, 9, '분야 수')
+    const seenArticles = new Set()
     for (const width of [1440, 390]) {
       await p3.setViewportSize({ width, height: 900 })
       for (const id of topicIds) {
         await p3.goto(guideBase + '#topic/' + id)
-        await p3.waitForFunction(k => pathNow === 'topic/' + k && document.querySelector('.px-step-band'), id)
+        await p3.waitForFunction(k => pathNow === 'topic/' + k && document.querySelector('[data-quest-cat]') && document.querySelector('[data-q-view]'), id)
+        // 1) 기본 '내 여정' 퀘스트 맵 확인 (초기 가로 넘침 0 · 노드 존재)
+        await p3.click('[data-q-view="journey"]')
+        await p3.waitForFunction(() => document.querySelectorAll('[data-q-node]').length >= 5)
+        const jInfo = await p3.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, nodes: document.querySelectorAll('[data-q-node]').length, empty: /undefined|\[object/.test(document.querySelector('.category')?.innerText || '') }))
+        assert(jInfo.nodes >= 5 && !jInfo.empty && jInfo.over <= 1, '퀘스트 여정 ' + id + ' ' + width + ' ' + JSON.stringify(jInfo))
+
+        // 2) '전체 글' 보기: 185편 무손실 + 소분류 판단 문장 + 한 줄 요약
+        await p3.click('[data-q-view="library"]')
+        await p3.waitForFunction(() => document.querySelectorAll('.px-step-band').length >= 4)
         const shown = await p3.evaluate(k => {
           const c = cat(k), q = s => [...document.querySelectorAll('#main ' + s)]
+          const hashes = [...new Set(q('.px-step-band a[href*="#read/"]').map(a => a.hash.replace(/^#read\//, '')))]
           return {
-            bands: q('.px-step-band').length, subs: c.subs.length, links: new Set(q('.px-step-band a[href*="#read/"]').map(a => a.hash)).size, articles: members(k).length,
+            bands: q('.px-step-band').length, subs: c.subs.length, links: hashes.length, hashes, articles: members(k).length,
             guides: q('.px-step-gate').filter(e => e.textContent.trim().length > 20).length, facts: q('.px-row-fact').length, withFact: c.steps ? 0 : members(k).filter(o => o.fact).length,
-            symptoms: q('.px-triage-btn').length, lost: DATA.triage[k].filter(s => item(s.target)?.cat !== k || !s.cause || !s.action).length,
             services: !!q('.px-topic-checked').length === !!c.checked, over: document.documentElement.scrollWidth - innerWidth, empty: /undefined|\[object/.test(q('.category')[0].innerText)
           }
         }, id)
-        const label = id + ' ' + width + ' ' + JSON.stringify(shown)
+        if (width === 1440) for (const h of shown.hashes) seenArticles.add(h)
+        const label = id + ' ' + width + ' ' + JSON.stringify({ ...shown, hashes: undefined })
         assert.equal(shown.bands, shown.subs, '묶음 띠 수 ' + label)
         assert.equal(shown.links, shown.articles, '글 목록 누락 ' + label)
         assert.equal(shown.guides, shown.subs, '판단 문장 누락 ' + label)
         assert.equal(shown.facts, shown.withFact, '글 한 줄 요약 누락 ' + label)
-        assert(shown.symptoms === 6 && !shown.lost, '증상 고르기 ' + label)
         assert(shown.services && !shown.empty && shown.over <= 1, '확인일·빈 값·가로 넘침 ' + label)
+
+        // 3) '상황별 찾기 / 막힌 증상' 보기: 기존 증상 6개 + 찾는 방법 전환
+        await p3.click('[data-q-view="help"]')
+        await p3.waitForFunction(() => document.querySelectorAll('.px-triage-btn').length === 6)
+        const lostSym = await p3.evaluate(k => DATA.triage[k].filter(s => item(s.target)?.cat !== k || !s.cause || !s.action).length, id)
+        assert.equal(lostSym, 0, '증상 고르기 무결성 ' + label)
         const picks = p3.locator('.px-entry-tabs button')
         for (let i = 0; i < await picks.count(); i++) {
           await picks.nth(i).click()
@@ -804,18 +824,27 @@ const runGuideAccessAndCore = async () => {
         assert.equal(await p3.locator('.px-triage-rx a').getAttribute('href'), '/guide/#read/' + target, '증상에서 여는 글 ' + label)
       }
     }
+    assert.equal(seenArticles.size, 185, '9개 분야 전체 글 합계가 185편이 아닙니다: ' + seenArticles.size)
     await p3.setViewportSize({ width: 1440, height: 900 })
     // 상황별 추천은 상자 안에서 다른 상황으로 바꿔도 그 자리에서 바뀝니다.
     await p3.goto(guideBase + '#topic/engine')
-    await p3.waitForFunction(() => pathNow === 'topic/engine' && document.querySelectorAll('.px-entry .chooseTabs button').length >= 4)
+    await p3.waitForFunction(() => pathNow === 'topic/engine' && document.querySelector('[data-q-view="help"]'))
+    await p3.click('[data-q-view="help"]')
+    await p3.waitForFunction(() => document.querySelectorAll('.px-entry .chooseTabs button').length >= 4)
     await p3.locator('.px-entry .chooseTabs button').nth(1).click()
     await p3.waitForFunction(() => document.querySelectorAll('.px-entry .chooseTabs button')[1]?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.px-entry .rankline').length >= 2)
     await p3.goto(guideBase + '#topic/deploy')
-    await p3.waitForFunction(() => pathNow === 'topic/deploy' && document.querySelectorAll('.px-spectrum-grid li').length === 5)
+    await p3.waitForFunction(() => pathNow === 'topic/deploy' && document.querySelector('[data-q-view="help"]'))
+    await p3.click('[data-q-view="help"]')
+    await p3.waitForFunction(() => document.querySelectorAll('.px-spectrum-grid li').length === 5)
     await p3.goto(guideBase + '#topic/mechanics')
-    await p3.waitForFunction(() => pathNow === 'topic/mechanics' && document.querySelectorAll('.px-scene-strip a').length >= 5)
+    await p3.waitForFunction(() => pathNow === 'topic/mechanics' && document.querySelector('[data-q-view="help"]'))
+    await p3.click('[data-q-view="help"]')
+    await p3.waitForFunction(() => document.querySelectorAll('.px-scene-strip a').length >= 5)
     await p3.goto(guideBase + '#topic/backend')
-    await p3.waitForFunction(() => pathNow === 'topic/backend' && document.querySelectorAll('.px-entry .flow button').length >= 4)
+    await p3.waitForFunction(() => pathNow === 'topic/backend' && document.querySelector('[data-q-view="help"]'))
+    await p3.click('[data-q-view="help"]')
+    await p3.waitForFunction(() => document.querySelectorAll('.px-entry .flow button').length >= 4)
 
     // Phase 5: 오류 메시지 사전 (#errors · #errors/<slug>) + ⌘K 오류 문구 붙여넣기 정규화 매칭
     await p3.goto(guideBase + '#lexicon')
@@ -1335,13 +1364,15 @@ const runBoundaryAndZoom = async () => {
       const ov = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }))
       assert(ov.sw <= ov.iw + 1, `${label} 가로 넘침: scrollWidth=${ov.sw} > innerWidth=${ov.iw}`)
     }
-    // 폭 경계 479/480 (6단계 선형 스텝퍼 + 일반 분야 탭 펼치기)
+    // 폭 경계 479/480 (v6 퀘스트 맵 + 전체 글 탭 펼치기)
     await p.setViewportSize({ width: 479, height: 800 })
     await checkNoOverflow('w479')
     assert(await p.locator('#bar .px-brand-short').isVisible(), '479px 축약 브랜드 미표시')
-    assert(await p.locator('.px-stepper').isVisible(), '479px 6단계 스텝퍼 미표시')
+    assert(await p.locator('[data-q-map-card]').isVisible(), '479px 퀘스트 맵 미표시')
     await p.evaluate(() => { location.hash = 'topic/engine' })
-    await p.waitForFunction(() => pathNow === 'topic/engine')
+    await p.waitForFunction(() => pathNow === 'topic/engine' && document.querySelector('[data-q-view="library"]'))
+    await p.click('[data-q-view="library"]')
+    await p.waitForSelector('.px-tabs-toggle')
     await checkNoOverflow('w479-engine')
     assert(await p.locator('.px-tabs-toggle').isVisible(), '479px 탭 펼치기 미표시')
     await p.setViewportSize({ width: 480, height: 800 })
@@ -1418,14 +1449,16 @@ const runResponsiveMatrix = async (engine, list) => {
       if (mode === 'xs320') {
         assert.equal(await p.locator('#bar .searchbtn').getAttribute('aria-label'), '가이드북 검색', '320px 검색 버튼 aria-label 누락')
         assert(await p.locator('#bar .px-brand-short').isVisible(), '320px 축약 브랜드 숨김')
-        // 바이브 코딩은 6단계 스텝퍼, 다른 분야는 탭 펼치기를 씁니다.
-        assert.equal(await p.locator('.px-stepper .px-stepper-node').count(), 6, '320px 6단계 스텝퍼 누락')
-        const lastStep = p.locator('.px-stepper .px-stepper-node').last()
+        // v6: 바이브 코딩 6단계 퀘스트 맵 노드 6개 + 44px 터치 영역 + 전체 글 탭 펼치기
+        assert.equal(await p.locator('[data-q-node]').count(), 6, '320px 6단계 퀘스트 노드 누락')
+        const lastStep = p.locator('[data-q-node]').last()
         await lastStep.scrollIntoViewIfNeeded()
         const stepBox = await lastStep.boundingBox()
-        assert(stepBox.x >= 0 && stepBox.x + stepBox.width <= width + 1 && stepBox.height >= 44, '320px 마지막 단계 접근 실패: ' + JSON.stringify(stepBox))
+        assert(stepBox.x >= 0 && stepBox.x + stepBox.width <= width + 1 && stepBox.height >= 44, '320px 마지막 퀘스트 노드 접근 실패: ' + JSON.stringify(stepBox))
         await p.evaluate(() => { location.hash = 'topic/engine' })
-        await p.waitForFunction(() => pathNow === 'topic/engine')
+        await p.waitForFunction(() => pathNow === 'topic/engine' && document.querySelector('[data-q-view="library"]'))
+        await p.click('[data-q-view="library"]')
+        await p.waitForSelector('.px-tabs-toggle')
         assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '320px 엔진 분야 가로 넘침')
         assert(await p.locator('.px-tabs-toggle').isVisible(), '320px 탭 펼치기 버튼 누락')
         await p.click('.px-tabs-toggle')
@@ -1530,7 +1563,7 @@ const runUiAtlas = async (type, width, height, step = 1) => {
     assert(await p.locator('[data-ui-quiz] [data-q=next]').isVisible(), '떠올리기 다음 단추')
     await fits()
     const { ids, sets, chapters } = await p.evaluate(() => ({ ids: PX_UI.index.terms.map(t => [t.id, !!PX_UI.defs?.[t.id] || t.cat]), sets: PX_UI.index.sets.map(s => s.id), chapters: PX_UI.index.chapters.map(c => c.slug) }))
-    assert.equal(ids.length, 160)
+    assert.equal(ids.length, 176)
     let pressed = 0, stages = 0
     for (const [id] of ids.filter((x, i) => i % step === 0)) {
       await go('ui/' + id); await fits()

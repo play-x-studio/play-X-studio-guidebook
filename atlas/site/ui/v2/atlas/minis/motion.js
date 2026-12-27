@@ -32,3 +32,8 @@ mini('reduced-motion',win([.12,.28,.55,1].map((a,i)=>dim(a,r(44+28*i,32,30,25,5,
 mini('duration',win([100,300,800].map((ms,i)=>t(40,43+28*i,ms+'ms','k3',11)+r(84,35+i*28,76,9,4)+
  r(84,35+i*28,ms*.095,9,4,'ka','gx')).join('')))
 })
+
+UIA.push(({mini,m:{win,r,o,p,lines}})=>{
+mini('marquee',win([42,72,102,132].map(x=>o(x,64,12,'ka')).join('')+p('M148 93H54l8 -7m-8 7 8 7')))
+mini('parallax-scroll',win(p('M32 90L72 38L110 80L142 50L168 90Z','kb')+p('M32 98L94 66L168 98Z','ka')+p('M80 30h22m-22 0 6 -5M52 106h76m-76 0 6 -5')))
+})

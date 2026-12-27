@@ -26,6 +26,8 @@ const pxAccount=(()=>{
  let menuOpen=false
  let syncTimer=0
  let syncing=false
+ let syncedState=null
+ let syncedOwner=''
  let lastSyncedAt=0
  let turnstilePromise=null
  let sessionEpoch=0
@@ -344,6 +346,7 @@ const pxAccount=(()=>{
   }
  }
  function clearActiveWorkingSlots(){
+  syncedOwner='';syncedState=null
   for(const k of ACTIVE_STORE_KEYS)removeStore(k)
   document.body.classList.remove('large')
  }
@@ -391,24 +394,9 @@ const pxAccount=(()=>{
    clearActiveWorkingSlots()
   }
 
-  // 미전송 진도만 해당 회원의 서버 상태와 병합합니다.
-  const validSaved=(Array.isArray(serverState?.saved)?serverState.saved:[])
-   .map(i=>Object.hasOwn(DATA.retired,i)?DATA.retired[i].slice(5):i)
-   .filter(i=>typeof i==='string'&&item(i))
-  saved=new Set(validSaved)
-  saveStore('save',[...saved])
-  const prog=serverState?.progress&&serverState.progress.v===1&&serverState.progress.items&&typeof serverState.progress.items==='object'
-   ?serverState.progress
-   :{v:1,items:{}}
-  const pending=readUserLocal(user.id,'pendingProgress',null)
-  if(pending){
-   mergeProgress(prog,pending)
-   scheduleSync()
-  }
-  saveStore('progress',prog)
-  const large=Boolean(serverState?.large)
-  saveStore('large',large)
-  document.body.classList.toggle('large',large)
+  syncedOwner=user.id
+  applySyncState(user.id,serverState)
+  if(readUserLocal(user.id,'pendingProgress',null))scheduleSync()
 
   // 로컬 전용 기록(최근 읽은 글·도감 보관/최근·사이드바 접힘·팔로우)은 해당 회원 격리 슬롯에서 복원합니다.
   const uRecent=readUserLocal(user.id,'recentV2',prevOwner===user.id?readStore('recentV2',[]):[])
@@ -466,45 +454,137 @@ const pxAccount=(()=>{
    prog.items[id]={h:local.h,c:[...new Set([...base,...local.c])].sort((a,b)=>a-b)}
   }
  }
- function readSyncPayload(){
-  const rawProg=readStore('progress',null)
-  const progress=rawProg&&rawProg.v===1&&rawProg.items&&typeof rawProg.items==='object'?rawProg:{v:1,items:{}}
-  return {
-   saved:[...saved].filter(id=>typeof id==='string'&&item(id)),
-   progress,
-   large:Boolean(readStore('large',false))
+ function getQuest(){
+  return ownsProgress()&&syncedOwner===auth.user?.id?structuredClone(syncedState?.quest||{v:1}):{v:1}
+ }
+ function emitQuest(){
+  window.dispatchEvent(new CustomEvent('px:quest-change',{detail:{quest:getQuest()}}))
+ }
+ function operationId(){
+  return crypto.getRandomValues(new Uint32Array(4)).join('-')
+ }
+ function queueQuest(op){
+  if(isOffline()||!ownsProgress()||syncedOwner!==auth.user.id)return false
+  const pending=readUserLocal(auth.user.id,'pendingProgress',{items:{}})
+  const ops=pending.ops??=[]
+  const epoch=(syncedState?.quest?.tracks?.[op.cat]?.epoch||0)+ops.filter(x=>x.cat===op.cat&&x.type==='reset').length
+  ops.push({...op,epoch,id:operationId()})
+  if(!saveUserLocal('pendingProgress',pending))return false
+  scheduleSync()
+  return true
+ }
+ // 이전 버전에서 이 회원이 직접 수정한 진도만 옮깁니다. 공용 기기의 legacyStash는 읽지 않습니다.
+ function replayProgress(state,pending){
+  const progress=structuredClone(state.progress||{v:1,items:{}})
+  if(!pending)return progress
+  const ops=pending.ops??=[]
+  const acknowledged=ops.findIndex(op=>op.id===state.quest?.lastReqId)
+  if(acknowledged>=0)ops.splice(0,acknowledged+1)
+  for(const [key,entry] of Object.entries(pending.items)){
+   if(!key.startsWith('lp-'))continue
+   delete pending.items[key]
+   const cat=key.slice(3),h=entry.h
+   if(state.quest?.lastReqId||state.quest?.tracks?.[cat])continue
+   if(entry.reset)ops.push({type:'reset',cat,h,epoch:0,id:operationId()})
+   for(const n of [...entry.removed,...entry.c]){
+    ops.push({type:'set',cat,h,n,done:entry.c.includes(n),epoch:Number(!!entry.reset),id:operationId()})
+   }
   }
+  mergeProgress(progress,pending)
+  const epochs={}
+  pending.ops=ops.filter(op=>{
+   const {cat,n}=op,path=DATA.paths?.[cat]
+   if(!path||op.epoch!==(epochs[cat]??state.quest?.tracks?.[cat]?.epoch??0))return false
+   const steps=path.steps.filter(s=>!s.retired)
+   const key='lp-'+cat,entry=progress.items[key]
+   const nums=new Set(entry?.h===path.h?entry.c:[])
+   if(op.type==='review')return steps.every(s=>s.opt||nums.has(s.n))
+   if(path.h!==op.h)return false
+   if(op.type==='reset'){
+    epochs[cat]=op.epoch+1
+    nums.clear()
+   }else{
+    const index=steps.findIndex(s=>s.n===n)
+    if(index<0)return false
+    if(op.done){
+     if(path.lockOrder&&!nums.has(n)&&steps.slice(0,index).some(s=>!s.opt&&!nums.has(s.n)))return false
+     nums.add(n)
+    }else nums.delete(n)
+   }
+   progress.items[key]={h:path.h,c:[...nums].sort((a,b)=>a-b)}
+   return true
+  })
+  return progress
+ }
+ function applySyncState(owner,state,ackRevision,preferences={}){
+  syncedState=state||{version:0,quest:{v:1}}
+  const pending=readUserLocal(owner,'pendingProgress',null)
+  if(ackRevision&&pending?.revision===ackRevision){
+   pending.items={}
+   delete pending.revision
+  }
+  const progress=replayProgress(syncedState,pending)
+  if(pending){
+   if(pending.ops.length||Object.keys(pending.items).length)saveUserLocal('pendingProgress',pending)
+   else removeStore(userStoreKey(owner,'pendingProgress'))
+  }
+  saveStore('progress',progress)
+  saved=new Set((preferences.saved??syncedState.saved??[])
+   .map(i=>Object.hasOwn(DATA.retired,i)?DATA.retired[i].slice(5):i)
+   .filter(i=>typeof i==='string'&&item(i)))
+  saveStore('save',[...saved])
+  const large=Boolean(preferences.large??syncedState.large)
+  saveStore('large',large)
+  document.body.classList.toggle('large',large)
+ }
+ function changedPreferences(base){
+  const result={}
+  const ids=[...saved].filter(id=>typeof id==='string'&&item(id))
+  const large=Boolean(readStore('large',false))
+  if(JSON.stringify(ids)!==JSON.stringify(base.saved||[]))result.saved=ids
+  if(large!==Boolean(base.large))result.large=large
+  return result
  }
  async function pushSync(){
-  if(!auth.enabled||auth.stage!=='ready'||!ownsProgress())return false
+  if(!auth.enabled||auth.stage!=='ready'||!ownsProgress()||syncedOwner!==auth.user?.id)return false
   if(syncing){scheduleSync();return false}
-  const owner=auth.user.id
-  const revision=readUserLocal(owner,'pendingProgress',null)?.revision
+  const owner=auth.user.id,reqEpoch=sessionEpoch
+  const current=()=>reqEpoch===sessionEpoch&&ownsProgress()&&auth.user?.id===owner
   clearTimeout(syncTimer);syncTimer=0
-  const reqEpoch=sessionEpoch
   syncing=true;emit()
   try{
-   const payload={...readSyncPayload(),owner}
-   const r=await fetch('/api/auth/sync',{
-    method:'PUT',
-    credentials:'same-origin',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(payload),
-    signal:AbortSignal.timeout(6000)
-   })
-   if(reqEpoch!==sessionEpoch)return false
-   if(r.status===401||r.status===403){
-    void verifySession('sync-denied')
-    return false
+   for(let attempt=0;attempt<=2;attempt++){
+    if(!current())return false
+    const pending=readUserLocal(owner,'pendingProgress',null)
+    const batch=pending?.ops?.slice(0,64)||[]
+    const payload={protocol:2,owner,baseVersion:syncedState.version,
+     requestId:batch.at(-1)?.id||operationId(),ops:batch.map(({id,...op})=>op),
+     ...changedPreferences(syncedState)}
+    if(pending&&Object.keys(pending.items).length){
+     const items=readStore('progress',null)?.items||{}
+     payload.progress={v:1,items:Object.fromEntries(Object.keys(pending.items).map(id=>[id,items[id]]))}
+    }
+    const r=await fetch('/api/auth/sync',{
+     method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)
+    })
+    if(!current())return false
+    if(r.status===401||r.status===403){
+     void verifySession('sync-denied')
+     return false
+    }
+    if(!r.ok&&r.status!==409)return false
+    const data=await r.json()
+    if(!current()||!data?.state||(!r.ok&&data.error?.code!=='version_conflict'))return false
+    const local=changedPreferences(r.ok?{...syncedState,...payload}:syncedState)
+    applySyncState(owner,data.state,r.ok?pending?.revision:null,local)
+    emitQuest()
+    if(!r.ok)continue
+    lastSyncedAt=parseTimestamp(data.state.updatedAt)||Date.now()
+    if(readUserLocal(owner,'pendingProgress',null))scheduleSync()
+    return true
    }
-   if(!r.ok)return false
-   const data=await r.json()
-   if(reqEpoch!==sessionEpoch||!ownsProgress()||!data?.state)return false
-   if(revision&&revision===readUserLocal(owner,'pendingProgress',null)?.revision){
-    removeStore(userStoreKey(owner,'pendingProgress'))
-   }
-   lastSyncedAt=parseTimestamp(data?.state?.updatedAt)||Date.now()
-   return true
+   return false
   }catch{
    return false
   }finally{
@@ -851,6 +931,7 @@ const pxAccount=(()=>{
     lastSyncedAt=parseTimestamp(data.state?.updatedAt)||lastSyncedAt
     verifiedAt=Date.now()
     needsReverify=false
+    emitQuest()
     removeLockOverlay()
     document.body.classList.remove('px-auth-checking','px-auth-locked')
     if(reason==='boot'||switched)broadcastAuth('user',data.user.id)
@@ -1003,7 +1084,7 @@ const pxAccount=(()=>{
   updateProfile,
   deleteAccount,
   syncNow:pushSync,
-  queueProgress,ownsProgress,
+  queueProgress,queueQuest,getQuest,ownsProgress,
   scheduleSync,
   clearError(){auth.error='';emit()},
   mypageHTML,
@@ -1011,4 +1092,4 @@ const pxAccount=(()=>{
   subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}
  }
 })()
-window.PXAccount=pxAccount
+window.PX_ACCOUNT=window.PXAccount=pxAccount
