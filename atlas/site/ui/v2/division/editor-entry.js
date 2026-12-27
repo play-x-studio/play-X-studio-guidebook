@@ -271,6 +271,7 @@ async function mount(host, { mode = 'write', target = '', extra = '', signal } =
     <div class="px-ed-recover" data-ed-recover hidden></div>
     <div class="px-ed-ws">
       <section class="px-ed-main" aria-label="본문 작성">
+        ${boardId === 'free' ? '' : '<p class="px-dv-info-line" data-retention>제출한 분과 자료와 첨부파일은 탈퇴 후에도 기한 없이 보관합니다. 개인정보는 제외해 주십시오.</p>'}
         <textarea class="px-ed-title px-dv-ugc" rows="1" maxlength="80" placeholder="제목을 입력하십시오" aria-label="제목" data-ed-title>${escHtml(S.title)}</textarea>
         <div class="px-ed-pane" id="pxEdEditPane" role="tabpanel" aria-labelledby="pxEdTabEdit">
           <div class="px-ed-toolbar" role="toolbar" aria-label="서식 도구" data-ed-toolbar>${TOOLS.map((t, i) => t ? `<button type="button" class="px-ed-tool" data-cmd="${t.cmd}" aria-label="${t.label}" title="${t.label}" tabindex="${i === 0 ? 0 : -1}"${['bold', 'italic', 'underline', 'strike', 'code', 'h2', 'h3', 'ul', 'ol', 'quote', 'codeblock', 'details', 'link'].includes(t.cmd) ? ' aria-pressed="false"' : ''}>${ico(t.icon, 16)}</button>` : '<span class="px-ed-sep" aria-hidden="true"></span>').join('')}</div>

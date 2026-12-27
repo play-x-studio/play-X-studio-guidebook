@@ -93,7 +93,7 @@ export async function mountIdeas(host, { filterSeg = '', signal }) {
   }
 
   host.innerHTML = `<div class="px-dv-wrap is-stream">
-    <header class="px-dv-qhead"><div><h1>아이디어 공유</h1><p>수업 중 떠오른 게임 아이디어를 쓰레드처럼 남기고 함께 발전시킵니다.</p></div></header>
+    <header class="px-dv-qhead"><div><h1>아이디어 공유</h1><p>게임 아이디어와 댓글은 탈퇴 후에도 기한 없이 보관합니다. 개인정보는 제외해 주십시오.</p></div></header>
     <div id="pxIdeasBody" class="px-dv-stack"></div>
   </div>`
   const body = host.querySelector('#pxIdeasBody')

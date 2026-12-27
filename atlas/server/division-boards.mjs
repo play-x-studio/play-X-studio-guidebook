@@ -8,11 +8,6 @@ export const BOARDS = Object.freeze({
 })
 export const TABS = Object.freeze(Object.fromEntries(Object.entries(BOARDS).map(([k, v]) => [v, k])))
 export const boardFor = (tab) => (Object.hasOwn(BOARDS, tab) ? BOARDS[tab] : tab)
-export const CATEGORIES = {
-  notice: { update: '업데이트', ops: '운영 안내', event: '행사·연수', check: '점검' },
-  free: { question: '질문', tips: '수업 팁', share: '나눔', talk: '이야기' },
-  training: { slides: '강의안', pack: '실습 자료팩', curriculum: '연수 안내', review: '후기', links: '영상/링크' }
-}
 export const GENRES = {
   quiz: '퀴즈',
   puzzle: '퍼즐·논리',
@@ -22,6 +17,12 @@ export const GENRES = {
   story: '스토리·역할',
   escape: '방탈출·탐험',
   create: '창작·학급운영'
+}
+export const CATEGORIES = {
+  ideas: GENRES,
+  notice: { update: '업데이트', ops: '운영 안내', event: '행사·연수', check: '점검' },
+  free: { question: '질문', tips: '수업 팁', share: '나눔', talk: '이야기' },
+  training: { slides: '강의안', pack: '실습 자료팩', curriculum: '연수 안내', review: '후기', links: '영상/링크' }
 }
 export const SUBJECTS = {
   kor: '국어',

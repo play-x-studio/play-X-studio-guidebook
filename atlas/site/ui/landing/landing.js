@@ -85,7 +85,7 @@ const actions=(...s)=>'<div class="actions">'+s.join('')+'</div>'
 const info=(title,txt)=>'<div class="info"><strong>'+title+'</strong><p>'+txt+'</p></div>'
 const message=(heading,body,rest='')=>'<h1>'+heading+'</h1><p>'+body+'</p>'+rest
 
-const policyVersion='2026-12-27'
+const policyVersion='2026-12-27.2'
 const notice=$('#notice')
 const policies='<p><a href="/terms.html" target="_blank" rel="noopener noreferrer">이용약관</a>　<a href="/privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a></p>'
 const contact='<a href="/privacy.html#contact">문의하기</a>'

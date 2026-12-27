@@ -305,7 +305,7 @@ export async function mediaIntentUpload(context, opts = {}) {
       await Promise.all([
         bucket.put(intent.r2_key, fixed.readable, {
           httpMetadata: { contentType: intent.mime_type },
-          customMetadata: { intentId: id, uploaderId: auth.row.user_id }
+          customMetadata: { intentId: id }
         }),
         pipePromise
       ])
@@ -318,7 +318,7 @@ export async function mediaIntentUpload(context, opts = {}) {
       if (buf.byteLength > intent.expected_size) return fail(413, 'too_large', '예약된 파일 크기를 초과했습니다.')
       await bucket.put(intent.r2_key, buf, {
         httpMetadata: { contentType: intent.mime_type },
-        customMetadata: { intentId: id, uploaderId: auth.row.user_id }
+        customMetadata: { intentId: id }
       })
       uploadedBytes = buf.byteLength
     }
@@ -472,7 +472,7 @@ export async function mediaUpload(context, opts = {}) {
   try {
     await bucket.put(r2Key, bytes, {
       httpMetadata: { contentType: mime },
-      customMetadata: { attachmentId: id, uploaderId: auth.row.user_id }
+      customMetadata: { attachmentId: id }
     })
   } catch {
     return fail(502, 'storage_error', '파일 저장소에 업로드하지 못했습니다.')

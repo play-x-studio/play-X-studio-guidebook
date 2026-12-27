@@ -558,3 +558,86 @@ test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게
   assert.equal(db.rows('media_removals').length,0)
   assert.equal(bucket.store.size,0)
 })
+
+test('분과 자료는 탈퇴·등급 회수와 10년 뒤 만료 정리에도 보존하고 일반 파일은 정리한다',async t=>{
+  const {default:care}=await import('../membership-care.mjs')
+  const {db,env,bucket}=setup(t)
+  const now=Date.UTC(2026,11,27)
+  const author=await createUser(env,{email:'author@example.org',name:'작성자',nickname:'작성자',roleId:'division',now})
+  const guest=await createUser(env,{email:'member@example.org',name:'회원',nickname:'회원',now})
+  const context=(actor,path,method='GET',data,params={})=>{
+    const form=data instanceof FormData
+    const headers={Cookie:actor.cookie,Origin:ORIGIN}
+    if(!form&&data)headers['Content-Type']='application/json'
+    return {env,params,request:new Request(ORIGIN+path,{method,headers,body:form?data:JSON.stringify(data)})}
+  }
+  const upload=async name=>{
+    const form=new FormData()
+    form.append('file',new File([PDF_BYTES],name,{type:'application/pdf'}))
+    const result=await mediaUpload(context(author,'/api/media/upload','POST',form),{now})
+    assert.equal(result.status,201)
+    return (await result.json()).attachment.id
+  }
+  const doc=await upload('공동자료.pdf')
+  const gameFile=await upload('제작과정.pdf')
+  const slides=await upload('연수자료.pdf')
+  const personal=await upload('일반자료.pdf')
+  await upload('올리지않은파일.pdf')
+  const publish=async (boardId,attachment,extra={})=>{
+    const response=await postsCollection(context(author,'/api/posts','POST',{
+      boardId,title:'연구회 기록',content:'교실 게임 아이디어',attachmentIds:[attachment],...extra
+    }),{now})
+    const result=await response.json()
+    assert.equal(response.status,201,boardId+': '+result.message)
+    return result.post
+  }
+  await publish('free',personal)
+  const {id}=await publish('ideas',doc,{category:'quiz'})
+  // 분과원은 바로 공개하고, 게스트로 변경한 뒤의 제출은 심사를 거칩니다.
+  const lecture=await upload('공동연수.pdf')
+  const shared=await publish('training',lecture,{category:'slides'})
+  assert.equal(shared.reviewStatus,'approved')
+  db.db.prepare("UPDATE users SET role_id='member' WHERE id=?").run(author.user.id)
+  const game=await publish('showcase',gameFile,{game:{summary:'공동 연구 게임',
+    playUrl:'https://games.example.com/board',selfCheck:[true,true,true,true,true]}})
+  assert.equal(game.reviewStatus,'pending')
+  const training=await publish('training',slides,{category:'slides'})
+  assert.equal(training.reviewStatus,'pending')
+  const comments='/api/posts/'+id+'/comments'
+  const reply=await postComments(context(author,comments,'POST',{content:'응용 아이디어'},{id}),{now})
+  assert.equal(reply.status,201)
+  const file=(who)=>context(who,'/api/media/'+doc,'GET',undefined,{id:doc})
+  const read=(who)=>context(who,'/api/posts/'+id,'GET',undefined,{id})
+  const keys=db.rows('studio_material_files').map(r=>r.r2_key).sort()
+  const key=db.rows('studio_material_files').find(r=>r.id===doc).r2_key
+  assert.equal(keys.length,4)
+  assert.throws(()=>db.db.prepare('DELETE FROM post_attachments WHERE id=?').run(doc),/studio material/)
+  assert.throws(()=>db.db.prepare('DELETE FROM posts WHERE id=?').run(id),/division post/)
+  assert.equal((await mediaItem(context(guest,'/api/media/'+lecture,'GET',undefined,{id:lecture}),{now})).status,200)
+  assert.equal((await postItem(read(guest),{now})).status,200)
+  assert.equal((await mediaItem(context(guest,'/api/media/'+gameFile,'GET',undefined,{id:gameFile}),{now})).status,404)
+  const withdrawn=await authDeleteAccount(context(author,'/api/auth/account','DELETE',{confirm:true}),{now})
+  assert.equal(withdrawn.status,200)
+  assert.equal(db.rows('users').find(r=>r.id===author.user.id).status,'withdrawn')
+  assert.deepEqual(db.rows('post_attachments').map(r=>r.id).sort(),[doc,gameFile,slides,lecture].sort())
+  assert.deepEqual([...bucket.store.keys()].sort(),keys)
+  // 오래된 대기열이 남아 있어도 실제 파일을 제거해서는 안 됩니다.
+  db.db.prepare('INSERT INTO media_removals(r2_key) VALUES(?)').run(key)
+  const later=Date.UTC(2036,11,27)
+  await care.scheduled({scheduledTime:later},env)
+  assert.equal(db.rows('media_removals').length,0)
+  assert.equal(db.rows('user_sessions').length,0)
+  assert.deepEqual(db.rows('studio_material_files').map(r=>r.r2_key).sort(),keys)
+  assert.deepEqual([...bucket.store.keys()].sort(),keys)
+  assert.equal(db.rows('post_revisions').filter(r=>r.review_status==='pending').length,2)
+  const reader=await createUser(env,{email:'reader@example.org',name:'동료',nickname:'동료',roleId:'division',now:later})
+  const post=(await (await postItem(read(reader),{now:later})).json()).post
+  assert.equal(post.content,'교실 게임 아이디어')
+  assert.equal(post.attachments[0].id,doc)
+  const discussion=await postComments(context(reader,comments,'GET',undefined,{id}),{now:later})
+  assert.equal((await discussion.json()).items[0].content,'응용 아이디어')
+  const download=await mediaItem(file(reader),{now:later})
+  assert.equal(download.status,200)
+  assert.deepEqual(new Uint8Array(await download.arrayBuffer()),PDF_BYTES)
+  assert.deepEqual(db.db.prepare('PRAGMA foreign_key_check').all(),[])
+})

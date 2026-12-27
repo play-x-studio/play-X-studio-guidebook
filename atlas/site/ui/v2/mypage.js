@@ -723,7 +723,7 @@ window.PX_MYPAGE=(()=>{
     <div class="px-mp-card-head"><h2>계정 및 서버 데이터 삭제</h2><p>Play-X Studio 서버에 저장된 프로필, 세션, 보관함·완료 확인표 동기화 기록을 삭제합니다. 작성한 게시글이 있는 경우 식별 정보만 익명화됩니다.</p></div>
     <div class="px-mp-rows">
      <div class="px-mp-row">
-      <div><b>회원 탈퇴</b><small>삭제 후에는 복구할 수 없습니다.</small></div>
+      <div><b>회원 탈퇴</b><small>계정은 복구할 수 없습니다. 분과에 공유한 아이디어·연수 자료·게임·공지와 해당 댓글·첨부파일은 유지됩니다.</small></div>
       <button type="button" class="px-btn-danger" data-mp-delete-account>${icon('trash',15)}계정 삭제</button>
      </div>
     </div>

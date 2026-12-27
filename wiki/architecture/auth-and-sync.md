@@ -44,7 +44,7 @@ code_refs:
 | `/api/admin/members`, `/:id`, `/:id/decision` | GET, POST | 목록·상세·심사·정지·해제 | 마스터 또는 위임 기능 확인, 상태 버전, 결정 ID, 감사 기록 |
 | `/api/admin/members/:id/grade` | POST | 승인 회원 등급 및 관리자 기능 지정 | 두 마스터만 가능. 기존 사용자 세션은 종료하고 최초 설정은 보존 |
 | `/api/auth/profile`, `/api/auth/sync` | PATCH, PUT | 프로필과 학습 동기화 | 수준 변경 불가, 직함과 역할 분리 |
-| `/api/auth/logout`, `/api/auth/account` | POST, DELETE | 로그아웃 및 회원 탈퇴 | 세션 폐기, 회원·학습 정보 삭제, 활동이 있으면 탈퇴 처리, 파일 삭제 재시도 |
+| `/api/auth/logout`, `/api/auth/account` | POST, DELETE | 로그아웃 및 회원 탈퇴 | 세션 폐기, 회원·학습 정보 삭제, 활동이 있으면 탈퇴 처리, 분과 연구 자료의 첨부 보존, 개인 파일 삭제 재시도 |
 | `/api/posts/boards`, `/api/posts`, `/api/posts/:id` | `GET`/`POST`/`PATCH`/`DELETE` | 게시판 목록·글쓰기·수정·삭제 | 게시판 최소 등급(`write_min_rank`)·RBAC 검사, Turnstile(`post_create`), 운영자 조치 시 `admin_audit_logs` 기록 |
 | `/api/posts/:id/comments`, `/api/posts/:id/comments/:commentId` | `GET`/`POST`/`PATCH`/`DELETE` | 댓글·대댓글 CRUD | 잠긴 글 차단, Turnstile(`comment_create`), 삭제 시 스레드 보존 마스킹 |
 | `/api/posts/:id/react`, `/api/posts/:id/report` | `POST` | 좋아요·북마크 토글 및 신고 | 회원당 종류별 1회 토글, 중복 미처리 신고 409 차단 |
