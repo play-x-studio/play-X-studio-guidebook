@@ -99,8 +99,14 @@ const accessSrc = readFileSync(fileURLToPath(new URL('../../server/access.mjs', 
 const publicFilesBlock = accessSrc.match(/const\s+publicFiles\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/)
 assert(publicFilesBlock, 'access.mjs에서 publicFiles 정의를 찾을 수 없습니다.')
 const accessPublicPaths = [...publicFilesBlock[1].matchAll(/'([^']+)'/g)].map(m => m[1])
-assert(accessPublicPaths.length >= 10, 'access.mjs publicFiles 항목이 비정상입니다.')
-const PROTECTED_PREFIX_RE = /^\/(?:guide(?:\/|$)|scripts\/|entries\/|chat\/|engines\/|models\/|images\/|styles\/|licenses\/|site\.webmanifest$)/
+// 설치 정보는 WebKit이 로그인 쿠키 없이 요청합니다. 공개 목록의 추가·누락을 모두 검사합니다.
+assert.deepEqual(accessPublicPaths.sort(), [
+  '/', '/index.html', '/privacy', '/privacy.html', '/terms', '/terms.html', '/robots.txt',
+  '/landing.css', '/landing.js', '/fonts/ui.woff2', '/favicon.ico', '/favicon.svg',
+  '/site.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
+  '/favicon-16x16.png', '/favicon-32x32.png', '/og-image.png'
+].sort(), '승인된 정적 공개 경로와 접근 제어 목록이 일치해야 합니다.')
+const PROTECTED_PREFIX_RE = /^\/(?:guide(?:\/|$)|scripts\/|entries\/|chat\/|engines\/|models\/|images\/|styles\/|licenses\/)/
 for (const pub of accessPublicPaths) {
   assert(!PROTECTED_PREFIX_RE.test(pub), 'access.mjs publicFiles에 보호 경로가 포함되었습니다: ' + pub)
   const diskRel = pub === '/' ? 'index.html' : (pub === '/privacy' || pub === '/terms' ? pub.slice(1) + '.html' : pub.slice(1))
@@ -226,7 +232,12 @@ for (const tag of ['href="favicon.ico"', 'href="favicon.svg"', 'href="favicon-16
   assert(guideHtml.includes(tag), 'guide/index.html 브랜드 아이콘 링크 누락: ' + tag)
 }
 const manifest = JSON.parse(read('site.webmanifest'))
-assert(manifest.short_name === 'Play-X Studio' && Array.isArray(manifest.icons) && manifest.icons.length === 2, 'site.webmanifest 형식 오류')
+assert.deepEqual(manifest, {
+  name: 'Play-X Studio · 게임 제작 가이드북', short_name: 'Play-X Studio',
+  description: 'School-X 교사를 위한 게임 제작 가이드북', start_url: './', display: 'standalone',
+  background_color: '#ffffff', theme_color: '#f6f8fb',
+  icons: [192, 512].map(n => ({src: 'icon-' + n + '.png', sizes: n + 'x' + n, type: 'image/png', purpose: 'any maskable'}))
+}, '공개 설치 정보에는 지정된 이름, 시작 주소와 아이콘만 포함합니다.')
 
 // SNS 브랜드 아이콘 3종 및 creators.json 검증
 for (const b of ['instagram', 'threads', 'youtube']) assert(BRAND_ICONS?.[b], 'BRAND_ICONS 누락: ' + b)

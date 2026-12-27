@@ -171,6 +171,9 @@ async function render(){
  if(cycle!==revision)return
  main.removeAttribute('aria-busy')
  const prevPath=pathNow
+ const reviewing=key==='mypage'&&x==='admin'
+ document.body.classList.toggle('px-admin',reviewing)
+ if(reviewing&&window.PXGuideChat?.isOpen())window.PXGuideChat.close({back:false,pop:false})
  document.body.classList.remove('gate-open')
  const footEl=$('#siteFooter');if(footEl)footEl.hidden=false
  renderTabBar(key,false)

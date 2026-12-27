@@ -81,7 +81,7 @@ window.PXPet=(()=>{
   ratio=clamp([dpr<1.5?2:dpr*1.34,dpr<1.5?1.5:dpr,Math.max(1,dpr*.75),1][tier],1,Math.max(1,1180/px));FOOT=pet?.ground??.18
   const key=px+'/'+ratio+!!pet;if(key!==drawn){drawn=key;box.style.setProperty('--pet',tall+'px');box.style.setProperty('--foot',FOOT);canvas.style.width=canvas.style.height=still.style.width=still.style.height=px+'px';pet?.resize(px,ratio)}
   const s=H*HOUSE;for(const n of [house,front])n.style.width=n.style.height=s+'px';shade.style.width=s+'px';shade.style.height=s*.2+'px';if(!hut.hold&&!hut.fall)hutRest();sides=null
-  const authBlocked=document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked')
+  const authBlocked=document.body.classList.contains('px-admin')||document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked')
   shade.hidden=house.hidden=!housed()||document.body.classList.contains('gate-open')||authBlocked;fx?.resize(Math.round(H*5),Math.round(H*4.2),Math.min(2,dpr))
   document.documentElement.style.setProperty('--pet-room','12px');putHut()
  }
@@ -463,7 +463,7 @@ window.PXPet=(()=>{
  }
  const place=()=>S.settings.petSide+S.settings.petSize+kind()+S.settings.petHouse
  function sync(){
-  const authBlocked=document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked')
+  const authBlocked=document.body.classList.contains('px-admin')||document.body.classList.contains('px-auth-checking')||document.body.classList.contains('px-auth-locked')
   if(authBlocked){
    box.hidden=house.hidden=shade.hidden=front.hidden=mew.hidden=air.hidden=true
    closeMenu();closeTip()

@@ -3,6 +3,7 @@ import { checkGuideToken, fail, isAuthEnabled, issueGuideToken, membershipSessio
 const publicFiles = new Set([
   '/', '/index.html', '/privacy','/privacy.html','/terms','/terms.html','/robots.txt',
   '/landing.css','/landing.js','/fonts/ui.woff2','/favicon.ico','/favicon.svg',
+  '/site.webmanifest','/icon-192.png','/icon-512.png',
   '/apple-touch-icon.png','/favicon-16x16.png','/favicon-32x32.png','/og-image.png'
 ])
 const landingImage = /^\/landing\/(?:[0-5]|silk|night|tall|tall-night)\.webp$/
