@@ -570,6 +570,7 @@ function mountErrors(slug=''){
  let timer=0
  input.oninput=()=>{clearTimeout(timer);timer=setTimeout(draw,90)}
  toolSel.onchange=draw
+ window.PXPop?.enhanceAll?.(main)
  pills.forEach(p=>{
   p.onclick=()=>{
    kind=p.dataset.errKind||''

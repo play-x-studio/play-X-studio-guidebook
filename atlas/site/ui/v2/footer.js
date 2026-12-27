@@ -55,6 +55,7 @@ const PX_FOOTER=(()=>{
     </div>
     <nav class="px-f-nav" aria-label="푸터 빠른 이동">
      <a class="px-f-link" href="${publicHref('/')}">분과 소개</a>
+     <a class="px-f-link" href="${guideHref('division')}" data-f-route="division">게임 분과</a>
      <a class="px-f-link" href="${guideHref('contents')}" data-f-route="contents">전체 목차</a>
      <a class="px-f-link px-f-desk-only" href="${guideHref('scenes')}" data-f-route="scenes">시연</a>
      <a class="px-f-link px-f-desk-only" href="${guideHref('lexicon')}" data-f-route="lexicon">용어 백과</a>

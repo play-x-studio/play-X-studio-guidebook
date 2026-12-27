@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { authDeleteAccount, membershipSession, sessionValues, purgeRemovedMedia } from '../auth.mjs'
 import {
@@ -25,27 +25,31 @@ class FakeD1 {
   db = new DatabaseSync(':memory:')
   constructor() {
     this.db.exec('PRAGMA foreign_keys = ON;')
-    this.db.exec(appMigration1)
-    this.db.exec(appMigration2)
-    this.db.exec(readFileSync(new URL('../../../migrations/app/0003_membership.sql', import.meta.url),'utf8'))
-    this.db.exec(readFileSync(new URL('../../../migrations/app/0004_studio_grades.sql', import.meta.url),'utf8'))
-    this.db.exec(readFileSync(new URL('../../../migrations/app/0005_studio_materials.sql', import.meta.url),'utf8'))
+    const dir = new URL('../../../migrations/app/', import.meta.url)
+    for (const name of readdirSync(dir).filter(f => /^\d+.*\.sql$/.test(f)).sort()) {
+      this.db.exec(readFileSync(new URL(name, dir), 'utf8'))
+    }
   }
   prepare(sql) {
-    return {
-      bind: (...values) => {
-        const args = []
-        const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
-          args.push(values[i ? Number(i) - 1 : args.length])
-          return '?'
-        }))
-        return {
-          first: () => stmt.get(...args) ?? null,
-          all: () => ({ results: stmt.all(...args) }),
-          run: () => stmt.run(...args)
-        }
+    const bind = (...values) => {
+      const args = []
+      const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
+        args.push(values[i ? Number(i) - 1 : args.length])
+        return '?'
+      }))
+      const all = () => {
+        const results = stmt.all(...args)
+        const meta = this.db.prepare('SELECT changes() AS changes').get()
+        return { success: true, results, meta }
+      }
+      return {
+        bind,
+        first: () => stmt.get(...args) ?? null,
+        all,
+        run: all
       }
     }
+    return { bind, first: () => bind().first(), all: () => bind().all(), run: () => bind().run() }
   }
   async batch(commands) {
     this.db.exec('BEGIN')
@@ -122,12 +126,12 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
   const legacy = await membershipSession(new Request(ORIGIN,{headers:{Cookie:mod.cookie}}),env,now+30)
   assert.equal(legacy.canAdmin,false,'기존 게시판 운영자에게 회원 관리 권한이 자동 부여되었습니다.')
 
-  // 일반 회원 게시판 권한: notice는 작성 불가, free/showcase/tips는 작성 가능
+  // 일반 회원 게시판 권한: notice는 작성 불가, free/ideas/training/showcase는 작성 가능
   const mBoards = await (await postsBoards({
     request: new Request(`${ORIGIN}/api/posts/boards`, { headers: { Cookie: member.cookie } }),
     env
   }, { now })).json()
-  assert.equal(mBoards.boards.length,4)
+  assert.equal(mBoards.boards.length,5)
   assert.equal(mBoards.boards.find(b => b.id === 'notice').canWrite, false)
   assert.equal(mBoards.boards.find(b => b.id === 'free').canWrite, true)
 
@@ -207,7 +211,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
     request: new Request(`${ORIGIN}/api/posts/${post.id}`, {
       method: 'PATCH',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: member.cookie },
-      body: JSON.stringify({ title: 'Phaser 수업 아이디어 (수정)' })
+      body: JSON.stringify({ expectedVersion: 1, title: 'Phaser 수업 아이디어 (수정)' })
     }),
     env,
     params: { id: post.id }
@@ -220,7 +224,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
     request: new Request(`${ORIGIN}/api/posts/${post.id}`, {
       method: 'PATCH',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: mod.cookie },
-      body: JSON.stringify({ status: 'hidden', isLocked: true, reason: '검토 필요' })
+      body: JSON.stringify({ expectedVersion: 2, status: 'hidden', isLocked: true, reason: '검토 필요' })
     }),
     env,
     params: { id: post.id }
@@ -283,7 +287,7 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
     request: new Request(`${ORIGIN}/api/posts`, {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ boardId: 'tips', title: '수업 팁', content: '본문입니다.', turnstileToken: 'post_create' })
+      body: JSON.stringify({ boardId: 'free', category: 'tips', title: '수업 팁', content: '본문입니다.', turnstileToken: 'post_create' })
     }),
     env
   }, { now: now + 10, fetch: okTs })
@@ -475,13 +479,13 @@ test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게
   }, { now })
   assert.equal(pendingOther.status, 404)
 
-  // 4. 게시글에 첨부 연결 -> 공개 스트리밍 및 안전 헤더 확인
+  // 4. 게시글에 첨부 연결(즉시 공개되는 자유 게시판) -> 보호 스트리밍 및 안전 헤더 확인
   const pRes = await postsCollection({
     request: new Request(`${ORIGIN}/api/posts`, {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: author.cookie },
       body: JSON.stringify({
-        boardId: 'showcase',
+        boardId: 'free',
         title: '사진 첨부 테스트',
         content: '첨부 확인용',
         attachmentIds: [pngAtt.id, pdfAtt.id]
@@ -575,39 +579,57 @@ test('분과 자료는 탈퇴·등급 회수와 10년 뒤 만료 정리에도 �
     return (await result.json()).attachment.id
   }
   const doc=await upload('공동자료.pdf')
+  const gameFile=await upload('제작과정.pdf')
+  const slides=await upload('연수자료.pdf')
   const personal=await upload('일반자료.pdf')
   await upload('올리지않은파일.pdf')
-  const publish=async (who,boardId,attachmentIds)=>postsCollection(context(who,'/api/posts','POST',{
-    boardId,title:'연구회 기록',content:'교실 게임 아이디어',attachmentIds
-  }),{now})
-  assert.equal((await publish(guest,'studio',[])).status,403)
-  assert.equal((await publish(author,'free',[personal])).status,201)
-  const saved=await publish(author,'studio',[doc])
-  assert.equal(saved.status,201)
-  const id=(await saved.json()).post.id
+  const publish=async (boardId,attachment,extra={})=>{
+    const response=await postsCollection(context(author,'/api/posts','POST',{
+      boardId,title:'연구회 기록',content:'교실 게임 아이디어',attachmentIds:[attachment],...extra
+    }),{now})
+    const result=await response.json()
+    assert.equal(response.status,201,boardId+': '+result.message)
+    return result.post
+  }
+  await publish('free',personal)
+  const {id}=await publish('ideas',doc,{category:'quiz'})
+  // 분과원은 바로 공개하고, 게스트로 변경한 뒤의 제출은 심사를 거칩니다.
+  const lecture=await upload('공동연수.pdf')
+  const shared=await publish('training',lecture,{category:'slides'})
+  assert.equal(shared.reviewStatus,'approved')
+  db.db.prepare("UPDATE users SET role_id='member' WHERE id=?").run(author.user.id)
+  const game=await publish('showcase',gameFile,{game:{summary:'공동 연구 게임',
+    playUrl:'https://games.example.com/board',selfCheck:[true,true,true,true,true]}})
+  assert.equal(game.reviewStatus,'pending')
+  const training=await publish('training',slides,{category:'slides'})
+  assert.equal(training.reviewStatus,'pending')
   const comments='/api/posts/'+id+'/comments'
   const reply=await postComments(context(author,comments,'POST',{content:'응용 아이디어'},{id}),{now})
   assert.equal(reply.status,201)
   const file=(who)=>context(who,'/api/media/'+doc,'GET',undefined,{id:doc})
   const read=(who)=>context(who,'/api/posts/'+id,'GET',undefined,{id})
-  assert.equal((await postItem(read(guest),{now})).status,404)
-  assert.equal((await mediaItem(file(guest),{now})).status,404)
-  const key=db.rows('studio_material_files')[0].r2_key
+  const keys=db.rows('studio_material_files').map(r=>r.r2_key).sort()
+  const key=db.rows('studio_material_files').find(r=>r.id===doc).r2_key
+  assert.equal(keys.length,4)
   assert.throws(()=>db.db.prepare('DELETE FROM post_attachments WHERE id=?').run(doc),/studio material/)
-  db.db.prepare("UPDATE users SET role_id='member' WHERE id=?").run(author.user.id)
-  assert.equal((await postItem(read(author),{now})).status,404)
-  assert.equal((await mediaItem(file(author),{now})).status,404)
+  assert.throws(()=>db.db.prepare('DELETE FROM posts WHERE id=?').run(id),/division post/)
+  assert.equal((await mediaItem(context(guest,'/api/media/'+lecture,'GET',undefined,{id:lecture}),{now})).status,200)
+  assert.equal((await postItem(read(guest),{now})).status,200)
+  assert.equal((await mediaItem(context(guest,'/api/media/'+gameFile,'GET',undefined,{id:gameFile}),{now})).status,404)
   const withdrawn=await authDeleteAccount(context(author,'/api/auth/account','DELETE',{confirm:true}),{now})
   assert.equal(withdrawn.status,200)
   assert.equal(db.rows('users').find(r=>r.id===author.user.id).status,'withdrawn')
-  assert.deepEqual(db.rows('post_attachments').map(r=>r.id),[doc])
-  assert.deepEqual([...bucket.store.keys()],[key])
+  assert.deepEqual(db.rows('post_attachments').map(r=>r.id).sort(),[doc,gameFile,slides,lecture].sort())
+  assert.deepEqual([...bucket.store.keys()].sort(),keys)
   // 오래된 대기열이 남아 있어도 실제 파일을 제거해서는 안 됩니다.
   db.db.prepare('INSERT INTO media_removals(r2_key) VALUES(?)').run(key)
   const later=Date.UTC(2036,11,27)
   await care.scheduled({scheduledTime:later},env)
   assert.equal(db.rows('media_removals').length,0)
   assert.equal(db.rows('user_sessions').length,0)
+  assert.deepEqual(db.rows('studio_material_files').map(r=>r.r2_key).sort(),keys)
+  assert.deepEqual([...bucket.store.keys()].sort(),keys)
+  assert.equal(db.rows('post_revisions').filter(r=>r.review_status==='pending').length,2)
   const reader=await createUser(env,{email:'reader@example.org',name:'동료',nickname:'동료',roleId:'division',now:later})
   const post=(await (await postItem(read(reader),{now:later})).json()).post
   assert.equal(post.content,'교실 게임 아이디어')

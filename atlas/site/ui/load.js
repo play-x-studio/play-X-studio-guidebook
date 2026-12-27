@@ -116,3 +116,9 @@ window.PX_LOAD=(()=>{
  }
  return {script,style,article,model,file,stage,drop}
 })()
+// 전역 팝오버 코어(scripts/pop.js)는 처음 팝오버를 열거나 <select>를 향상시킬 때 지연 로드합니다.
+window.PXPop=(()=>{
+ const load=()=>window.PXPop&&!window.PXPop._lazy?Promise.resolve(window.PXPop):PX_LOAD.script('scripts/pop.js').then(()=>window.PXPop)
+ const call=m=>(...a)=>load().then(p=>p&&!p._lazy?p[m]?.(...a):null)
+ return {_lazy:true,open:call('open'),select:call('select'),menu:call('menu'),SelectMenu:call('SelectMenu'),ActionMenu:call('ActionMenu'),enhanceSelect:call('enhanceSelect'),enhanceAll:call('enhanceAll'),sync:call('sync'),openMulti:call('openMulti'),openViewSettings:call('openViewSettings'),openNotifications:call('openNotifications'),close(){},destroy(){}}
+})()

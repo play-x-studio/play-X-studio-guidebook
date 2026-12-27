@@ -1004,6 +1004,16 @@ export async function authDeleteAccount(context, opts = {}) {
       db.prepare('DELETE FROM user_sessions WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM user_state WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM post_reactions WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM comment_reactions WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM post_drafts WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM collections WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM notifications WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM notification_preferences WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM notice_reads WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM approval_requests WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM idempotency_keys WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM training_progress WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM studio_features WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM admin_profiles WHERE user_id=?1').bind(session.row.user_id)
     ]
     if ((activity?.cnt ?? 0) === 0) {
@@ -1020,9 +1030,11 @@ export async function authDeleteAccount(context, opts = {}) {
           SET email = ?1, email_verified = 0, password_hash = NULL, auth_subject = NULL,
               nickname = ?2, display_name = '탈퇴한 회원', school_level = NULL, bio = '',
               job_title = '', avatar_data = '', avatar_preset = 'user', google_avatar_data = '',
-              role_id = 'member', status = 'withdrawn', updated_at = ?3
+              role_id = 'member', status = 'withdrawn', studio_links_json = '[]', updated_at = ?3
           WHERE id = ?4
-        `).bind(anonEmail, anonNick, nowIso, session.row.user_id)
+        `).bind(anonEmail, anonNick, nowIso, session.row.user_id),
+        db.prepare(`UPDATE posts SET status='hidden', version=version+1 WHERE author_id=?1 AND board_id='showcase'
+          AND status='published' AND ?2=0`).bind(session.row.user_id, Number(body.keepGamesPublic === true))
       ])
     }
     await purgeRemovedMedia(env).catch(() => {})
@@ -1050,4 +1062,99 @@ export async function purgeRemovedMedia(env) {
     }
   }
   if (done.length) await db.batch(done)
+}
+
+export const ROLE_RANKS = { pending: 5, member: 10, division: 20, admin: 20, verified_teacher: 20, moderator: 50, super_admin: 100 }
+const activeAdminsSql = `SELECT u.id FROM users u JOIN admin_profiles a ON a.user_id=u.id
+  WHERE u.role_id='super_admin' AND u.status='active' AND a.is_active=1`
+export const canRemoveAdmin = `(id NOT IN (${activeAdminsSql}) OR (SELECT count(*) FROM (${activeAdminsSql})) > 1)`
+
+async function rateLimit(db, bucket, hash, now, limit, windowMs) {
+  const result = await db.prepare(`INSERT INTO rate_limits(bucket,key_hash,window_start,count)
+    SELECT ?1,?2,?3,1 WHERE (SELECT coalesce(sum(count),0) FROM rate_limits
+      WHERE bucket=?1 AND key_hash=?2 AND window_start>?4) < ?5
+    ON CONFLICT(bucket,key_hash,window_start) DO UPDATE SET count=count+1`)
+    .bind(bucket, hash, now, now - windowMs, limit).run()
+  if (result.meta.changes) return null
+  const first = await db.prepare(`SELECT min(window_start) AS start FROM rate_limits
+    WHERE bucket=? AND key_hash=? AND window_start>?`).bind(bucket, hash, now - windowMs).first()
+  const retry = Math.max(1, Math.ceil(((first?.start ?? now) + windowMs - now) / 1000))
+  return fail(429, 'rate_limited', '잠시 후 다시 시도해 주십시오.', [['Retry-After', String(retry)]])
+}
+
+async function withRequestKey(ctx, execute) {
+  const { request, env, body, url, db, now, uid } = ctx
+  const rid = request.headers.get('Idempotency-Key') ?? request.headers.get('X-Request-Id') ?? body.requestId
+  if (rid == null) return execute()
+  if (typeof rid !== 'string' || !/^[a-zA-Z0-9.:_-]{1,128}$/.test(rid)) return fail(400, 'invalid_request_id', '요청 식별자를 확인해 주십시오.')
+  const owner = uid ?? 'anonymous:' + await hmacHex(env.AUTH_SECRET.trim(), 'anon:' + (request.headers.get('CF-Connecting-IP') || 'local'))
+  const key = [owner, request.method + ' ' + url.pathname + url.search, rid]
+  const hash = await hmacHex(env.AUTH_SECRET.trim(), JSON.stringify(body))
+  const where = 'user_id=?1 AND operation=?2 AND request_id=?3'
+  const [claim, cached] = await db.batch([
+    db.prepare(`INSERT INTO idempotency_keys VALUES (?1,?2,?3,?4,0,'{}',?5)
+      ON CONFLICT(user_id,operation,request_id) DO UPDATE SET body_hash=?4,status_code=0,response_json='{}',expires_at=?5
+      WHERE expires_at<=?6`).bind(...key, hash, isoAt(now + 86400000), isoAt(now)),
+    db.prepare(`SELECT body_hash,status_code,response_json FROM idempotency_keys WHERE ${where}`).bind(...key)
+  ])
+  if (!claim.meta.changes) {
+    const row = cached.results[0]
+    if (row.body_hash !== hash) return fail(409, 'idempotency_conflict', '같은 요청 번호로 다른 내용을 보낼 수 없습니다.')
+    if (!row.status_code) return fail(409, 'in_progress', '처리 중인 요청입니다.')
+    return jsonResp(JSON.parse(row.response_json), row.status_code)
+  }
+  const response = await execute()
+  if (response.ok) {
+    await db.prepare(`UPDATE idempotency_keys SET status_code=?4,response_json=?5 WHERE ${where}`)
+      .bind(...key, response.status, await response.clone().text()).run()
+  } else if (response.status < 500) {
+    await db.prepare(`DELETE FROM idempotency_keys WHERE ${where}`).bind(...key).run()
+  }
+  return response
+}
+
+// 보호 가이드(/guide) 내부 API 공용 래퍼: 항상 승인된 회원 세션(authenticateRequest)을 우선 검증합니다.
+export function endpoint(methods, handler, config = {}) {
+  return async (context, opts = {}) => {
+    const { request, env, params = {} } = context
+    const { method } = request
+    const url = new URL(request.url)
+    const now = opts.now ?? Date.now()
+    const read = method === 'GET'
+    if (!methods.split(' ').includes(method)) return fail(405, 'method', '허용되지 않은 요청입니다.')
+    if (!requireSameOrigin(request, url, read)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
+    const db = getAppDb(env)
+    if (config.authRequired && !isAuthEnabled(env)) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
+    if (!db) return fail(503, 'off', '데이터베이스가 연결되어 있지 않습니다.')
+    try {
+      const auth = await authenticateRequest(request, env, url, now)
+      if (!auth) return fail(401, 'unauthorized', '로그인이 필요합니다.')
+      const rank = auth.row.role_rank ?? 0
+      const hasPerm = config.permission ? hasPermission(auth, config.permission) : true
+      if (!hasPerm || (config.rank && rank < config.rank && !auth.canAdmin)) {
+        return fail(403, 'forbidden', '권한이 없습니다.')
+      }
+      const body = read || !request.body ? {} : await readJsonBody(request, config.bytes ?? 8192)
+      if (body instanceof Response) return body
+      const uid = auth.row.user_id
+      const bucket = config.bucket ?? method + ':' + url.pathname.split('/').slice(2, 4).join('/')
+      const hash = await sha256B64u(uid)
+      const ctx = { context, request, env, auth, db, uid, rank, now, stamp: isoAt(now), params, url, body, opts, method }
+      const execute = async () => {
+        const limited = await rateLimit(db, bucket, hash, now, config.limit ?? 60, config.windowMs ?? 60000)
+        if (limited) return limited
+        if (!read && Math.random() < 0.05) {
+          await db.batch([
+            db.prepare('DELETE FROM rate_limits WHERE rowid IN (SELECT rowid FROM rate_limits WHERE window_start<=? LIMIT 128)').bind(now - 86400000),
+            db.prepare('DELETE FROM idempotency_keys WHERE rowid IN (SELECT rowid FROM idempotency_keys WHERE expires_at<=? LIMIT 128)').bind(isoAt(now))
+          ])
+        }
+        return handler(ctx)
+      }
+      return await (read ? execute() : withRequestKey(ctx, execute))
+    } catch (err) {
+      if (opts.onError) opts.onError(err)
+      return fail(500, 'server', '요청 처리 중 오류가 발생했습니다.')
+    }
+  }
 }

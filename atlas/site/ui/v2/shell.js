@@ -59,11 +59,15 @@ function breadcrumbHTML(key,c,o,sub){
   const sec=typeof pxAccount==='object'?pxAccount.sectionOf(slug):null
   if(slug&&sec&&sec[0]!=='profile')parts.push(['mypage','마이페이지'],['',sec[1]])
   else parts.push(['','마이페이지'])
- }else if(key==='community'){
-  const seg=location.hash.split('/')[1]||''
-  const labels={write:'글쓰기',edit:'글 수정',post:'게시글',notice:'공지사항',free:'자유·질문',showcase:'작품 공유',tips:'수업 활용 팁',studio:'분과 자료실'}
-  if(seg&&labels[seg])parts.push(['community','커뮤니티'],['',labels[seg]])
-  else parts.push(['','커뮤니티'])
+ }else if(key==='division'){
+  const segs=location.hash.slice(1).split('/')
+  const seg=segs[1]||''
+  const labels={notice:'공지사항',free:'자유 게시판',ideas:'아이디어 공유',training:'연수 자료',games:'게임 콘텐츠 배포',write:'새 글 작성',edit:'글 수정',post:'게시글',search:'분과 검색',studio:'제작자 작업실',me:'내 자료함',admin:'운영 콘솔'}
+  if(seg&&labels[seg]){
+   parts.push(['division','게임 분과'])
+   if(seg==='write'&&segs[2]&&labels[segs[2]])parts.push(['division/'+segs[2],labels[segs[2]]],['','글쓰기'])
+   else parts.push(['',labels[seg]])
+  }else parts.push(['','게임 분과'])
  }else if(key!=='home'){
   parts.push(['',shell[key]||'찾을 수 없는 페이지'])
  }
@@ -93,6 +97,7 @@ function renderTabBar(key,hidden=false){
  const tabs=[
   ['home','house','홈',key==='home'],
   ['contents','list-tree','목차',key==='contents'||key==='topic'||key==='read'],
+  ['division','users','분과',key==='division'],
   ['lexicon','library-big','용어',key==='lexicon'||key==='errors'||key==='ui'],
   ['saved','bookmark','보관함',key==='saved']
  ]

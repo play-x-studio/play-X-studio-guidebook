@@ -45,6 +45,13 @@ const REQUIRED_TOKENS = [
   '--px-touch-min',
   '--px-icon-stroke',
   '--px-crumb-max',
+  '--px-pop-radius',
+  '--px-pop-pad',
+  '--px-pop-item-radius',
+  '--px-pop-item-h',
+  '--px-pop-offset',
+  '--px-pop-shadow',
+  '--px-sheet-radius',
 ]
 
 const ALLOWED_WEIGHT = /^(400|500|600|700|normal|bold|inherit|var\(--px-fw-[a-z-]+\))$/i
@@ -196,6 +203,17 @@ function checkBuiltCss(filePath, label, fontUrlPattern) {
 }
 checkBuiltCss(GUIDE_CSS, 'guide.css', /url\(\.\.\/fonts\/ui\.woff2\?v=[a-f0-9]{12}\)/)
 checkBuiltCss(LANDING_CSS, 'landing.css', /url\(\/fonts\/ui\.woff2\?v=[a-f0-9]{12}\)/)
+for (const extraRel of ['pages-v2/styles/pop.css', 'pages-v2/styles/division.css']) {
+  const full = join(ROOT, extraRel)
+  if (!existsSync(full)) continue
+  const built = readFileSync(full, 'utf8')
+  const hexes = built.match(/#[0-9a-fA-F]{3,8}\b/g) || []
+  const funcs = built.match(/\b(?:rgb|rgba|hsl|hsla)\s*\(/gi) || []
+  const badW = findDisallowedWeights(built)
+  if (hexes.length) errors.push(`${extraRel}: 빌드 산출물 원시 hex ${hexes.length}건`)
+  if (funcs.length) errors.push(`${extraRel}: 빌드 산출물 rgb/rgba/hsl ${funcs.length}건`)
+  if (badW.length) errors.push(`${extraRel}: 빌드 산출물 비허용 font-weight`)
+}
 
 // 6. 내부 교정·시안·위키 파일의 공개 산출물 유입 방지
 if (existsSync(PAGES_DIR)) {

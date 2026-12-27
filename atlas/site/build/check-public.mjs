@@ -68,9 +68,11 @@ for (const bg of ['silk', 'night', 'tall', 'tall-night']) {
   assert(landingCss.includes(`/landing/${bg}.webp?v=${PX_VERSION}`), `landing.css에 배경 그림 /landing/${bg}.webp?v=${PX_VERSION} 누락`)
 }
 const FORBIDDEN_PUBLIC_REFS = [
-  'scripts/catalog.js', 'scripts/reader.js', 'scripts/chat-index.js', 'scripts/mypage.js', 'scripts/community.js',
-  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'entries/', 'models/cat.glb', 'chat/',
-  '/api/ask', '/api/find', '/api/posts', '/api/media', '/api/admin',
+  'scripts/catalog.js', 'scripts/reader.js', 'scripts/chat-index.js', 'scripts/mypage.js',
+  'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js',
+  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css',
+  'entries/', 'models/cat.glb', 'chat/',
+  '/api/ask', '/api/find', '/api/posts', '/api/division', '/api/media', '/api/admin',
   '/api/auth/register', '/api/auth/login', '__PX_GUIDE_TOKEN__',
   'landing-v2', 'landing-v3', 'preview.html', 'design-lab.html'
 ]
@@ -184,16 +186,22 @@ for (const ch of DATA.items) {
 
 const expected = new Set([
   'index.html', 'landing.js', 'landing.css', 'guide/index.html', '404.html', 'privacy.html', 'terms.html',
-  'robots.txt', '_headers', '_routes.json', 'styles/guide.css', 'styles/admin.css',
+  'robots.txt', '_headers', '_routes.json', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css',
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png',
   'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js',
-  'scripts/errors.js', 'scripts/mypage.js', 'scripts/community.js', 'scripts/chat-index.js',
+  'scripts/errors.js', 'scripts/mypage.js', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
   'models/station.glb', 'models/coast.glb', 'models/cat.glb'
 ])
 for (const name of LANDING_MEDIA) expected.add('landing/' + name + '.webp')
 assert(gzipSync(readFileSync(join(root, 'scripts/mypage.js')), { level: 9 }).length <= 15 * 1024, 'scripts/mypage.js gzip 상한(15KB) 초과')
-assert(gzipSync(readFileSync(join(root, 'scripts/community.js')), { level: 9 }).length <= 20 * 1024, 'scripts/community.js gzip 상한(20KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/pop.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop.js gzip 상한(6KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/pop-extra.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop-extra.js gzip 상한(6KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/pop.css')), { level: 9 }).length <= 5 * 1024, 'styles/pop.css gzip 상한(5KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division.js')), { level: 9 }).length <= 38 * 1024, 'scripts/division.js gzip 상한(38KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division-admin.js')), { level: 9 }).length <= 14 * 1024, 'scripts/division-admin.js gzip 상한(14KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division-editor.js')), { level: 9 }).length <= 165 * 1024, 'scripts/division-editor.js gzip 상한(165KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/division.css')), { level: 9 }).length <= 14 * 1024, 'styles/division.css gzip 상한(14KB) 초과')
 
 const privacyHtml = read('privacy.html')
 const termsHtml = read('terms.html')
@@ -205,7 +213,7 @@ assert(termsHtml.includes('<!--public-contact-->') && termsHtml.includes('/guide
 for (const engine of ['arcade', 'babylon', 'billboard', 'drawing', 'excalibur', 'konva', 'matter', 'pet', 'phaser', 'pixi', 'planck', 'rapier', 'space'])
   expected.add('engines/' + engine + '.js')
 expected.add('fonts/ui.woff2')
-for (const name of ['Pretendard-OFL', 'Godot-docs-CC-BY-3.0', 'simple-icons-CC0', 'babylon', 'excalibur', 'konva', 'lucide', 'matter-js', 'phaser', 'pixi', 'planck', 'rapier', 'three'])
+for (const name of ['Pretendard-OFL', 'Godot-docs-CC-BY-3.0', 'simple-icons-CC0', 'babylon', 'excalibur', 'konva', 'lucide', 'matter-js', 'phaser', 'pixi', 'planck', 'prosemirror', 'rapier', 'three', 'tiptap', 'valibot'])
   expected.add('licenses/' + name + '.txt')
 
 // Tier-1 (7종) · Tier-2 (4종) 에셋 및 용량 예산 검사
@@ -242,8 +250,8 @@ assert.deepEqual(manifest, {
   icons: [192, 512].map(n => ({src: 'icon-' + n + '.png', sizes: n + 'x' + n, type: 'image/png', purpose: 'any maskable'}))
 }, '공개 설치 정보에는 지정된 이름, 시작 주소와 아이콘만 포함합니다.')
 
-// SNS 브랜드 아이콘 3종 및 creators.json 검증
-for (const b of ['instagram', 'threads', 'youtube']) assert(BRAND_ICONS?.[b], 'BRAND_ICONS 누락: ' + b)
+// SNS 및 안전 링크 카드 브랜드 아이콘 및 creators.json 검증
+for (const b of ['instagram', 'threads', 'youtube', 'github', 'notion', 'google', 'canva']) assert(BRAND_ICONS?.[b], 'BRAND_ICONS 누락: ' + b)
 assert(Array.isArray(DATA.creators) && DATA.creators.length === 2, 'creators 2명 필수')
 assert.deepEqual(DATA.creators.map(c => c.name), ['박준효', '찰떡쌤'], '공식 크레딧 이름 불일치')
 const allowedHosts = new Set(['www.instagram.com', 'www.threads.com', 'www.youtube.com'])

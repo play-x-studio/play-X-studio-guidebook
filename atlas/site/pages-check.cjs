@@ -258,14 +258,71 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
   const legacyCalls = []
   const boards = [
     { id: 'notice', name: '공지사항', description: '운영 안내', readMinRank: 0, writeMinRank: 50, postCount: 0, canWrite: false },
-    { id: 'free', name: '자유·질문', description: '질문과 이야기', readMinRank: 0, writeMinRank: 10, postCount: 0, canWrite: true },
-    { id: 'showcase', name: '작품 공유', description: '만든 게임 공유', readMinRank: 0, writeMinRank: 10, postCount: 0, canWrite: true },
-    { id: 'tips', name: '수업 활용 팁', description: '교실 활용 노하우', readMinRank: 0, writeMinRank: 10, postCount: 0, canWrite: true }
+    { id: 'free', name: '자유 게시판', description: '질문과 나눔', readMinRank: 5, writeMinRank: 10, postCount: 0, canWrite: true },
+    { id: 'ideas', name: '아이디어 공유', description: '게임 아이디어', readMinRank: 5, writeMinRank: 10, postCount: 0, canWrite: true },
+    { id: 'training', name: '연수 자료', description: '강의안·자료팩', readMinRank: 0, writeMinRank: 10, postCount: 0, canWrite: true },
+    { id: 'showcase', name: '게임 콘텐츠 배포', description: '수업 게임 배포', readMinRank: 0, writeMinRank: 10, postCount: 0, canWrite: true }
   ]
-  const postsStore = []
+  const postsStore = [
+    {
+      id: 'post-seed-notice', boardId: 'notice', boardName: '공지사항', category: 'ops',
+      title: '2027학년도 게임 분과 회원 승인제 및 게임 콘텐츠 배포 오픈 안내',
+      content: '게임 분과 운영 안내입니다.', contentFormat: 'plain', pinLevel: 2, isPinned: true,
+      status: 'published', isLocked: false, viewCount: 120, likeCount: 8, commentCount: 2, version: 1,
+      attachments: [], author: { id: 'u-admin', nickname: '찰떡쌤', name: '찰떡쌤', roleId: 'super_admin' },
+      viewer: { liked: false, bookmarked: false, canEdit: false, canDelete: false },
+      createdAt: Date.now() - 3600000, updatedAt: Date.now() - 3600000
+    },
+    {
+      id: 'post-seed-game', boardId: 'showcase', boardName: '게임 콘텐츠 배포', category: 'puzzle',
+      title: '어휘력 타워 디펜스', content: '국어 낱말 뜻을 맞혀 성문을 지키는 수업 디펜스입니다.', contentFormat: 'plain',
+      status: 'published', isLocked: false, viewCount: 85, likeCount: 24, commentCount: 3, version: 1,
+      genre: 'puzzle', levels: ['e'], grades: ['e3', 'e4'], subjects: ['kor'], useCases: ['group'], envs: ['scr'], durationMin: 10,
+      game: { summary30: '국어 낱말을 맞혀 성문을 지키는 수업 디펜스', externalUrl: 'https://example.org/demo-game', license: 'cc-by-nc-4.0', linkStatus: 'ok' },
+      attachments: [], author: { id: 'u-admin', nickname: '찰떡쌤', name: '찰떡쌤', roleId: 'verified_teacher' },
+      viewer: { liked: false, bookmarked: false, canEdit: false, canDelete: false },
+      createdAt: Date.now() - 7200000, updatedAt: Date.now() - 7200000
+    }
+  ]
   const commentsStore = []
   const attachmentsStore = new Map()
+  const collectionsStore = []
+  const intentsStore = new Map()
   const PNG_TINY = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0xe2, 0x21, 0xbc, 0x33, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82])
+
+  await p.route('**/api/division/**', async route => {
+    const req = route.request(), u = new URL(req.url())
+    const sub = u.pathname.replace(/^\/api\/division\/?/, '')
+    const user = authData.stage === 'ready' ? authData.user : null
+    if (sub === 'home' && req.method() === 'GET') {
+      const pubGames = postsStore.filter(x => x.boardId === 'showcase')
+      const pubFeed = postsStore.filter(x => user || x.boardId === 'notice' || x.boardId === 'training')
+      return route.fulfill({ json: { mustReadNotice: postsStore.find(x => x.boardId === 'notice' && x.pinLevel === 2) || null, recentGames: pubGames.slice(0, 4), recentFeed: pubFeed.slice(0, 6), unreadCount: user ? 1 : 0, approval: { latest: null, isLegacyMember: false }, continueItem: null } })
+    }
+    if (sub === 'notifications' && req.method() === 'GET') {
+      return route.fulfill({ json: { items: [], unreadCount: 0 } })
+    }
+    if (sub === 'notifications' && req.method() === 'PATCH') {
+      return route.fulfill({ json: { ok: true, unreadCount: 0 } })
+    }
+    if (sub === 'collections' && req.method() === 'GET') {
+      return route.fulfill({ json: { items: collectionsStore } })
+    }
+    if (sub === 'bookmarks' && req.method() === 'GET') {
+      return route.fulfill({ json: { items: postsStore.filter(x => x.viewer?.bookmarked), collections: collectionsStore } })
+    }
+    if (sub === 'me' && req.method() === 'GET') {
+      return route.fulfill({ json: { items: postsStore.filter(x => x.author?.id === user?.id), drafts: [], counts: { games: 0, posts: 0, drafts: 0 } } })
+    }
+    if (sub === 'search' && req.method() === 'GET') {
+      return route.fulfill({ json: { items: postsStore, total: postsStore.length } })
+    }
+    if (sub.startsWith('drafts')) {
+      if (req.method() === 'GET') return route.fulfill({ json: { draft: null } })
+      return route.fulfill({ json: { ok: true, version: 1, updatedAt: Date.now() } })
+    }
+    return route.fulfill({ json: { ok: true, items: [] } })
+  })
 
   await p.route('**/api/auth/**', async route => {
     const req = route.request(), u = new URL(req.url())
@@ -317,6 +374,23 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
 
   await p.route('**/api/media/**', async route => {
     const req = route.request(), u = new URL(req.url())
+    if (u.pathname === '/api/media/intents' && req.method() === 'POST') {
+      const body = req.postDataJSON() || {}
+      const iid = 'int-' + (intentsStore.size + 1)
+      intentsStore.set(iid, body)
+      return route.fulfill({ status: 201, json: { intentId: iid, uploadUrl: '/api/media/intents/' + iid, completeUrl: '/api/media/intents/' + iid + '/complete' } })
+    }
+    if (u.pathname.startsWith('/api/media/intents/') && req.method() === 'PUT') {
+      return route.fulfill({ status: 200, json: { ok: true } })
+    }
+    if (u.pathname.startsWith('/api/media/intents/') && u.pathname.endsWith('/complete') && req.method() === 'POST') {
+      const iid = u.pathname.split('/')[4]
+      const meta = intentsStore.get(iid) || {}
+      const id = 'att-' + (attachmentsStore.size + 1)
+      const att = { id, url: '/api/media/' + id, originalName: meta.originalName || 'demo.png', mimeType: meta.mimeType || 'image/png', sizeBytes: meta.sizeBytes || PNG_TINY.length, kind: meta.kind || 'image', scanStatus: 'ready', status: 'pending', createdAt: Date.now() }
+      attachmentsStore.set(id, att)
+      return route.fulfill({ status: 201, json: { attachment: att } })
+    }
     if (u.pathname === '/api/media/upload' && req.method() === 'POST') {
       if (!authData.user || authData.stage !== 'ready') return route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: '로그인이 필요합니다.' } } })
       const id = 'att-' + (attachmentsStore.size + 1)
@@ -346,7 +420,8 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
     if (segs.length === 0 && req.method() === 'GET') {
       const board = u.searchParams.get('board') || ''
       const items = board ? postsStore.filter(x => x.boardId === board) : postsStore
-      return route.fulfill({ json: { items, page: 1, limit: 15, total: items.length, hasMore: false } })
+      const facets = u.searchParams.get('facets') === '1' ? { lv: { e: 1 }, gr: { e3: 1, e4: 1 }, ge: { puzzle: 1 }, sb: { kor: 1 }, us: { group: 1 }, en: { scr: 1 } } : undefined
+      return route.fulfill({ json: { items, page: 1, limit: 20, total: items.length, hasMore: false, facets } })
     }
     if (segs.length === 0 && req.method() === 'POST') {
       if (!user) return route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: '로그인이 필요합니다.' } } })
@@ -354,8 +429,9 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
       const b = boards.find(x => x.id === body.boardId) || boards[1]
       const atts = (body.attachmentIds || []).map(id => attachmentsStore.get(id)).filter(Boolean)
       const post = {
-        id: 'post-' + (postsStore.length + 1), boardId: b.id, boardName: b.name, title: body.title, content: body.content,
-        tags: body.tags || [], status: 'published', isPinned: false, isLocked: false, viewCount: 0, likeCount: 0, commentCount: 0,
+        id: 'post-' + (postsStore.length + 1), boardId: b.id, boardName: b.name, category: body.category || 'talk',
+        title: body.title, content: body.content || '', contentFormat: body.contentFormat || 'plain', contentJson: body.contentJson || null,
+        tags: body.tags || [], status: 'published', pinLevel: 0, isPinned: false, isLocked: false, viewCount: 0, likeCount: 0, commentCount: 0, version: 1,
         attachmentCount: atts.length, attachments: atts,
         author: { id: user.id, nickname: user.nickname, name: user.name, roleId: user.roleId, avatar: '', avatarPreset: 'user' },
         viewer: { liked: false, bookmarked: false, canEdit: true, canDelete: true, canModerate: false, canPin: false },
@@ -370,13 +446,16 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
       post.viewCount += 1
       return route.fulfill({ json: { post } })
     }
-    if (segs.length === 2 && segs[1] === 'react' && req.method() === 'POST') {
+    if (segs.length === 2 && segs[1] === 'react' && ['POST', 'PUT', 'DELETE'].includes(req.method())) {
       const post = postsStore.find(x => x.id === segs[0])
       const body = req.postDataJSON() || {}
-      const active = body.kind === 'like' ? !post.viewer.liked : !post.viewer.bookmarked
-      if (body.kind === 'like') { post.viewer.liked = active; post.likeCount += active ? 1 : -1 }
+      const active = req.method() === 'PUT' ? true : req.method() === 'DELETE' ? false : (body.kind === 'like' ? !post.viewer.liked : !post.viewer.bookmarked)
+      if (body.kind === 'like') { const prev = !!post.viewer.liked; post.viewer.liked = active; if (prev !== active) post.likeCount += active ? 1 : -1 }
       else post.viewer.bookmarked = active
       return route.fulfill({ json: { kind: body.kind, active, likeCount: post.likeCount } })
+    }
+    if (segs.length === 2 && ['read', 'launch', 'link-reports', 'progress', 'accepted-answer'].includes(segs[1])) {
+      return route.fulfill({ json: { ok: true } })
     }
     if (segs.length === 2 && segs[1] === 'comments' && req.method() === 'GET') {
       const items = commentsStore.filter(c => c.postId === segs[0])
@@ -443,7 +522,7 @@ const run = async (type, width, height, part) => {
     })
     const authCtx = await mockAuth(p)
     p.on('request', r => {
-      if (r.method() !== 'GET' && !/\/api\/(ask|find|posts(?:\/.*)?|media(?:\/.*)?|auth\/(profile|sync|logout|account))$/.test(r.url())) posts.push(r.method() + ' ' + r.url())
+      if (r.method() !== 'GET' && !/\/api\/(ask|find|posts(?:\/.*)?|division(?:\/.*)?|media(?:\/.*)?|auth\/(profile|sync|logout|account))$/.test(r.url())) posts.push(r.method() + ' ' + r.url())
     })
     const ready = async key => {
       await p.waitForFunction(k => window.PX_RELEASE === true && pathNow === k && !document.querySelector('main.lost'), key)
@@ -762,9 +841,14 @@ const runGuideAccessAndCore = async () => {
     await p3.click('#results a[href="/guide/#errors/module-not-found"]')
     await p3.waitForFunction(() => pathNow === 'errors/module-not-found')
 
-    // 신규 승인 회원 권한·마이페이지(Google 전용·프로필 수정·고정 수준·동기화·관리자 차단) E2E 검증
+    // 신규 승인 회원 권한·마이페이지(Google 전용·프로필 수정·고정 수준·동기화·관리자 차단) + px-pop 잘림 0px 검증
     await p3.click('[data-user-toggle]')
-    await p3.waitForSelector('#userMenuPopover:not([hidden]) a[href="/guide/#mypage"]')
+    await p3.waitForSelector('#userMenuPopover[data-state="open"] a[href="/guide/#mypage"]')
+    const userPopOv = await p3.evaluate(() => {
+      const el = document.getElementById('userMenuPopover'), r = el.getBoundingClientRect()
+      return Math.max(0, -r.left, -r.top, r.right - innerWidth, r.bottom - innerHeight)
+    })
+    assert.equal(userPopOv, 0, '사용자 메뉴 팝오버 뷰포트 잘림: ' + userPopOv)
     assert.equal(await p3.locator('#userMenuPopover [data-user-admin-link]').count(), 0, '일반 회원에게 관리자 메뉴가 노출되었습니다.')
     assert.equal(await p3.locator('#userMenuPopover [data-public-home]').getAttribute('href'), '/', '사용자 메뉴 분과 소개 링크 오류')
     await p3.click('#userMenuPopover a[href="/guide/#mypage"]')
@@ -797,25 +881,57 @@ const runGuideAccessAndCore = async () => {
     await p3.waitForFunction(() => pathNow === 'mypage' && location.hash === '#mypage')
     assert.equal(await p3.locator('[data-admin-panel]').count(), 0, '일반 회원에게 관리자 패널이 열렸습니다.')
 
-    // 커뮤니티(글쓰기·R2 첨부·좋아요·댓글) E2E 검증
-    await p3.goto(guideBase + '#community')
-    await p3.waitForFunction(() => pathNow === 'community' && Boolean(window.PX_COMMUNITY))
-    await p3.waitForSelector('.px-cm-tab')
-    await p3.click('.px-cm-toolbar a[href^="/guide/#community/write"]')
-    await p3.waitForSelector('[data-cm-editor="new"]')
-    await p3.setInputFiles('[data-cm-file-input]', { name: 'demo.png', mimeType: 'image/png', buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) })
-    await p3.waitForSelector('.px-cm-attach-chip')
-    await p3.fill('[data-cm-editor="new"] input[name="title"]', '커뮤니티 첫 글 테스트')
-    await p3.fill('[data-cm-editor="new"] textarea[name="content"]', '사진 첨부와 댓글 연동 확인입니다.')
-    await p3.click('[data-cm-editor="new"] button[type="submit"]')
-    await p3.waitForSelector('.px-cm-detail-title')
-    assert.equal(await p3.locator('.px-cm-gallery-item img').count(), 1, 'R2 첨부 이미지 미표시')
-    await p3.click('[data-cm-react="like"]')
-    await p3.waitForFunction(() => document.querySelector('[data-cm-react="like"]')?.innerText.includes('1'))
-    await p3.fill('[data-cm-comment-form] textarea', '첫 댓글 테스트입니다.')
-    await p3.click('[data-cm-comment-form] button[type="submit"]')
-    await p3.waitForSelector('.px-cm-comment-body')
-    assert(await p3.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '커뮤니티 상세 가로 넘침')
+    // 구 주소 11종 대표 리다이렉트 검증
+    for (const [oldH, newH] of [['community', 'division'], ['community/showcase', 'division/games'], ['community/tips', 'division/free/cat=tips'], ['topic/lab', 'division/games']]) {
+      await p3.goto(guideBase + '#' + oldH)
+      await p3.waitForFunction(k => pathNow === k && location.hash === '#' + k, newH)
+    }
+    // 게임 분과 5탭 + 배지 예산제 + 1행 Strip + px-pop 잘림 0px + Tiptap v3 글쓰기·좋아요·댓글 E2E 검증
+    await p3.goto(guideBase + '#division')
+    await p3.waitForFunction(() => pathNow === 'division' && Boolean(window.PX_DIVISION))
+    await p3.waitForSelector('[data-px-item]')
+    const divAudit = await p3.evaluate(() => {
+      const items = [...document.querySelectorAll('#main [data-px-item]')]
+      const bad = items.filter(it => it.querySelectorAll('[data-px-badge]').length > 1 || it.querySelectorAll('[data-px-chip]').length > 0 || it.querySelectorAll('[data-px-meta]>span').length > 3 || it.querySelectorAll('[data-px-metric]').length > 2)
+      return { count: items.length, bad: bad.length, over: document.documentElement.scrollWidth - innerWidth }
+    })
+    assert(divAudit.count >= 1 && divAudit.bad === 0 && divAudit.over <= 1, '게임 분과 홈 배지 예산/오버플로 위반: ' + JSON.stringify(divAudit))
+    await p3.goto(guideBase + '#division/games')
+    await p3.waitForFunction(() => pathNow === 'division/games' && document.querySelector('[data-px-strip]'))
+    const gamesStrip = await p3.evaluate(() => {
+      const s = document.querySelector('[data-px-strip]')
+      const trigs = [...s.querySelectorAll('.px-pop-trig')].filter(el => el.offsetHeight > 0)
+      const ys = trigs.map(el => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2))
+      const spread = ys.length ? Math.max(...ys) - Math.min(...ys) : 0
+      return { spread, over: document.documentElement.scrollWidth - innerWidth }
+    })
+    assert(gamesStrip.spread <= 2 && gamesStrip.over <= 1, '게임 배포 Strip 1행 위반: ' + JSON.stringify(gamesStrip))
+    await p3.click('[data-g-axis="ge"]')
+    await p3.waitForSelector('.px-pop[data-state="open"]')
+    const facetPop = await p3.evaluate(() => {
+      const el = document.querySelector('.px-pop[data-state="open"]'), r = el.getBoundingClientRect()
+      const over = Math.max(0, -r.left, -r.top, r.right - innerWidth, r.bottom - innerHeight)
+      const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 12, r.top + 12], [r.right - 12, r.bottom - 12]]
+      const occluded = pts.filter(([x, y]) => !document.elementsFromPoint(x, y).some(n => el.contains(n) || n === el)).length
+      return { over, occluded }
+    })
+    assert(facetPop.over <= 1 && facetPop.occluded === 0, '게임 파셋 px-pop 잘림/가림: ' + JSON.stringify(facetPop))
+    await p3.keyboard.press('Escape')
+    await p3.goto(guideBase + '#division/free')
+    await p3.waitForFunction(() => pathNow === 'division/free' && document.querySelector('a[href$="#division/write/free"]'))
+    await p3.click('a[href$="#division/write/free"]')
+    await p3.waitForFunction(() => Boolean(window.PX_DIVISION_EDITOR) && Boolean(document.querySelector('[data-ed-title]')))
+    await p3.fill('[data-ed-title]', '게임 분과 첫 글 테스트')
+    await p3.click('.px-ed-pm')
+    await p3.keyboard.type('게임 분과 자유 게시판 에디터 통합 검증 본문입니다.')
+    await p3.locator('[data-ed-publish]:visible').first().click()
+    await p3.waitForSelector('.px-dv-detail h1')
+    await p3.click('[data-d-like]')
+    await p3.waitForFunction(() => document.querySelector('[data-d-like]')?.innerText.includes('1'))
+    await p3.fill('#pxCommentForm textarea', '첫 댓글 테스트입니다.')
+    await p3.click('#pxCommentForm button[type="submit"]')
+    await p3.waitForSelector('.px-dv-cm-body')
+    assert(await p3.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '게임 분과 상세 가로 넘침')
     assert.equal(await p3.locator('footer a[href="/privacy.html"]').count(), 1, '푸터 개인정보처리방침 링크 누락')
     assert.equal(await p3.locator('footer a[href="/terms.html"]').count(), 1, '푸터 이용약관 링크 누락')
     const privRes = await p3.request.get(rootBase + 'privacy.html')
@@ -1303,6 +1419,15 @@ const runResponsiveMatrix = async (engine, list) => {
         await p.locator('#nav a[href="/guide/#saved"]').scrollIntoViewIfNeeded()
         await p.click('#nav a[href="/guide/#saved"]')
         await p.waitForFunction(() => pathNow === 'saved')
+        // 모바일 320px 게임 분과 및 바텀 시트 승격·잘림 0px 검증
+        await p.evaluate(() => { location.hash = 'division/games' })
+        await p.waitForFunction(() => pathNow === 'division/games' && document.querySelector('[data-px-strip]'))
+        assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '320px 게임 배포 가로 넘침')
+        await p.click('[data-g-allf]')
+        await p.waitForSelector('dialog.px-sheet[open]')
+        const shOv = await p.evaluate(() => { const r = document.querySelector('dialog.px-sheet[open]').getBoundingClientRect(); return Math.max(0, -r.left, -r.top, r.right - innerWidth, r.bottom - innerHeight) })
+        assert(shOv <= 1, '320px 바텀 시트 잘림: ' + shOv)
+        await p.keyboard.press('Escape')
       }
       if (mode === 'land844') {
         const barH = await p.evaluate(() => Math.round(document.getElementById('bar').getBoundingClientRect().height))
@@ -1322,6 +1447,15 @@ const runResponsiveMatrix = async (engine, list) => {
         await p.waitForFunction(() => pathNow === 'read/konva')
         const devH = await p.evaluate(() => Math.round(document.querySelector('.nativeStage .device').getBoundingClientRect().height))
         assert(devH <= Math.round(height * 0.68), '844x390 시연 높이 상한 초과(스크롤 갇힘 위험): ' + devH)
+        // 가로 스마트폰(844×390) 게임 분과 가로 넘침 0 및 컴팩트 시트 잘림 0px 검증
+        await p.evaluate(() => { location.hash = 'division/games' })
+        await p.waitForFunction(() => pathNow === 'division/games' && document.querySelector('[data-px-strip]'))
+        assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '844x390 게임 배포 가로 넘침')
+        await p.click('[data-g-sort]')
+        await p.waitForSelector('.px-pop[data-state="open"], dialog.px-sheet[open]')
+        const landOv = await p.evaluate(() => { const el = document.querySelector('dialog.px-sheet[open]') || document.querySelector('.px-pop[data-state="open"]'); const r = el.getBoundingClientRect(); return Math.max(0, -r.left, -r.top, r.right - innerWidth, r.bottom - innerHeight) })
+        assert(landOv <= 1, '844x390 팝오버/시트 잘림: ' + landOv)
+        await p.keyboard.press('Escape')
       }
       if (mode === 'tab1024') {
         await p.evaluate(() => { location.hash = 'read/vibe' })

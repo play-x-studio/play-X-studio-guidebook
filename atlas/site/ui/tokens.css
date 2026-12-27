@@ -242,6 +242,28 @@
   --px-crumb-max: 12em;
   --px-vv-h: 100dvh;
   --px-vv-top: 0px;
+
+  /* 전역 통일 커스텀 팝오버 (px-pop · ADR-0013) */
+  --px-pop-radius: var(--px-radius-md);
+  --px-pop-pad: var(--px-raw-space-2);
+  --px-pop-item-radius: var(--px-radius-xs);
+  --px-pop-item-h: 36px;
+  --px-pop-offset: 6px;
+  --px-pop-min-w: 200px;
+  --px-pop-max-w: 360px;
+  --px-pop-max-h: min(420px, calc(100dvh - 32px));
+  --px-pop-shadow: var(--px-shadow-float);
+  --px-pop-shadow-lg: var(--px-shadow-sheet);
+  --px-pop-dur-in: var(--px-dur-hover);
+  --px-pop-dur-out: var(--px-dur-press);
+  --px-sheet-radius: var(--px-radius-lg);
+  --px-sheet-max-h: 85dvh;
+}
+
+@media (hover: none), (pointer: coarse) {
+  :root {
+    --px-pop-item-h: var(--px-touch-min);
+  }
 }
 
 @media (max-width: 1279px) {

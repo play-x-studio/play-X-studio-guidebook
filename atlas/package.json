@@ -6,6 +6,13 @@
     "@anthropic-ai/sdk": "1.24.0",
     "@babylonjs/core": "9.40.0",
     "@dimforge/rapier3d-compat": "0.21.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-details": "^3.35.3",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-placeholder": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "excalibur": "1.0.1",
     "konva": "10.14.0",
     "lucide": "1.94.0",
@@ -13,7 +20,8 @@
     "phaser": "4.3.0",
     "pixi.js": "8.24.0",
     "planck": "1.5.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

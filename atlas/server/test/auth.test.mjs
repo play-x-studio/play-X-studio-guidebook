@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword, POLICY_VERSION, sweepExpired } from '../a
 import { verifyTurnstile } from '../turnstile.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import {
   authDeleteAccount,
@@ -30,27 +30,31 @@ class FakeD1 {
   db = new DatabaseSync(':memory:')
   constructor() {
     this.db.exec('PRAGMA foreign_keys = ON;')
-    this.db.exec(appMigration1)
-    this.db.exec(appMigration2)
-    this.db.exec(readFileSync(new URL('../../../migrations/app/0003_membership.sql', import.meta.url),'utf8'))
-    this.db.exec(readFileSync(new URL('../../../migrations/app/0004_studio_grades.sql', import.meta.url),'utf8'))
-    this.db.exec(readFileSync(new URL('../../../migrations/app/0005_studio_materials.sql', import.meta.url),'utf8'))
+    const dir = new URL('../../../migrations/app/', import.meta.url)
+    for (const name of readdirSync(dir).filter(f => /^\d+.*\.sql$/.test(f)).sort()) {
+      this.db.exec(readFileSync(new URL(name, dir), 'utf8'))
+    }
   }
   prepare(sql) {
-    return {
-      bind: (...values) => {
-        const args = []
-        const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
-          args.push(values[i ? Number(i) - 1 : args.length])
-          return '?'
-        }))
-        return {
-          first: () => stmt.get(...args) ?? null,
-          all: () => ({ results: stmt.all(...args) }),
-          run: () => stmt.run(...args)
-        }
+    const bind = (...values) => {
+      const args = []
+      const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
+        args.push(values[i ? Number(i) - 1 : args.length])
+        return '?'
+      }))
+      const all = () => {
+        const results = stmt.all(...args)
+        const meta = this.db.prepare('SELECT changes() AS changes').get()
+        return { success: true, results, meta }
+      }
+      return {
+        bind,
+        first: () => stmt.get(...args) ?? null,
+        all,
+        run: all
       }
     }
+    return { bind, first: () => bind().first(), all: () => bind().all(), run: () => bind().run() }
   }
   async batch(commands) {
     this.db.exec('BEGIN')

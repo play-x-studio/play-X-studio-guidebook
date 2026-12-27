@@ -37,6 +37,7 @@
 - [ADR-0010-content-by-level.md](decisions/ADR-0010-content-by-level.md) — (제안) 입문·전문가 등 수준별 내용 구분과 현재 UI/UX 문제
 - [ADR-0011-ui-atlas.md](decisions/ADR-0011-ui-atlas.md) — 화면 용어 도감을 용어 백과의 탭으로 두는 결정
 - [ADR-0012-google-oauth.md](decisions/ADR-0012-google-oauth.md) — Google OAuth 2.0 서버 주도 인증 및 마이페이지 지연 로드
+- [ADR-0013-game-division.md](decisions/ADR-0013-game-division.md) — 「게임 분과」 상위 인덱스 · 승인제 · 전역 통일 `px-pop` · 지연 번들 아키텍처
 
 ## 운영·스키마
 - [SCHEMA.md](SCHEMA.md) · [log.md](log.md)
