@@ -1,6 +1,7 @@
 // Play-X Studio 통합 인증(Google OAuth 2.0 + 이메일 회원가입/로그인) · RBAC · 세션 · 프로필 · 동기화 서버
 // 단일 회원 정본 D1: env.APP_DB (play-x-community / play-x-community-preview)
 import { turnstilePublicConfig, verifyTurnstile } from './turnstile.mjs'
+import { queueR2Delete } from './media.mjs'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -471,9 +472,9 @@ export function formatUser(row, permissions = []) {
     name: row.display_name || row.nickname,
     nickname: row.nickname,
     role: row.job_title ?? DEFAULT_JOB_TITLE,
-    roleId: row.role_id || 'member',
-    roleName: row.role_name || '일반 회원',
-    roleRank: typeof row.role_rank === 'number' ? row.role_rank : 10,
+    roleId: row.role_id || 'guest',
+    roleName: row.role_name || '권한 없음',
+    roleRank: typeof row.role_rank === 'number' ? row.role_rank : 0,
     permissions: Array.isArray(permissions) ? permissions : [...permissions],
     status: row.status || 'active',
     schoolLevel: row.school_level ?? null,
@@ -586,14 +587,15 @@ export async function authenticateRequest(request, env, url = new URL(request.ur
            u.id, u.email, u.email_verified, u.auth_provider, u.nickname, u.display_name, u.school_level, u.bio,
            u.job_title, u.avatar_data, u.avatar_preset, u.google_avatar_data,
            u.role_id, u.status, u.suspended_until, u.created_at, u.updated_at, u.last_login_at,
-           r.name AS role_name, r.rank AS role_rank
+           r.name AS role_name, r.rank AS role_rank,
+           (SELECT is_active FROM admin_profiles WHERE user_id=u.id) AS admin_active
     FROM user_sessions s
     JOIN users u ON u.id = s.user_id
     LEFT JOIN roles r ON r.id = u.role_id
     WHERE s.token_hash = ?1 AND s.revoked_at IS NULL AND s.expires_at > ?2
   `).bind(tokenHash, nowIso).first()
   if (!row || isAccountSuspended(row, now)) return null
-  const permissions = await loadRolePermissions(db, row.role_id || 'member')
+  const permissions = await effectivePermissions(db, row)
   return {
     rawToken,
     tokenHash,
@@ -625,17 +627,10 @@ export async function recordAuditLog(db, { actorUserId, action, targetType, targ
   ).run()
 }
 
-export async function authRegister(context, opts = {}) {
-  const { request, env } = context
-  const now = opts.now ?? Date.now()
-  if (request.method !== 'POST') return fail(405, 'method', 'POST 요청만 허용합니다.')
-  const url = new URL(request.url)
-  if (!requireSameOrigin(request, url, false)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
+export const authRegister = endpoint('POST', async ({ request, env, now, url, body, opts }) => {
   const ctx = cookieContext(url)
-  if (!ctx.allowed || !isAuthEnabled(env)) return fail(503, 'off', '회원가입 기능이 꺼져 있습니다.')
+  if (!ctx.allowed) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
 
-  const body = await readJsonBody(request, MAX_SMALL_BODY)
-  if (body instanceof Response) return body
 
   const turnstileToken = body.turnstileToken ?? body['cf-turnstile-response']
   const ts = await verifyTurnstile(env, request, turnstileToken, 'register', { fetchImpl: opts.fetch })
@@ -685,27 +680,27 @@ export async function authRegister(context, opts = {}) {
     const passwordHash = await hashPassword(body.password)
     const nowIso = isoAt(now)
 
-    // 보안 원칙: 모든 신규 가입은 항상 일반 회원('member')으로 고정하며, 클라이언트 입력으로 관리자 승격은 불가합니다.
+    // 보안 원칙: 모든 신규 가입은 항상 승인 대기('pending')으로 고정하며, 클라이언트 입력으로 관리자 승격은 불가합니다.
     await db.prepare(`
       INSERT INTO users (
         id, email, email_verified, password_hash, auth_provider, auth_subject,
         nickname, display_name, school_level, bio, job_title,
         avatar_data, avatar_preset, google_avatar_data,
         role_id, status, created_at, updated_at, last_login_at
-      ) VALUES (?1, ?2, 0, ?3, 'email', NULL, ?4, ?5, ?6, '', ?7, '', 'user', '', 'member', 'active', ?8, ?8, ?8)
+      ) VALUES (?1, ?2, 0, ?3, 'email', NULL, ?4, ?5, ?6, '', ?7, '', 'user', '', 'pending', 'active', ?8, ?8, ?8)
     `).bind(userId, email, passwordHash, nickname, displayName, schoolLevel, jobTitle, nowIso).run()
 
     const { rawSession } = await createSessionForUser(db, env, request, userId, now)
-    const permissions = await loadRolePermissions(db, 'member')
+    const permissions = await loadRolePermissions(db, 'pending')
     const user = formatUser({
       id: userId,
       email,
       display_name: displayName,
       nickname,
       job_title: jobTitle,
-      role_id: 'member',
-      role_name: '일반 회원',
-      role_rank: 10,
+      role_id: 'pending',
+      role_name: '승인 대기',
+      role_rank: 5,
       status: 'active',
       school_level: schoolLevel,
       bio: '',
@@ -727,19 +722,12 @@ export async function authRegister(context, opts = {}) {
     if (msg.includes('UNIQUE') && msg.includes('nickname')) return fail(409, 'nickname_taken', '이미 사용 중인 닉네임입니다.')
     return fail(500, 'server', '회원가입을 처리하지 못했습니다.')
   }
-}
+}, { authRequired: true, public: true, issueSession: true, bytes: MAX_SMALL_BODY, limit: 12, bucket: 'auth.register' })
 
-export async function authLogin(context, opts = {}) {
-  const { request, env } = context
-  const now = opts.now ?? Date.now()
-  if (request.method !== 'POST') return fail(405, 'method', 'POST 요청만 허용합니다.')
-  const url = new URL(request.url)
-  if (!requireSameOrigin(request, url, false)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
+export const authLogin = endpoint('POST', async ({ request, env, now, url, body, opts }) => {
   const ctx = cookieContext(url)
-  if (!ctx.allowed || !isAuthEnabled(env)) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
+  if (!ctx.allowed) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
 
-  const body = await readJsonBody(request, MAX_SMALL_BODY)
-  if (body instanceof Response) return body
 
   const turnstileToken = body.turnstileToken ?? body['cf-turnstile-response']
   const ts = await verifyTurnstile(env, request, turnstileToken, 'login', { fetchImpl: opts.fetch })
@@ -754,7 +742,8 @@ export async function authLogin(context, opts = {}) {
   const db = getAppDb(env)
   try {
     const row = await db.prepare(`
-      SELECT u.*, r.name AS role_name, r.rank AS role_rank
+      SELECT u.*, r.name AS role_name, r.rank AS role_rank,
+           (SELECT is_active FROM admin_profiles WHERE user_id=u.id) AS admin_active
       FROM users u
       LEFT JOIN roles r ON r.id = u.role_id
       WHERE u.email = ?1
@@ -772,7 +761,7 @@ export async function authLogin(context, opts = {}) {
     const nowIso = isoAt(now)
     await db.prepare('UPDATE users SET last_login_at = ?1 WHERE id = ?2').bind(nowIso, row.id).run()
     const { rawSession } = await createSessionForUser(db, env, request, row.id, now)
-    const permissions = await loadRolePermissions(db, row.role_id || 'member')
+    const permissions = await effectivePermissions(db, row)
 
     return jsonResp({
       user: formatUser({ ...row, last_login_at: nowIso }, permissions)
@@ -782,7 +771,7 @@ export async function authLogin(context, opts = {}) {
   } catch {
     return fail(500, 'server', '로그인을 처리하지 못했습니다.')
   }
-}
+}, { authRequired: true, public: true, issueSession: true, bytes: MAX_SMALL_BODY, limit: 20, bucket: 'auth.login' })
 
 export async function authGoogleStart(context, opts = {}) {
   const { request, env } = context
@@ -880,25 +869,34 @@ export async function authGoogleCallback(context, opts = {}) {
     return redirectResp(buildAppRedirect(url.origin, '#mypage', { auth_error: 'verify' }), [clearOauth])
   }
 
+  const limited = await rateLimit(env.APP_DB, 'auth.google', await sha256B64u(claims.sub), now, 20, 60000)
+  if (limited) return limited
   const googleAvatarData = await fetchGoogleAvatar(claims.picture, fetchImpl)
   const fallbackName = sanitizeDisplayName(claims.name || claims.email.split('@')[0] || '선생님', 24) || '선생님'
   const db = getAppDb(env)
   const nowIso = isoAt(now)
 
   try {
-    let existing = await db.prepare(
+    const existing = await db.prepare(
       'SELECT id, status, suspended_until, auth_provider FROM users WHERE auth_provider = ?1 AND auth_subject = ?2'
     ).bind('google', claims.sub).first()
     if (!existing) {
-      existing = await db.prepare(
-        'SELECT id, status, suspended_until, auth_provider FROM users WHERE email = ?1'
-      ).bind(claims.email).first()
+      const owner = await db.prepare("SELECT id FROM users WHERE email=?1 AND NOT (auth_provider='google' AND auth_subject IS ?2)")
+        .bind(claims.email,claims.sub).first()
+      if (owner) {
+        const proof = await signPayload(env.AUTH_SECRET.trim(), {
+          purpose: 'link', uid: owner.id, email: claims.email, sub: claims.sub, exp: now + 300_000
+        })
+        return fail(409, 'link_required', '기존 계정에 로그인한 후 비밀번호로 Google 연결을 확인해 주십시오.', [
+          clearOauth, ['Set-Cookie', formatCookie(linkCookie(ctx), proof, { secure: ctx.secure, maxAge: 300 })]
+        ])
+      }
     }
     if (existing && isAccountSuspended(existing, now)) {
       return redirectResp(buildAppRedirect(url.origin, '#mypage', { auth_error: 'suspended' }), [clearOauth])
     }
 
-    const userId = existing?.id || crypto.randomUUID()
+    let userId = existing?.id || crypto.randomUUID()
     if (existing) {
       await db.prepare(`
         UPDATE users
@@ -910,16 +908,25 @@ export async function authGoogleCallback(context, opts = {}) {
       `).bind(claims.email, googleAvatarData, nowIso, userId).run()
     } else {
       const nickname = await allocateUniqueNickname(db, fallbackName)
-      await db.prepare(`
+      const inserted = await db.prepare(`
         INSERT INTO users (
           id, email, email_verified, password_hash, auth_provider, auth_subject,
           nickname, display_name, school_level, bio, job_title,
           avatar_data, avatar_preset, google_avatar_data,
           role_id, status, created_at, updated_at, last_login_at
-        ) VALUES (?1, ?2, 1, NULL, 'google', ?3, ?4, ?5, NULL, '', ?6, ?7, 'user', ?7, 'member', 'active', ?8, ?8, ?8)
+        ) VALUES (?1, ?2, 1, NULL, 'google', ?3, ?4, ?5, NULL, '', ?6, ?7, 'user', ?7, 'pending', 'active', ?8, ?8, ?8)
+        ON CONFLICT DO NOTHING
       `).bind(userId, claims.email, claims.sub, nickname, fallbackName, DEFAULT_JOB_TITLE, googleAvatarData, nowIso).run()
+      if (!inserted.meta.changes) {
+        // 다른 콜백이 먼저 만든 경우에도 Google 식별자가 일치해야 세션을 발급합니다.
+        const winner = await db.prepare("SELECT id FROM users WHERE auth_provider='google' AND auth_subject=? AND status='active'")
+          .bind(claims.sub).first()
+        if (!winner) return fail(409, 'link_required', '다시 Google 인증을 진행해 주십시오.', [clearOauth])
+        userId = winner.id
+      }
     }
 
+    await bootstrapAdmin(db, env, userId, claims.sub, nowIso)
     const { rawSession } = await createSessionForUser(db, env, request, userId, now)
     return redirectResp(buildAppRedirect(url.origin, oauthPayload.returnTo, { auth: 'ok' }), [
       clearOauth,
@@ -981,19 +988,7 @@ export async function authMe(context, opts = {}) {
   }
 }
 
-export async function authProfile(context, opts = {}) {
-  const { request, env } = context
-  const now = opts.now ?? Date.now()
-  if (request.method !== 'PATCH') return fail(405, 'method', 'PATCH 요청만 허용합니다.')
-  const url = new URL(request.url)
-  if (!requireSameOrigin(request, url, false)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
-  if (!isAuthEnabled(env)) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
-
-  const session = await authenticateRequest(request, env, url, now)
-  if (!session) return fail(401, 'unauthorized', '로그인이 필요합니다.')
-
-  const body = await readJsonBody(request, MAX_PROFILE_BODY)
-  if (body instanceof Response) return body
+export const authProfile = endpoint('PATCH', async ({ env, now, body, auth: session }) => {
 
   let nextName = session.row.display_name || session.row.nickname
   let nextNickname = session.row.nickname
@@ -1081,21 +1076,9 @@ export async function authProfile(context, opts = {}) {
   } catch {
     return fail(500, 'server', '프로필을 저장하지 못했습니다.')
   }
-}
+}, { authRequired: true, bytes: MAX_PROFILE_BODY, limit: 30, bucket: 'auth.profile' })
 
-export async function authSync(context, opts = {}) {
-  const { request, env } = context
-  const now = opts.now ?? Date.now()
-  if (request.method !== 'PUT') return fail(405, 'method', 'PUT 요청만 허용합니다.')
-  const url = new URL(request.url)
-  if (!requireSameOrigin(request, url, false)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
-  if (!isAuthEnabled(env)) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
-
-  const session = await authenticateRequest(request, env, url, now)
-  if (!session) return fail(401, 'unauthorized', '로그인이 필요합니다.')
-
-  const body = await readJsonBody(request, MAX_SYNC_BODY)
-  if (body instanceof Response) return body
+export const authSync = endpoint('PUT', async ({ env, now, body, auth: session }) => {
 
   const saved = validateSaved(body.saved)
   const progress = validateProgress(body.progress)
@@ -1125,9 +1108,9 @@ export async function authSync(context, opts = {}) {
   } catch {
     return fail(500, 'server', '학습 설정을 동기화하지 못했습니다.')
   }
-}
+}, { authRequired: true, bytes: MAX_SYNC_BODY, limit: 60, bucket: 'auth.sync' })
 
-export async function authLogout(context) {
+export async function authLogout(context, opts = {}) {
   const { request, env } = context
   if (request.method !== 'POST') return fail(405, 'method', 'POST 요청만 허용합니다.')
   const url = new URL(request.url)
@@ -1141,26 +1124,21 @@ export async function authLogout(context) {
     if (rawToken) {
       try {
         const tokenHash = await hmacHex(env.AUTH_SECRET.trim(), 'session:' + rawToken)
-        await getAppDb(env).prepare('DELETE FROM user_sessions WHERE token_hash = ?1').bind(tokenHash).run()
+        const db = getAppDb(env)
+        const now = opts.now ?? Date.now()
+        const limited = await rateLimit(db, 'auth.logout', tokenHash, now, 60, 60000)
+        if (limited) return limited
+        await withRequestKey({ request, env, db, now, body: {}, uid: tokenHash, url }, async () => {
+          await db.prepare('DELETE FROM user_sessions WHERE token_hash = ?1').bind(tokenHash).run()
+          return jsonResp({ ok: true })
+        })
       } catch {}
     }
   }
   return jsonResp({ ok: true }, 200, [clearSession])
 }
 
-export async function authDeleteAccount(context, opts = {}) {
-  const { request, env } = context
-  const now = opts.now ?? Date.now()
-  if (request.method !== 'DELETE') return fail(405, 'method', 'DELETE 요청만 허용합니다.')
-  const url = new URL(request.url)
-  if (!requireSameOrigin(request, url, false)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
-  if (!isAuthEnabled(env)) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
-
-  const session = await authenticateRequest(request, env, url, now)
-  if (!session) return fail(401, 'unauthorized', '로그인이 필요합니다.')
-
-  const body = await readJsonBody(request, MAX_SMALL_BODY)
-  if (body instanceof Response) return body
+export const authDeleteAccount = endpoint('DELETE', async ({ env, now, body, auth: session }) => {
   if (body.confirm !== true) return fail(400, 'invalid', '계정 삭제 확인 값이 필요합니다.')
 
   const db = getAppDb(env)
@@ -1173,36 +1151,283 @@ export async function authDeleteAccount(context, opts = {}) {
         (SELECT count(*) FROM reports WHERE reporter_id = ?1) AS cnt
     `).bind(session.row.user_id).first()
 
+    const uid = session.row.user_id
+    const lastAdmin = () => fail(409, 'last_super_admin', '마지막 활성 최고 관리자는 탈퇴할 수 없습니다.')
     if ((activity?.cnt ?? 0) === 0) {
-      await db.batch([
-        db.prepare('DELETE FROM user_sessions WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM user_state WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM post_reactions WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM post_attachments WHERE uploader_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM admin_profiles WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM users WHERE id = ?1').bind(session.row.user_id)
+      const [deleted] = await db.batch([
+        db.prepare(`DELETE FROM users WHERE id=?1 AND ${canRemoveAdmin}`).bind(uid),
+        db.prepare('DELETE FROM idempotency_keys WHERE user_id=?1 AND NOT EXISTS(SELECT 1 FROM users WHERE id=?1)').bind(uid)
       ])
+      if (!deleted.meta.changes) return lastAdmin()
     } else {
       const nowIso = isoAt(now)
       const anonEmail = `withdrawn+${session.row.user_id}@invalid.local`
       const anonNick = `탈퇴회원_${session.row.user_id.slice(0, 8)}`
-      await db.batch([
-        db.prepare('DELETE FROM user_sessions WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM user_state WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM post_reactions WHERE user_id = ?1').bind(session.row.user_id),
-        db.prepare('DELETE FROM admin_profiles WHERE user_id = ?1').bind(session.row.user_id),
+      const [changed] = await db.batch([
         db.prepare(`
           UPDATE users
           SET email = ?1, email_verified = 0, password_hash = NULL, auth_subject = NULL,
               nickname = ?2, display_name = '탈퇴한 회원', school_level = NULL, bio = '',
               job_title = '', avatar_data = '', avatar_preset = 'user', google_avatar_data = '',
-              role_id = 'member', status = 'withdrawn', updated_at = ?3
-          WHERE id = ?4
-        `).bind(anonEmail, anonNick, nowIso, session.row.user_id)
+              role_id = 'pending', status = 'withdrawn', updated_at = ?3, studio_links_json='[]'
+          WHERE id = ?4 AND ${canRemoveAdmin}
+        `).bind(anonEmail, anonNick, nowIso, uid),
+        ...['user_sessions','user_state','post_reactions','comment_reactions','admin_profiles','post_drafts',
+          'collections','notifications','notification_preferences','notice_reads','approval_requests','idempotency_keys',
+          'training_progress','studio_features']
+          .map(table => db.prepare(`DELETE FROM ${table} WHERE user_id=?1
+            AND EXISTS(SELECT 1 FROM users WHERE id=?1 AND status='withdrawn')`).bind(uid)),
+        db.prepare(`UPDATE posts SET status='hidden',version=version+1 WHERE author_id=?1 AND board_id='showcase'
+          AND status='published' AND ?2=0 AND EXISTS(SELECT 1 FROM users WHERE id=?1 AND status='withdrawn')`)
+          .bind(uid, Number(body.keepGamesPublic === true))
       ])
+      if (!changed.meta.changes) return lastAdmin()
+    }
+    // 미연결(pending) 첨부 R2 정리 — 실패 시 r2_delete_queue 원장에 재시도 기록
+    if (env?.MEDIA_BUCKET?.delete) {
+      const pendingAtts = await db.prepare(`SELECT id, r2_key FROM post_attachments WHERE uploader_id = ?1 AND status = 'pending'`).bind(uid).all()
+      for (const att of pendingAtts.results || []) {
+        try {
+          await env.MEDIA_BUCKET.delete(att.r2_key)
+          await db.prepare(`UPDATE post_attachments SET status = 'deleted' WHERE id = ?1`).bind(att.id).run()
+        } catch (err) {
+          await queueR2Delete(db, att.r2_key, err?.message || 'withdraw_r2_delete_failed', now)
+        }
+      }
     }
     return jsonResp({ ok: true }, 200, [clearSession])
   } catch {
     return fail(500, 'server', '계정을 삭제하지 못했습니다.')
+  }
+}, { authRequired: true, bytes: MAX_SMALL_BODY, limit: 5, bucket: 'auth.account' })
+
+export const ROLE_RANKS = { pending: 5, member: 10, verified_teacher: 20, moderator: 50, super_admin: 100 }
+
+async function effectivePermissions(db, row) {
+  if (
+    !Object.hasOwn(ROLE_RANKS, row.role_id) ||
+    ROLE_RANKS[row.role_id] !== row.role_rank ||
+    (row.role_rank >= 50 && row.admin_active !== 1)
+  ) {
+    Object.assign(row, { role_id: 'guest', role_name: '권한 없음', role_rank: 0 })
+    return []
+  }
+  return loadRolePermissions(db, row.role_id)
+}
+
+// 탈퇴와 운영자 변경 모두 실제 쓰기 문장에서 남은 활성 최고관리자 수를 확인합니다.
+const activeAdmins = `SELECT u.id FROM users u JOIN admin_profiles a ON a.user_id=u.id
+  WHERE u.role_id='super_admin' AND u.status='active' AND a.is_active=1`
+export const canRemoveAdmin = `(id NOT IN (${activeAdmins}) OR (SELECT count(*) FROM (${activeAdmins})) > 1)`
+
+async function bootstrapAdmin(db, env, uid, sub, stamp) {
+  if (!env.BOOTSTRAP_SUPER_ADMIN_SUB || env.BOOTSTRAP_SUPER_ADMIN_SUB !== sub) return
+  const decision = crypto.randomUUID()
+  const won = "EXISTS(SELECT 1 FROM system_flags WHERE key='super_admin_bootstrapped' AND value=?1)"
+  await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO system_flags(key,value,updated_at)
+      SELECT 'super_admin_bootstrapped',?1,?2 WHERE NOT EXISTS(${activeAdmins})
+      AND EXISTS(SELECT 1 FROM users WHERE id=?3 AND auth_provider='google' AND auth_subject=?4 AND status='active')`
+      )
+      .bind(decision, stamp, uid, sub),
+    db
+      .prepare(
+        `UPDATE users SET role_id='super_admin',approved_at=?2,approval_source='bootstrap'
+      WHERE id=?3 AND ${won}`
+      )
+      .bind(decision, stamp, uid),
+    db
+      .prepare(
+        `INSERT INTO admin_profiles(user_id,title,granted_at,updated_at)
+      SELECT ?2,'최고 관리자',?3,?3 WHERE ${won}
+      ON CONFLICT(user_id) DO UPDATE SET is_active=1,title=excluded.title,updated_at=excluded.updated_at`
+      )
+      .bind(decision, uid, stamp),
+    db
+      .prepare(
+        `INSERT INTO admin_audit_logs(id,actor_user_id,action,target_type,target_id,created_at)
+      SELECT ?1,?2,'admin.bootstrap','user',?2,?3 WHERE ${won}`
+      )
+      .bind(decision, uid, stamp),
+    db.prepare("UPDATE system_flags SET value='1' WHERE key='super_admin_bootstrapped' AND value=?1").bind(decision)
+  ])
+}
+
+const linkCookie = (ctx) => (ctx.secure ? '__Host-px_link' : 'px_link')
+
+export const authLinkGoogle = endpoint(
+  'POST',
+  async ({ request, env, auth, db, now, body, opts }) => {
+    if (!isGoogleConfigured(env)) return fail(503, 'off', 'Google 연결을 사용할 수 없습니다.')
+    const ts = await verifyTurnstile(
+      env,
+      request,
+      body.turnstileToken ?? body['cf-turnstile-response'],
+      'link_google',
+      { fetchImpl: opts.fetch }
+    )
+    if (!ts.ok) return fail(ts.status, ts.code, ts.message)
+    const name = linkCookie(auth.ctx)
+    const proof = await verifyPayload(env.AUTH_SECRET.trim(), parseCookies(request.headers.get('Cookie')).get(name))
+    if (proof?.purpose !== 'link' || proof.uid !== auth.row.id || proof.email !== auth.row.email || proof.exp <= now) {
+      return fail(403, 'google_required', '먼저 Google 계정 인증을 완료해 주십시오.')
+    }
+    const row = await db.prepare('SELECT password_hash FROM users WHERE id=?').bind(proof.uid).first()
+    if (
+      typeof body.password !== 'string' ||
+      body.password.length > 128 ||
+      !(await verifyPassword(body.password, row?.password_hash))
+    ) {
+      return fail(401, 'invalid_credentials', '기존 비밀번호를 확인해 주십시오.')
+    }
+    const result = await db
+      .prepare(
+        `UPDATE users SET auth_provider='google',auth_subject=?1,email_verified=1,updated_at=?2
+    WHERE id=?3 AND email=?4 AND auth_provider='email' AND auth_subject IS NULL AND password_hash=?5 AND status='active'
+    AND NOT EXISTS(SELECT 1 FROM users WHERE auth_provider='google' AND auth_subject=?1)`
+      )
+      .bind(proof.sub, isoAt(now), proof.uid, proof.email, row.password_hash)
+      .run()
+    if (!result.meta.changes) return fail(409, 'link_conflict', '이미 연결된 계정입니다.')
+    return jsonResp({ ok: true }, 200, [['Set-Cookie', formatCookie(name, '', { secure: auth.ctx.secure, maxAge: 0 })]])
+  },
+  { bucket: 'link', limit: 5 }
+)
+
+// 같은 밀리초에 도착한 요청도 합산합니다. 한 SQL에서 이전 구간 합계와 증가를 처리합니다.
+async function rateLimit(db, bucket, hash, now, limit, windowMs) {
+  const result = await db
+    .prepare(
+      `INSERT INTO rate_limits(bucket,key_hash,window_start,count)
+    SELECT ?1,?2,?3,1 WHERE (SELECT coalesce(sum(count),0) FROM rate_limits
+      WHERE bucket=?1 AND key_hash=?2 AND window_start>?4) < ?5
+    ON CONFLICT(bucket,key_hash,window_start) DO UPDATE SET count=count+1`
+    )
+    .bind(bucket, hash, now, now - windowMs, limit)
+    .run()
+  if (result.meta.changes) return null
+  const first = await db
+    .prepare(
+      `SELECT min(window_start) AS start FROM rate_limits
+    WHERE bucket=? AND key_hash=? AND window_start>?`
+    )
+    .bind(bucket, hash, now - windowMs)
+    .first()
+  const retry = Math.max(1, Math.ceil(((first?.start ?? now) + windowMs - now) / 1000))
+  return fail(429, 'rate_limited', '잠시 후 다시 시도해 주십시오.', [['Retry-After', String(retry)]])
+}
+
+async function withRequestKey(ctx, execute) {
+  const { request, env, body, url, db, now, uid } = ctx
+  const rid = request.headers.get('Idempotency-Key') ?? request.headers.get('X-Request-Id') ?? body.requestId
+  if (rid == null) return execute() // 키를 보내지 않는 기존 클라이언트
+  if (typeof rid !== 'string' || !/^[a-zA-Z0-9.:_-]{1,128}$/.test(rid))
+    return fail(400, 'invalid_request_id', '요청 식별자를 확인해 주십시오.')
+  const owner = uid ?? 'anonymous:' + (await hmacHex(env.AUTH_SECRET.trim(), 'email:' + normalizeEmail(body.email)))
+  const key = [owner, request.method + ' ' + url.pathname + url.search, rid]
+  const hash = await hmacHex(env.AUTH_SECRET.trim(), JSON.stringify(body))
+  const where = 'user_id=?1 AND operation=?2 AND request_id=?3'
+  const [claim, cached] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO idempotency_keys VALUES (?1,?2,?3,?4,0,'{}',?5)
+      ON CONFLICT(user_id,operation,request_id) DO UPDATE SET body_hash=?4,status_code=0,response_json='{}',expires_at=?5
+      WHERE expires_at<=?6`
+      )
+      .bind(...key, hash, isoAt(now + 86400000), isoAt(now)),
+    db.prepare(`SELECT body_hash,status_code,response_json FROM idempotency_keys WHERE ${where}`).bind(...key)
+  ])
+  if (!claim.meta.changes) {
+    const row = cached.results[0]
+    if (row.body_hash !== hash)
+      return fail(409, 'idempotency_conflict', '같은 요청 번호로 다른 내용을 보낼 수 없습니다.')
+    if (!row.status_code) return fail(409, 'in_progress', '처리 중인 요청입니다.')
+    if (ctx.issueSession) return fail(409, 'session_issued', '이미 처리된 인증 요청입니다. 다시 로그인해 주십시오.')
+    return jsonResp(JSON.parse(row.response_json), row.status_code)
+  }
+  const response = await execute()
+  if (response.ok) {
+    await db
+      .prepare(`UPDATE idempotency_keys SET status_code=?4,response_json=?5 WHERE ${where}`)
+      .bind(...key, response.status, ctx.issueSession ? '{}' : await response.clone().text())
+      .run()
+  } else if (response.status < 500) {
+    await db
+      .prepare(`DELETE FROM idempotency_keys WHERE ${where}`)
+      .bind(...key)
+      .run()
+  }
+  return response
+}
+
+// 인증·출처·권한 검사를 재시도 응답보다 먼저 수행합니다.
+export function endpoint(methods, handler, config = {}) {
+  return async (context, opts = {}) => {
+    const { request, env, params = {} } = context
+    const { method } = request
+    const url = new URL(request.url)
+    const now = opts.now ?? Date.now()
+    const read = method === 'GET'
+    if (!methods.split(' ').includes(method)) return fail(405, 'method', '허용되지 않은 요청입니다.')
+    if (!requireSameOrigin(request, url, read)) return fail(403, 'origin', '허용되지 않은 요청 출처입니다.')
+    const db = getAppDb(env)
+    if (config.authRequired && !isAuthEnabled(env)) return fail(503, 'off', '로그인 기능이 꺼져 있습니다.')
+    if (!db) return fail(503, 'off', '데이터베이스가 연결되어 있지 않습니다.')
+    try {
+      const auth = config.issueSession ? null : await authenticateRequest(request, env, url, now)
+      if (!auth && !config.public) return fail(401, 'unauthorized', '로그인이 필요합니다.')
+      const rank = auth?.row.role_rank ?? 0
+      if (rank < (config.rank ?? 0) || (config.permission && !hasPermission(auth, config.permission))) {
+        return fail(403, 'forbidden', '권한이 없습니다.')
+      }
+      const body =
+        read || (!request.body && !config.authRequired) ? {} : await readJsonBody(request, config.bytes ?? 8192)
+      if (body instanceof Response) return body
+      const uid = auth?.row.user_id
+      const bucket = config.bucket ?? method + ':' + url.pathname.split('/').slice(2, 4).join('/')
+      const hash = await sha256B64u(uid ?? 'guest:' + (request.headers.get('CF-Connecting-IP') || 'local'))
+      const ctx = {
+        context,
+        request,
+        env,
+        auth,
+        db,
+        uid,
+        rank,
+        issueSession: config.issueSession,
+        now,
+        stamp: isoAt(now),
+        params,
+        url,
+        body,
+        opts,
+        method
+      }
+      const execute = async () => {
+        const limited = await rateLimit(db, bucket, hash, now, config.limit ?? 60, config.windowMs ?? 60000)
+        if (limited) return limited
+        if (!read && Math.random() < 0.05) {
+          await db.batch([
+            db
+              .prepare(
+                'DELETE FROM rate_limits WHERE rowid IN (SELECT rowid FROM rate_limits WHERE window_start<=? LIMIT 128)'
+              )
+              .bind(now - 86400000),
+            db
+              .prepare(
+                'DELETE FROM idempotency_keys WHERE rowid IN (SELECT rowid FROM idempotency_keys WHERE expires_at<=? LIMIT 128)'
+              )
+              .bind(isoAt(now))
+          ])
+        }
+        return handler(ctx)
+      }
+      return await (read ? execute() : withRequestKey(ctx, execute))
+    } catch (err) {
+      if (opts.onError) opts.onError(err)
+      return fail(500, 'server', '요청 처리 중 오류가 발생했습니다.')
+    }
   }
 }

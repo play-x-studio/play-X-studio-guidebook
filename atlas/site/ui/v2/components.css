@@ -352,66 +352,6 @@
   transform: rotate(180deg);
 }
 
-.px-level-popover {
-  position: absolute;
-  top: calc(100% + var(--px-raw-space-2));
-  right: 0;
-  z-index: 30;
-  min-width: 200px;
-  padding: var(--px-raw-space-2);
-  border-radius: var(--px-radius-md);
-  border: 1px solid var(--px-line-hairline);
-  background: var(--px-bg-elevated);
-  box-shadow: var(--px-shadow-float);
-  display: flex;
-  flex-direction: column;
-  gap: var(--px-raw-space-1);
-}
-
-.px-level-title {
-  padding: var(--px-raw-space-1) var(--px-raw-space-2);
-  font-size: var(--px-fs-caption);
-  font-weight: var(--px-fw-semibold);
-  color: var(--px-text-muted);
-}
-
-.px-level-opt,
-.px-level-reset {
-  width: 100%;
-  min-height: var(--px-touch-min);
-  padding: 0 var(--px-raw-space-3);
-  border-radius: var(--px-radius-xs);
-  justify-content: space-between;
-  font-size: var(--px-fs-label);
-  color: var(--px-text-secondary);
-}
-
-.px-level-opt small {
-  font-size: var(--px-fs-caption);
-  color: var(--px-text-muted);
-}
-
-.px-level-opt[aria-pressed="true"] {
-  background: var(--px-accent-soft);
-  color: var(--px-accent);
-  font-weight: var(--px-fw-semibold);
-}
-
-.px-level-opt:hover,
-.px-level-reset:hover {
-  background: var(--px-bg-hover);
-  color: var(--px-text-primary);
-}
-
-.px-level-reset {
-  margin-top: var(--px-raw-space-1);
-  border-top: 1px solid var(--px-line-hairline);
-  border-radius: 0 0 var(--px-radius-xs) var(--px-radius-xs);
-  justify-content: flex-start;
-  color: var(--px-accent);
-  font-size: var(--px-fs-caption);
-  font-weight: var(--px-fw-semibold);
-}
 
 /* ── 3. 전 라우트 브레드크럼 (PC 4단 / 태블릿 3단 / 모바일 2단 CSS 절삭) ── */
 .px-crumb {
@@ -4725,11 +4665,7 @@ body.gate-open #siteFooter.px-footer {
   }
 }
 
-/* ── 우측 상단 사용자 메뉴 ── */
-#bar:has(.px-user-popover:not([hidden])) {
-  z-index: 40;
-}
-
+/* ── 우측 상단 사용자 메뉴 (ADR-0013: px-pop 최상위 계층 이관으로 :has 꼼수 제거) ── */
 .px-user-wrap {
   position: relative;
   flex-shrink: 0;
@@ -4774,129 +4710,28 @@ body.gate-open #siteFooter.px-footer {
   height: 100%;
 }
 
-.px-user-popover {
-  position: absolute;
-  top: calc(100% + var(--px-raw-space-2));
-  right: 0;
-  z-index: 30;
-  width: 248px;
-  padding: var(--px-raw-space-2);
-  border-radius: var(--px-radius-md);
-  border: 1px solid var(--px-line-hairline);
-  background: var(--px-bg-canvas);
-  box-shadow: var(--px-shadow-sheet);
-  color: var(--px-text-primary);
-}
-
-.px-user-pop-head {
-  display: flex;
-  align-items: center;
-  gap: var(--px-raw-space-3);
-  padding: var(--px-raw-space-2) var(--px-raw-space-3) var(--px-raw-space-3);
-  border-bottom: 1px solid var(--px-line-hairline);
-  margin-bottom: var(--px-raw-space-1);
-}
-
-.px-user-pop-head > div {
-  min-width: 0;
-}
-
-.px-user-pop-head b,
-.px-user-pop-head small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.px-user-pop-head b {
-  font-size: var(--px-fs-label);
-  font-weight: var(--px-fw-semibold);
-  color: var(--px-text-primary);
-}
-
-.px-user-pop-head small {
-  font-size: var(--px-fs-caption);
-  color: var(--px-text-muted);
-}
-
-.px-user-pop-avatar {
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: var(--px-radius-full);
-  background: var(--px-accent-soft);
-  color: var(--px-accent);
-  overflow: hidden;
-}
-
-.px-user-pop-avatar.is-photo {
-  object-fit: cover;
-}
-
-.px-user-pop-avatar.is-icon {
-  display: grid;
-  place-items: center;
-}
-
-.px-user-pop-list {
-  display: grid;
+/* 보관함 2탭 (가이드 글 · 분과 스크랩) */
+.px-saved-tabs {
+  display: inline-flex;
   gap: 2px;
+  padding: 3px;
+  border-radius: var(--px-radius-sm);
+  background: var(--px-bg-grouped);
+  margin-bottom: var(--px-raw-space-5);
 }
-
-.px-user-pop-item {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--px-raw-space-2);
-  width: 100%;
-  min-height: 40px;
-  padding: 0 var(--px-raw-space-3);
+.px-saved-tabs [role="tab"] {
+  min-height: 36px;
+  padding: 0 var(--px-raw-space-4);
   border-radius: var(--px-radius-xs);
-  color: var(--px-text-primary);
   font-size: var(--px-fs-label);
   font-weight: var(--px-fw-medium);
-  transition: background-color var(--px-dur-hover) var(--px-ease), color var(--px-dur-hover) var(--px-ease);
+  color: var(--px-text-muted);
 }
-
-.px-user-pop-item:hover {
-  background: var(--px-bg-grouped);
+.px-saved-tabs [role="tab"][aria-selected="true"] {
+  background: var(--px-bg-canvas);
   color: var(--px-text-primary);
-}
-
-.px-user-pop-item svg {
-  color: var(--px-text-muted);
-}
-
-.px-user-pop-badge {
-  margin-left: auto;
-  font-style: normal;
-  font-size: var(--px-fs-caption);
   font-weight: var(--px-fw-semibold);
-  color: var(--px-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.px-user-pop-cta {
-  padding: var(--px-raw-space-2) var(--px-raw-space-1) var(--px-raw-space-2);
-  border-bottom: 1px solid var(--px-line-hairline);
-  margin-bottom: var(--px-raw-space-1);
-}
-
-.px-user-pop-foot {
-  margin-top: var(--px-raw-space-1);
-  padding-top: var(--px-raw-space-1);
-  border-top: 1px solid var(--px-line-hairline);
-}
-
-.px-user-pop-item.is-danger,
-.px-user-pop-item.is-danger svg {
-  color: var(--px-danger);
-}
-
-.px-user-pop-item.is-danger:hover {
-  background: var(--px-danger-soft);
-  color: var(--px-danger);
+  box-shadow: var(--px-shadow-card);
 }
 
 .px-google-btn {

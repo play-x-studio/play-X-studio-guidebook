@@ -150,13 +150,19 @@ const guideChat=(()=>{
   drawList()
  }
 
- /* ── 작은 메뉴 ── */
+ /* ── 작은 메뉴 (px-pop 표면 통일 + 뷰포트 충돌 방지) ── */
  function closePopup(back=false){if(!popup)return;const {el,by}=popup;popup=null;el.remove();by.setAttribute('aria-expanded','false');if(back)by.focus({preventScroll:true})}
  function openPopup(by,html,role='menu'){
   if(popup?.by===by){closePopup();return null}closePopup()
-  const el=document.createElement('div');el.className='chatPopup';el.setAttribute('role',role);el.innerHTML=html;panel.append(el);popup={el,by};by.setAttribute('aria-expanded','true')
-  const a=by.getBoundingClientRect(),b=panel.getBoundingClientRect(),left=Math.max(8,Math.min(a.left-b.left,b.width-el.offsetWidth-8)),below=a.bottom-b.top+6
-  Object.assign(el.style,{left:left+'px',top:(below+el.offsetHeight>b.height-8?Math.max(8,a.top-b.top-el.offsetHeight-6):below)+'px'});el.querySelector('button')?.focus({preventScroll:true});return el
+  const el=document.createElement('div');el.className='chatPopup px-pop-surface';el.setAttribute('role',role);el.innerHTML=html;panel.append(el);popup={el,by};by.setAttribute('aria-expanded','true')
+  const a=by.getBoundingClientRect(),b=panel.getBoundingClientRect()
+  const maxW=Math.max(180,b.width-16)
+  el.style.maxWidth=maxW+'px'
+  const w=Math.min(el.offsetWidth,maxW),h=el.offsetHeight
+  const left=Math.max(8,Math.min(a.left-b.left,b.width-w-8)),below=a.bottom-b.top+6
+  const top=below+h>b.height-8?Math.max(8,a.top-b.top-h-6):below
+  Object.assign(el.style,{left:left+'px',top:top+'px',maxHeight:Math.max(120,b.height-16)+'px',overflowY:'auto'})
+  el.querySelector('button')?.focus({preventScroll:true});return el
  }
 
  /* ── 검색과 답변 ── */

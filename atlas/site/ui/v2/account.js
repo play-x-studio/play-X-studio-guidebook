@@ -64,9 +64,9 @@ const pxAccount=(()=>{
     name:auth.user.name||DEFAULTS.name,
     nickname:auth.user.nickname||auth.user.name||DEFAULTS.name,
     role:auth.user.role??DEFAULTS.role,
-    roleId:auth.user.roleId||'member',
-    roleName:auth.user.roleName||'일반 회원',
-    roleRank:typeof auth.user.roleRank==='number'?auth.user.roleRank:10,
+    roleId:auth.user.roleId||'',
+    roleName:auth.user.roleName||'승인 대기',
+    roleRank:typeof auth.user.roleRank==='number'?auth.user.roleRank:0,
     permissions:Array.isArray(auth.user.permissions)?auth.user.permissions:[],
     schoolLevel:auth.user.schoolLevel||'',
     bio:auth.user.bio||'',
@@ -126,70 +126,134 @@ const pxAccount=(()=>{
  }
  function safeReturnHash(explicit){
   const raw=typeof explicit==='string'?explicit:(location.hash||'#mypage')
-  return /^#[a-zA-Z0-9/_-]{0,120}$/.test(raw)?raw:'#mypage'
+  const base=raw.split('?')[0]
+  return /^#[a-zA-Z0-9/_-]{0,120}$/.test(base)?base:'#mypage'
  }
  function loginUrl(returnTo){
   return '/api/auth/google?returnTo='+encodeURIComponent(safeReturnHash(returnTo))
  }
+ let unreadCount=0
+ function setUnreadCount(n){
+  unreadCount=Math.max(0,Number(n)||0)
+  const badge=document.querySelector('[data-notif-badge]')
+  if(badge){badge.hidden=!unreadCount;badge.textContent=unreadCount>9?'9+':String(unreadCount)}
+  const navBadge=document.querySelector('[data-div-nav-badge]')
+  if(navBadge){navBadge.hidden=!unreadCount;navBadge.textContent=unreadCount>9?'9+':String(unreadCount)}
+ }
+ function bellHTML(){
+  if(!auth.signedIn)return ''
+  return `<button type="button" class="bare px-bell-btn" aria-label="알림 열기" aria-haspopup="dialog" aria-expanded="false" data-notif-toggle>${icon('bell',19)}<span class="px-bell-badge" data-notif-badge${unreadCount?'':' hidden'}>${unreadCount>9?'9+':unreadCount}</span></button>`
+ }
+ async function openNotifications(btn){
+  if(!auth.signedIn||!window.PXPop?.openNotifications)return
+  const trigger=btn||document.querySelector('[data-notif-toggle]')
+  if(!trigger)return
+  let rawItems=[],unread=unreadCount,serverCutoff=Date.now()
+  try{
+   const r=await fetch('/api/division/notifications',{credentials:'same-origin'})
+   if(r.ok){
+    const d=await r.json()
+    rawItems=d.items||[]
+    unread=d.unreadCount??rawItems.filter(i=>!i.readAt).length
+    if(d.cutoff)serverCutoff=d.cutoff
+    setUnreadCount(unread)
+   }
+  }catch{}
+  const items=rawItems.map(i=>({
+   id:i.id,
+   title:i.title||'분과 알림',
+   body:i.groupCount>1?`${i.actorName||'선생님'} 외 ${i.groupCount-1}명 · ${i.message||''}`:(i.message&&i.message!==i.title?i.message:''),
+   at:i.lastEventAt||i.createdAt||Date.now(),
+   href:i.href||'#division',
+   unread:!i.readAt
+  }))
+  window.PXPop.openNotifications({
+   trigger,
+   title:'알림',
+   align:'end',
+   items,
+   onReadAll:async()=>{
+    try{
+     await fetch('/api/division/notifications',{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({readAll:true,cutoff:serverCutoff})})
+     setUnreadCount(0)
+    }catch{}
+   },
+   onOpen(it){
+    if(it.id){
+     fetch('/api/division/notifications',{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[it.id]})}).catch(()=>{})
+     setUnreadCount(Math.max(0,unreadCount-1))
+    }
+    if(it.href)location.hash=it.href.replace(/^#/,'')
+   }
+  })
+ }
  function userMenuHTML(){
   const p=activeProfile()
   const label=auth.signedIn?`${p.name} 계정 메뉴`:`${p.name} 메뉴`
-  let popBody=''
-  if(auth.signedIn){
-   popBody=`<div class="px-user-pop-head">${avatarHTML(38,'px-user-pop-avatar')}<div><b>${esc(p.name)}</b><small>${esc(p.email||p.role)}</small></div></div>
-    <div class="px-user-pop-list">
-     <a href="#community" role="menuitem" class="px-user-pop-item">${icon('message-square',16)}<span>커뮤니티</span></a>
-     <a href="#mypage" role="menuitem" class="px-user-pop-item">${icon('user',16)}<span>마이페이지</span></a>
-     <a href="#mypage/preferences" role="menuitem" class="px-user-pop-item">${icon('sliders-horizontal',16)}<span>학습 환경</span></a>
-     <a href="#saved" role="menuitem" class="px-user-pop-item">${icon('bookmark',16)}<span>보관함</span><em class="px-user-pop-badge">${savedTotal()}</em></a>
-    </div>
-    <div class="px-user-pop-foot">
-     <button type="button" role="menuitem" class="px-user-pop-item is-danger" data-account-logout>${icon('log-out',16)}<span>로그아웃</span></button>
-    </div>`
-  }else{
-   const googleRow=auth.enabled
-    ?`<div class="px-user-pop-cta"><button type="button" class="px-google-btn is-compact" data-account-google>${GOOGLE_MARK}<span>Google 계정으로 로그인</span></button><a href="#mypage/profile" role="menuitem" class="px-user-pop-sublink">이메일 로그인 · 회원가입</a></div>`
-    :''
-   popBody=`<div class="px-user-pop-head">${avatarHTML(38,'px-user-pop-avatar')}<div><b>${esc(p.name)}</b><small>${auth.enabled?'로그인하면 기기 간 동기화됩니다':esc(p.role)}</small></div></div>
-    ${googleRow}
-    <div class="px-user-pop-list">
-     <a href="#community" role="menuitem" class="px-user-pop-item">${icon('message-square',16)}<span>커뮤니티</span></a>
-     <a href="#mypage" role="menuitem" class="px-user-pop-item">${icon('user',16)}<span>마이페이지</span></a>
-     <a href="#mypage/preferences" role="menuitem" class="px-user-pop-item">${icon('sliders-horizontal',16)}<span>학습 환경</span></a>
-     <a href="#saved" role="menuitem" class="px-user-pop-item">${icon('bookmark',16)}<span>보관함</span><em class="px-user-pop-badge">${savedTotal()}</em></a>
-    </div>`
-  }
   return `<div class="px-user-wrap">
    <button type="button" class="px-user-btn${auth.signedIn?' is-signed-in':''}" aria-label="${esc(label)}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-controls="userMenuPopover" data-user-toggle>${avatarHTML(32,'px-user-btn-avatar')}</button>
-   <div id="userMenuPopover" class="px-user-popover" role="menu"${menuOpen?'':' hidden'}>${popBody}</div>
   </div>`
  }
  function syncHeaderButton(){
   const wrap=document.querySelector('#bar .px-user-wrap')
   if(!wrap)return
-  const wasOpen=menuOpen
+  const prevBell=document.querySelector('#bar [data-notif-toggle]')
+  if(prevBell)prevBell.remove()
+  wrap.insertAdjacentHTML('beforebegin',bellHTML())
   wrap.outerHTML=userMenuHTML()
-  menuOpen=wasOpen
-  const pop=document.getElementById('userMenuPopover')
-  const btn=document.querySelector('[data-user-toggle]')
-  if(pop)pop.hidden=!menuOpen
-  if(btn)btn.setAttribute('aria-expanded',String(menuOpen))
  }
  function closeMenu(returnFocus=false){
   if(!menuOpen)return
   menuOpen=false
-  const pop=document.getElementById('userMenuPopover')
+  window.PXPop?.close?.(returnFocus)
   const btn=document.querySelector('[data-user-toggle]')
-  if(pop)pop.hidden=true
   if(btn){btn.setAttribute('aria-expanded','false');if(returnFocus)btn.focus({preventScroll:true})}
  }
- function toggleMenu(){
-  menuOpen=!menuOpen
-  const pop=document.getElementById('userMenuPopover')
-  const btn=document.querySelector('[data-user-toggle]')
-  if(pop)pop.hidden=!menuOpen
-  if(btn)btn.setAttribute('aria-expanded',String(menuOpen))
-  if(menuOpen)pop?.querySelector('a,button')?.focus({preventScroll:true})
+ function toggleMenu(btn){
+  if(menuOpen){closeMenu(true);return}
+  const trigger=btn||document.querySelector('[data-user-toggle]')
+  if(!trigger)return
+  const p=activeProfile()
+  if(window.PXPop?.open){
+   menuOpen=true
+   trigger.setAttribute('aria-expanded','true')
+   const headerHTML=`<div class="px-pop-user-head">${avatarHTML(36,'px-pop-user-av')}<div><b>${esc(p.name)}</b><small>${esc(auth.signedIn?(p.roleName||p.email||p.role):(auth.enabled?'로그인하면 기기 간 동기화됩니다':p.role))}</small></div></div>`
+   const ctaHTML=!auth.signedIn&&auth.enabled
+    ?`<div class="px-pop-user-cta"><button type="button" class="px-google-btn is-compact" data-account-google>${GOOGLE_MARK}<span>Google 계정으로 로그인</span></button><a href="#mypage/profile" role="menuitem" class="px-pop-sublink">이메일 로그인 · 회원가입</a></div>`
+    :''
+   const items=auth.signedIn?[
+    {href:'#division/me',icon:'archive',label:'내 자료함 · 분과 활동',count:unreadCount||''},
+    ...(p.roleRank>=50?[{href:'#division/admin',icon:'shield',label:'운영 콘솔'}]:[]),
+    {href:'#mypage',icon:'user',label:'마이페이지 · 학습 환경'},
+    {href:'#saved',icon:'bookmark',label:'보관함',count:savedTotal()},
+    {sep:true},
+    {icon:'log-out',label:'로그아웃 (로컬 초안 정리)',danger:true,action:'logout'}
+   ]:[
+    {href:'#division',icon:'users',label:'게임 분과'},
+    {href:'#mypage',icon:'user',label:'마이페이지'},
+    {href:'#mypage/preferences',icon:'sliders-horizontal',label:'학습 환경'},
+    {href:'#saved',icon:'bookmark',label:'보관함',count:savedTotal()}
+   ]
+   window.PXPop.open({
+    trigger,
+    kind:'menu',
+    id:'userMenuPopover',
+    label:'계정 메뉴',
+    align:'end',
+    width:264,
+    head:headerHTML+ctaHTML,
+    items,
+    onSelect(it){
+     menuOpen=false
+     if(it.action==='logout')logout(false)
+     else if(it.href)location.hash=it.href.slice(1)
+    },
+    onClose(){
+     menuOpen=false
+     trigger.setAttribute('aria-expanded','false')
+    }
+   })
+  }
  }
  function sectionOf(slug){
   return SECTIONS.find(([id])=>id===slug)||SECTIONS[0]
@@ -422,9 +486,21 @@ const pxAccount=(()=>{
    }
   }
  }
+ function purgeLocalDrafts(uid){
+  if(!uid)return
+  try{
+   const keys=[]
+   for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i)
+    if(k&&k.startsWith('px-draft:v1:')&&k.endsWith(':'+uid))keys.push(k)
+   }
+   for(const k of keys)localStorage.removeItem(k)
+  }catch{}
+ }
  async function logout(clearLocal=false){
   closeMenu(false)
   clearTimeout(syncTimer);syncTimer=0
+  const prevUid=auth.user?.id||''
   try{
    await fetch('/api/auth/logout',{
     method:'POST',
@@ -432,7 +508,9 @@ const pxAccount=(()=>{
     signal:AbortSignal.timeout(5000)
    })
   }catch{}
+  purgeLocalDrafts(prevUid)
   auth={...auth,signedIn:false,user:null,error:''}
+  unreadCount=0
   lastSyncedAt=0
   saveStore('accountOwner','')
   if(clearLocal){
@@ -444,8 +522,8 @@ const pxAccount=(()=>{
   }
   syncHeaderButton()
   emit()
-  say(clearLocal?'로그아웃하고 이 기기의 기록을 지웠습니다.':'로그아웃했습니다.')
-  if(pathNow.startsWith('mypage')||pathNow.startsWith('community')||pathNow==='saved'){pathNow='';render()}
+  say(clearLocal?'로그아웃하고 이 기기의 기록과 임시 초안을 지웠습니다.':'로그아웃하고 이 기기의 임시 초안을 정리했습니다.')
+  if(pathNow.startsWith('mypage')||pathNow.startsWith('division')||pathNow==='saved'){pathNow='';render()}
  }
  async function deleteAccount(){
   const r=await fetch('/api/auth/account',{
@@ -504,7 +582,10 @@ const pxAccount=(()=>{
   }else if(auth.error){
    say(auth.error)
   }
-  if(pathNow.startsWith('mypage')||pathNow.startsWith('community')||pathNow==='saved'){pathNow='';render()}
+  if(pathNow.startsWith('mypage')||pathNow.startsWith('division')||pathNow==='saved'){pathNow='';render()}
+  if(auth.signedIn){
+   fetch('/api/division/notifications?countOnly=1',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.unreadCount==='number')setUnreadCount(d.unreadCount)}).catch(()=>{})
+  }
  }
  void bootstrap()
 
@@ -524,6 +605,9 @@ const pxAccount=(()=>{
   get:getSnapshot,
   isOpen:()=>menuOpen,
   avatarHTML,
+  bellHTML,
+  setUnreadCount,
+  openNotifications,
   userMenuHTML,
   syncHeaderButton,
   closeMenu,

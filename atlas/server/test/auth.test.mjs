@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { FakeD1, ORIGIN, cookieFrom } from './helpers.mjs'
 import {
   authDeleteAccount,
   authGoogleCallback,
   authGoogleStart,
   authLogin,
+  authLinkGoogle,
   authLogout,
   authMe,
   authProfile,
@@ -15,51 +15,9 @@ import {
   clearJwksCache
 } from '../auth.mjs'
 
-const appMigration1 = readFileSync(new URL('../../../migrations/app/0001_community_core.sql', import.meta.url), 'utf8')
-const appMigration2 = readFileSync(new URL('../../../migrations/app/0002_auth_unified_and_attachments.sql', import.meta.url), 'utf8')
-const ORIGIN = 'https://play-x-studio.pages.dev'
 const CLIENT_ID = 'test-client-id.apps.googleusercontent.com'
 const CLIENT_SECRET = 'test-client-secret'
 const AUTH_SECRET = '0123456789abcdef0123456789abcdef'
-
-class FakeD1 {
-  db = new DatabaseSync(':memory:')
-  constructor() {
-    this.db.exec('PRAGMA foreign_keys = ON;')
-    this.db.exec(appMigration1)
-    this.db.exec(appMigration2)
-  }
-  prepare(sql) {
-    return {
-      bind: (...values) => {
-        const args = []
-        const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
-          args.push(values[i ? Number(i) - 1 : args.length])
-          return '?'
-        }))
-        return {
-          first: () => stmt.get(...args) ?? null,
-          all: () => ({ results: stmt.all(...args) }),
-          run: () => stmt.run(...args)
-        }
-      }
-    }
-  }
-  async batch(commands) {
-    this.db.exec('BEGIN')
-    try {
-      const out = commands.map(q => q.all())
-      this.db.exec('COMMIT')
-      return out
-    } catch (err) {
-      this.db.exec('ROLLBACK')
-      throw err
-    }
-  }
-  rows(table) {
-    return this.db.prepare('SELECT * FROM ' + table).all()
-  }
-}
 
 function b64u(input) {
   const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input)
@@ -216,9 +174,9 @@ test('Google OAuth 전체 로그인·세션 조회·프로필 수정·동기화�
   assert.equal(meBody.user.email, 'teacher@school.kr')
   assert.equal(meBody.user.name, '김교사')
   assert.equal(meBody.user.role, '수업 게임 제작자')
-  assert.equal(meBody.user.roleId, 'member')
-  assert.equal(meBody.user.roleRank, 10)
-  assert.ok(meBody.user.permissions.includes('post:create'))
+  assert.equal(meBody.user.roleId, 'pending')
+  assert.equal(meBody.user.roleRank, 5)
+  assert.deepEqual(meBody.user.permissions, ['community:bookmark', 'community:report', 'post:read'])
   assert.equal(meBody.user.hasGoogleAvatar, true)
   assert.ok(meBody.user.avatar.startsWith('data:image/png;base64,'))
   assert.equal(meBody.state, null)
@@ -322,7 +280,7 @@ test('이메일 회원가입·로그인 · PBKDF2 해시 · 관리자 승격 차
   }, { now })
   assert.equal(weakRes.status, 400)
 
-  // 정상 가입 (클라이언트가 roleId: 'super_admin'을 보내도 무시되고 member로 고정)
+  // 정상 가입 (클라이언트가 roleId: 'super_admin'을 보내도 무시되고 pending으로 고정)
   const regRes = await authRegister({
     request: new Request(`${ORIGIN}/api/auth/register`, {
       method: 'POST',
@@ -342,7 +300,7 @@ test('이메일 회원가입·로그인 · PBKDF2 해시 · 관리자 승격 차
   const regBody = await regRes.json()
   assert.equal(regBody.user.email, 'teacher2@school.kr')
   assert.equal(regBody.user.nickname, '코딩선생')
-  assert.equal(regBody.user.roleId, 'member')
+  assert.equal(regBody.user.roleId, 'pending')
   assert.equal(regBody.user.authProvider, 'email')
 
   // DB에 비밀번호 평문이 아니라 PBKDF2 해시만 저장되었는지 확인
@@ -573,4 +531,43 @@ test('로컬 HTTP(localhost) 개발 쿠키 분기 및 기능 비활성화 상태
   assert.equal(meOffBody.state, null)
   const startOff = await authGoogleStart({ request: new Request(`${ORIGIN}/api/auth/google`), env: disabledEnv })
   assert.equal(startOff.headers.get('Location'), `${ORIGIN}/?auth_error=unavailable#mypage`)
+})
+
+test('동일 이메일은 연결 증명과 세션, 비밀번호를 모두 확인한 뒤에만 Google 계정에 연결한다', async t => {
+  const { db, env, signer } = await setup(t)
+  const now = 1_766_000_000_000
+  const password = 'PlayX2026!password'
+  const req = (path, body, Cookie = '') => ({
+    request: new Request(ORIGIN + '/api/auth/' + path, { method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie }, body: JSON.stringify(body) }), env
+  })
+  const reg = await authRegister(req('register', { email: 'teacher@school.kr', name: '기존교사', password }), { now })
+  const { cbRes, cbCookies } = await completeLogin({ env, signer, now })
+  assert.equal(cbRes.status, 409)
+  assert.equal((await cbRes.json()).error.code, 'link_required')
+  assert.equal(cbCookies.has('__Host-px_session'), false)
+  assert.equal(db.rows('users')[0].auth_subject, null)
+  const session = cookieFrom(reg)
+  const both = session + '; __Host-px_link=' + cbCookies.get('__Host-px_link').value
+  assert.equal((await authLinkGoogle(req('link-google', { password, sub: 'forged' }, session), { now })).status, 403)
+  assert.equal((await authLinkGoogle(req('link-google', { password: 'wrong' }, both), { now })).status, 401)
+  assert.equal((await authLinkGoogle(req('link-google', { password }, both), { now })).status, 200)
+  assert.equal(db.rows('users')[0].auth_subject, 'google-sub-12345')
+  assert.equal((await completeLogin({ env, signer, now })).cbRes.status, 302)
+  assert.equal(db.rows('users').length, 1)
+})
+
+test('Google 부트스트랩은 같은 sub 동시 로그인에서도 한 번만 기록', async t => {
+  const { db, env, signer } = await setup(t)
+  await completeLogin({ env, signer })
+  env.BOOTSTRAP_SUPER_ADMIN_SUB = 'google-sub-12345'
+  const results = await Promise.all([completeLogin({ env, signer }), completeLogin({ env, signer })])
+  for (const r of results) assert.ok(r.cbCookies.has(r.sessionCookieName))
+  assert.equal(db.rows('users')[0].role_id, 'super_admin')
+  assert.equal(db.rows('admin_profiles')[0].is_active, 1)
+  assert.equal(db.rows('admin_audit_logs').length, 1)
+  assert.equal(db.db.prepare("SELECT value FROM system_flags WHERE key='super_admin_bootstrapped'").get().value, '1')
+  db.db.exec("UPDATE users SET role_id='member'; UPDATE admin_profiles SET is_active=0")
+  await completeLogin({ env, signer })
+  assert.equal(db.rows('users')[0].role_id, 'member')
 })

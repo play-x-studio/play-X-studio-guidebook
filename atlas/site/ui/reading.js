@@ -1,5 +1,5 @@
 'use strict'
-const fieldList=()=>groups.slice(0,-1).map(([t,a])=>link('topic/'+cats[a].id,groupIcon(cats[a])+t)).join('')
+const fieldList=()=>groups.map(([t,a])=>link('topic/'+cats[a].id,groupIcon(cats[a])+t)).join('')
 const TERM_LEVELS=['','교양','심화','실무','핵심','필수']
 const ERA_NAMES={legacy:'레거시',core:'기본',trend:'최신'}
 const termStars=n=>n?`<span class="vstars" role="img" aria-label="중요도 5점 중 ${n}점, ${TERM_LEVELS[n]}"><span aria-hidden="true">${'★'.repeat(n)}<span>${'☆'.repeat(5-n)}</span></span></span>`:''
@@ -114,6 +114,7 @@ function loadLexicon(){
   const h=target.querySelector('h2,h3');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
  }
  draw()
+ window.PXPop?.enhanceAll?.(main)
 }
 function studyBlock(o){
  const study=o.caseStudy

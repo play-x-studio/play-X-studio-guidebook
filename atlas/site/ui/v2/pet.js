@@ -474,9 +474,17 @@ window.PXPet=(()=>{
  function openMenu(){
   haltWalk();closeTip();const off=motionless(),home=mode==='home',seg=(k,label,opts)=>`<div class="petSeg" role="group" aria-label="${label}"><span>${label}</span>${opts.map(([v,t])=>`<button role="menuitemradio" aria-checked="${S.settings[k]===v}" data-set-size="${v}">${t}</button>`).join('')}</div>`
   menu.innerHTML=`<button role="menuitem" data-act="chat">${icon('message-circle',17)}${guideChat.isOpen()?'채팅 닫기':'채팅 열기'}</button><button role="menuitem" data-act="new">${icon('square-pen',17)}새 대화</button>${S.settings.petHouse&&!slot?`<button role="menuitem" data-act="home">${icon('house',17)}${home?'집에서 꺼내기':'집에 넣기'}</button>`:''}<button role="menuitemcheckbox" aria-checked="${off}" data-act="still">${icon(off?'check':'pause',17)}가만히 있기</button><div class="petActs" role="group" aria-label="동작 시키기">${Object.entries(NAMES).map(([k,n])=>`<button role="menuitem" data-do="${k}"${off?' disabled':''}>${n}</button>`).join('')}</div>${seg('petSize','크기',[['s','작게'],['m','보통'],['l','크게']])}<button role="menuitem" data-act="side">${icon('move-horizontal',17)}집을 ${left()?'오른쪽':'왼쪽'}으로 옮기기</button><button role="menuitem" data-act="hide">${icon('eye-off',17)}숨기기</button><button role="menuitem" data-act="settings">${icon('settings-2',17)}설정</button>`
-  menu.hidden=false;const r=slot?slot.getBoundingClientRect():{left:x-H*.4,right:x+H*.4,top:y-z-H,bottom:y},w=menu.offsetWidth,h=menu.offsetHeight,over=r.top-h-8>=12
-  // 위에 자리가 없으면 옆에 펼쳐 고양이를 가리지 않습니다.
-  menu.style.left=(over?clamp(r.right-w,12,innerWidth-w-12):r.left-w-8>=12?r.left-w-8:clamp(r.right+8,12,innerWidth-w-12))+'px';menu.style.top=clamp(over?r.top-h-8:r.bottom-h,12,Math.max(12,innerHeight-h-12))+'px';menu.querySelector('button').focus({preventScroll:true});if(!off&&!home)act().request('listen')
+  menu.className='px-pop-surface'
+  menu.hidden=false
+  const vv=window.visualViewport,vw=vv?vv.width:innerWidth,vh=vv?vv.height:innerHeight,ox=vv?vv.offsetLeft:0,oy=vv?vv.offsetTop:0
+  menu.style.maxWidth=Math.max(200,vw-24)+'px'
+  menu.style.maxHeight=Math.max(160,vh-24)+'px'
+  menu.style.overflowY='auto'
+  const r=slot?slot.getBoundingClientRect():{left:x-H*.4,right:x+H*.4,top:y-z-H,bottom:y},w=menu.offsetWidth,h=menu.offsetHeight,over=r.top-h-8>=oy+12
+  // 위에 자리가 없으면 옆에 펼쳐 고양이를 가리지 않으며, visualViewport 가시 영역 밖 잘림을 막습니다.
+  menu.style.left=(over?clamp(r.right-w,ox+12,ox+vw-w-12):r.left-w-8>=ox+12?r.left-w-8:clamp(r.right+8,ox+12,ox+vw-w-12))+'px'
+  menu.style.top=clamp(over?r.top-h-8:r.bottom-h,oy+12,Math.max(oy+12,oy+vh-h-12))+'px'
+  menu.querySelector('button').focus({preventScroll:true});if(!off&&!home)act().request('listen')
  }
  function closeMenu(back=false){if(menu.hidden)return;menu.hidden=true;nextAct=Math.max(nextAct,now()+1200);if(back)hit.focus({preventScroll:true});if(name()==='listen'&&!guideChat.isOpen())force('idle')}
  menu.addEventListener('click',e=>{

@@ -13,8 +13,6 @@ const image=(name,alt='',className='')=>{
 }
 const {cats,items}=DATA
 const {groups,pairs:PAIRS,tracks:TRACKS,choices:CHOICES,galleries}=DATA
-groups.push(['참고',cats.length,cats.length+1,'etc'])
-cats.push({id:'lab',name:'실험실',icon:'flask-conical',lead:'분과 공동 과제로 준비합니다.',subs:[]})
 const cat=id=>cats.find(c=>c.id===id)
 const item=id=>items.find(i=>i.id===id)
 const members=c=>items.filter(i=>i.cat===c&&!i.archived)
@@ -325,13 +323,12 @@ function home(){
  return `<div class="homeHead"><h1>게임 제작 가이드북</h1>${readingMemory.resume()}</div>${startLinks()}${feature()}<section class="section">${subTitle('장면으로 보는 원리',textAction('scenes','시연 모아 보기'))}${picker()}</section><section class="section">${subTitle('상황별 추천',textAction('recommend/0','모든 상황 보기'))}${ranked()}${adoption()}${survey()}</section>`
 }
 function contents(){
- return pageIntro('전체 목차','분야 아래의 세부 주제에서 필요한 글을 바로 열 수 있습니다.')+groups.slice(0,-1).map(([name,a,b])=>`<section class="section">${subTitle(name)}<div class="directory">${cats.slice(a,b).map(c=>`<div>${link('topic/'+c.id,groupIcon(c,20)+c.name+icon('chevron-right',16),'dirhead')}<div>${c.subs.map(([k,s])=>link('topic/'+c.id+'/'+k,s)).join('')}</div></div>`).join('')}</div></section>`).join('')+`<section class="section">${subTitle('참고')}${textAction('topic/lab','실험실 · 준비 중')}</section>`
+ return pageIntro('전체 목차','분야 아래의 세부 주제에서 필요한 글을 바로 열 수 있습니다.')+`<section class="section">${subTitle('게임 분과')}${textAction('division','게임 분과 홈 · 5개 탭 둘러보기')}</section>`+groups.map(([name,a,b])=>`<section class="section">${subTitle(name)}<div class="directory">${cats.slice(a,b).map(c=>`<div>${link('topic/'+c.id,groupIcon(c,20)+c.name+icon('chevron-right',16),'dirhead')}<div>${c.subs.map(([k,s])=>link('topic/'+c.id+'/'+k,s)).join('')}</div></div>`).join('')}</div></section>`).join('')
 }
 function pathways(){
  return TRACKS.map(([name,lead,ids],i)=>`<section class="track"><div><small>경로 0${i+1}</small><h2>${name}</h2><p>${lead}</p></div><ol>${ids.map((id,n)=>`<li>${link('read/'+id,`<span>${n+1}</span> ${item(id).name} ${icon('chevron-right',16)}`)}</li>`).join('')}</ol></section>`).join('')
 }
 function category(c,group){
- if(c.id==='lab')return pageIntro('실험실',c.lead)+`<div class="empty">${icon('flask-conical',32)}<h2>실험실</h2><p>분과원이 직접 만든 실험은 조작 전후의 차이와 재현 방법, 작은 화면과 키보드에서의 동작을 확인한 뒤 수록합니다.</p>${textAction('read/matter','가이드에 수록된 물리 시연 보기')}</div>`
  return renderTopicCategory(c,group)
 }
 function flow(index=0){

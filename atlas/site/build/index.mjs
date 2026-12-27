@@ -25,7 +25,7 @@ const include=(p,def)=>preview&&!fs.existsSync(p)?def:read(p)
 const moduleTag=o=>o.extras?.clinic?(o.extras.clinic.mode==='myth'?'오해와 실제':'클리닉'):o.extras?.panel?.rail||''
 const data=assemble(),icons={},art={},widths={},chapters=[],entries={},refs={}
 const target='es2020',compiler={charset:'utf8',target,minify:true,legalComments:'inline'}
-const ui=['load','catalog','visuals','media','viewer','exhibits','reading','v2/choice','v2/preview','v2/delivery','v2/lesson','v2/hybrid','v2/plates','v2/follow','v2/footer','v2/account','v2/shell','v2/atlas/open','app','v2/reading-state','v2/chat-store','v2/chat-search','v2/chat','v2/pet'].map(k=>read('site/ui/'+k+'.js')).join('\n;\n')
+const ui=['load','catalog','visuals','media','viewer','exhibits','reading','v2/pop/core','v2/choice','v2/preview','v2/delivery','v2/lesson','v2/hybrid','v2/plates','v2/follow','v2/footer','v2/account','v2/shell','v2/atlas/open','app','v2/reading-state','v2/chat-store','v2/chat-search','v2/chat','v2/pet'].map(k=>read('site/ui/'+k+'.js')).join('\n;\n')
 const extra=json('site/content/fieldnotes.json'),terms=JSON.parse(include('site/content/v2/terms.json',read('site/content/lexicon.json')))
 const practice=JSON.parse(include('site/content/v2/practice.json','{}'))
 const termGroups=JSON.parse(include('site/content/v2/lexicon-groups.json','[]'))
@@ -33,7 +33,11 @@ const creators=JSON.parse(include('site/content/v2/creators.json','[]'))
 const errors=JSON.parse(include('site/content/v2/errors.json','[]'))
 const conceptJs=include('site/ui/v2/concepts.js','window.PX_CONCEPTS={html(){return ""}}')
 const mypageJs=read('site/ui/v2/mypage.js')
-const communityJs=read('site/ui/v2/community.js')
+const popExtraSrc=read('site/ui/v2/pop/extra.js')
+const popCssSrc=read('site/ui/v2/pop/pop.css')
+const divFiles=fs.readdirSync('site/ui/v2/division').filter(f=>f.endsWith('.js')).sort()
+const divAllSrc=divFiles.map(f=>read('site/ui/v2/division/'+f)).join('\n')
+const divCssSrc=read('site/ui/v2/division/division.css')
 if(!preview&&(terms.length<110||new Set(terms.map(t=>t.term)).size!==terms.length||terms.some(t=>!t.group||!t.example||!t.contrast)||Object.keys(practice).length<20))throw Error('용어 또는 실무 원고를 확인합니다.')
 
 // 챗봇 지식은 화면용으로 가공하기 전 원고에서 뽑습니다. 원고를 고치면 함께 다시 만들어집니다.
@@ -222,9 +226,15 @@ if(fs.existsSync(brandDir)){
   ]
  },null,2)+'\n')
 }
-const iconNames=new Set([...data.cats.flatMap(c=>[c.icon,...c.subs.map(s=>s[4])]),'users','square','flask-conical','arrow-left','chevron-right','layers','target','clock-3','list-ordered','square-stack','book-open','rotate-3d','chevron-down','book-open-check','pencil-ruler','play','pause','bookmark','bookmark-check','bookmark-plus','check','check-check','download','route','book-open-text','columns-2','house','search','panels-top-left','list-tree','info','folder-open','list','x','panel-left','move-horizontal','circle-check','a-large-small','rotate-ccw','circle-play','arrow-up-right','arrow-right','copy','box','link','external-link','library-big','text-search','chevron-left','arrow-up','list-filter','file-text','scan','arrow-down','maximize-2','check-check','expand','shrink','camera','eye','menu','image','compass','notebook-tabs','chart-no-axes-combined','globe','focus','printer','split','files','wrench','send','shield-check','circle-x','stethoscope','terminal','refresh-cw','sliders-horizontal','file-check','life-buoy','sparkles',...Array.from((ui+'\n'+mypageJs+'\n'+communityJs).matchAll(/icon\('([a-z0-9-]+)'/g),m=>m[1])])
+const allUiCode=ui+'\n'+mypageJs+'\n'+popExtraSrc+'\n'+divAllSrc
+const foundIcons=[
+ ...Array.from(allUiCode.matchAll(/(?:icon|ico)\(\s*['"]([a-z0-9-]+)['"]/g),m=>m[1]),
+ ...Array.from(allUiCode.matchAll(/\bicon\s*:\s*['"]([a-z0-9-]+)['"]/g),m=>m[1]),
+]
+const iconNames=new Set([...data.cats.flatMap(c=>[c.icon,...c.subs.map(s=>s[4])]),'users','square','flask-conical','arrow-left','chevron-right','layers','target','clock-3','list-ordered','square-stack','book-open','rotate-3d','chevron-down','chevron-up','book-open-check','pencil-ruler','play','pause','bookmark','bookmark-check','bookmark-plus','check','check-check','download','route','book-open-text','columns-2','house','search','panels-top-left','list-tree','info','folder-open','folder-plus','list','x','panel-left','move-horizontal','circle-check','a-large-small','rotate-ccw','circle-play','arrow-up-right','arrow-right','copy','box','link','link-2-off','external-link','library-big','text-search','chevron-left','arrow-up','list-filter','file-text','scan','arrow-down','maximize-2','expand','shrink','camera','eye','eye-off','menu','image','compass','notebook-tabs','chart-no-axes-combined','globe','focus','printer','split','files','wrench','send','shield-check','shield','circle-x','stethoscope','terminal','refresh-cw','sliders-horizontal','file-check','life-buoy','sparkles','bell','pin','pen-line','heart','message-square','paperclip','upload','archive','share-2','calendar','ellipsis','lock','trash','settings-2','flag','wand-sparkles','circle-question-mark','log-out','user','plus','bold','italic','underline','strikethrough','highlighter','heading-2','table','quote','code','minus','undo-2','redo-2','layout-grid','layout-list','zap','shapes','video',...foundIcons])
 for(const name of iconNames){
  const f='node_modules/lucide/dist/esm/icons/'+name+'.mjs'
+ if(!fs.existsSync(f))continue
  const list=(await import(pathToFileURL(path.resolve(f)).href)).default
  icons[name]=list.map(([tag,props])=>'<'+tag+' '+Object.entries(props).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')
 }
@@ -248,7 +258,25 @@ write('scripts/errors.js','window.PX_ERRORS='+JSON.stringify(errorDict)+';')
 for(const [from,to] of atlasArt)copy(from,to)
 for(const [name,code] of atlasOut)write(name,name.endsWith('.css')?transformSync(code,{loader:'css',minify:true,charset:'utf8'}).code:transformSync(code,compiler).code)
 write('scripts/mypage.js',transformSync(mypageJs,{...compiler,minifyIdentifiers:false}).code)
-write('scripts/community.js',transformSync(communityJs,{...compiler,minifyIdentifiers:false}).code)
+write('scripts/pop-extra.js',transformSync(popExtraSrc,compiler).code)
+write('styles/pop.css',transformSync(popCssSrc,{loader:'css',minify:true,charset:'utf8'}).code)
+write('styles/division.css',transformSync(divCssSrc,{loader:'css',minify:true,charset:'utf8'}).code)
+const shareDivisionMods={
+ name:'px-division-shared',
+ setup(b){
+  const shared=new Set(['./api.js','./draft-store.js','./pm-render.js','./upload.js','./view-games.js'])
+  b.onResolve({filter:/^\.\/(api|draft-store|pm-render|upload|view-games)\.js$/},a=>shared.has(a.path)?{path:a.path,namespace:'px-div-shared'}:null)
+  b.onLoad({filter:/.*/,namespace:'px-div-shared'},a=>({contents:`module.exports = window.PX_DIV_MODS[${JSON.stringify(a.path)}];`,loader:'js'}))
+ }
+}
+for(const [entry,outFile,useShared] of [
+ ['site/ui/v2/division/index.js','scripts/division.js',false],
+ ['site/ui/v2/division/admin-entry.js','scripts/division-admin.js',true],
+ ['site/ui/v2/division/editor-entry.js','scripts/division-editor.js',true],
+]){
+ const res=await build({entryPoints:[path.resolve(entry)],absWorkingDir:process.cwd(),...compiler,bundle:true,write:false,platform:'browser',format:'iife',plugins:useShared?[shareDivisionMods]:[]})
+ write(outFile,res.outputFiles[0].contents)
+}
 write('scripts/reader.js',transformSync(ui+';adapt();render()',{...compiler,minifyIdentifiers:false}).code)
 const tokensCss=read('site/ui/tokens.css')
 const baseCss=['style','edition','reading'].map(f=>read('site/ui/'+f+'.css')).join('\n')+'\n'+read('site/ui/v2/book.css')
@@ -261,15 +289,15 @@ const notFoundTemplate=read('site/ui/not-found.html')
 const privacyTemplate=read('site/ui/privacy.html')
 const termsTemplate=read('site/ui/terms.html')
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,communityJs,optics,conceptJs,shellCss,componentsCss,indexTemplate,notFoundTemplate,metaDesc])
+const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,indexTemplate,notFoundTemplate,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')
 const assetHashes=[
  ...['images','models','engines','licenses'].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
- ...['scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/community.js',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
+ ...['scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/pop-extra.js','scripts/division.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
 ]
-const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,communityJs,privacyTemplate,termsTemplate,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
+const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,privacyTemplate,termsTemplate,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
 const index={DATA:data,ART:art,SOURCES:widths,ICONS:icons,BRAND_ICONS,PX_VERSION:version,PX_RELEASE:release}
 write('scripts/catalog.js','Object.assign(window,'+JSON.stringify(index)+')')
 const layerOrder='@layer reset, tokens, base, shell, components, views, demos;'

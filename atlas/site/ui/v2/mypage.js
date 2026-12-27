@@ -89,7 +89,7 @@ window.PX_MYPAGE=(()=>{
      <div class="px-mp-row">
       <div><b>${esc(st.email)}</b><small>${esc(providerLabel)}</small></div>
       <div class="px-mp-actions">
-       <a href="#community" class="px-btn-secondary">${icon('message-square',15)}커뮤니티</a>
+       <a href="#division/me" class="px-btn-secondary">${icon('archive',15)}내 자료함 · 분과 활동</a>
        <button type="button" class="px-btn-secondary" data-mp-sync>${icon('refresh-cw',15)}지금 동기화</button>
        <button type="button" class="px-btn-secondary" data-account-logout>${icon('log-out',15)}로그아웃</button>
       </div>
@@ -404,7 +404,9 @@ window.PX_MYPAGE=(()=>{
   layout.addEventListener('change',onChange)
   layout.addEventListener('click',onClick)
   layout.addEventListener('submit',onSubmit)
+  window.PXPop?.enhanceAll?.(layout)
   return ()=>{
+   window.PXPop?.destroy?.('mypage')
    tsHandle?.destroy?.()
    layout.removeEventListener('change',onChange)
    layout.removeEventListener('click',onClick)

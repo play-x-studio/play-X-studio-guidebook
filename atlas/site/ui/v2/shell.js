@@ -98,23 +98,53 @@ function levelGateHTML(){
 function levelSwitcherHTML(){
  const lv=getLevel()||'expert'
  return `<div class="px-level-wrap">
-  <button type="button" class="px-level-chip" aria-expanded="${levelMenuOpen}" aria-controls="levelPopover" data-level-toggle><span>수준: ${esc(LEVEL_LABELS[lv])}</span>${icon('chevron-down',16)}</button>
-  <div id="levelPopover" class="px-level-popover"${levelMenuOpen?'':' hidden'}>
-   <p class="px-level-title">보기 수준</p>
-   <button type="button" class="px-level-opt" aria-pressed="false" data-level-reset><span>초보자</span><small>준비 중</small></button>
-   <button type="button" class="px-level-opt" aria-pressed="false" data-level-reset><span>중급자</span><small>준비 중</small></button>
-   <button type="button" class="px-level-opt" aria-pressed="${lv==='expert'}" data-choose-level="expert"><span>전문가</span><small>현재</small></button>
-   <button type="button" class="px-level-reset" data-level-reset>수준 다시 선택</button>
-  </div>
+  <button type="button" class="px-level-chip" aria-haspopup="listbox" aria-expanded="${levelMenuOpen}" aria-controls="levelPopover" data-level-toggle><span>수준: ${esc(LEVEL_LABELS[lv])}</span>${icon('chevron-down',16)}</button>
  </div>`
+}
+
+function toggleLevelPopover(btn){
+ if(levelMenuOpen){closeLevelPopover(true);return}
+ const lv=getLevel()||'expert'
+ const trigger=btn||document.querySelector('[data-level-toggle]')
+ if(!trigger)return
+ if(window.PXPop?.open){
+  levelMenuOpen=true
+  trigger.setAttribute('aria-expanded','true')
+  window.PXPop.open({
+   trigger,
+   kind:'select',
+   id:'levelPopover',
+   label:'보기 수준',
+   align:'end',
+   width:260,
+   value:lv,
+   items:[
+    {value:'beginner',label:'초보자',desc:'기초 이론과 배포 원리 · 준비 중',action:'reset'},
+    {value:'intermediate',label:'중급자',desc:'엔진 비교와 서버 연동 · 준비 중',action:'reset'},
+    {value:'expert',label:'전문가',desc:'167편 원고·12종 시연 전체 열람',action:'expert'},
+    {sep:true},
+    {value:'__reset',label:'수준 다시 선택',icon:'rotate-ccw',action:'reset'}
+   ],
+   onSelect(it){
+    levelMenuOpen=false
+    if(it.action==='expert'){setLevel('expert');pathNow='';if(location.hash&&location.hash!=='#home'&&location.hash!=='#/')location.hash='home';else render()}
+    else clearLevelAndOpenGate()
+   },
+   onClose(){
+    levelMenuOpen=false
+    trigger.setAttribute('aria-expanded','false')
+   }
+  })
+  return
+ }
+ clearLevelAndOpenGate()
 }
 
 function closeLevelPopover(returnFocus=false){
  if(!levelMenuOpen)return
  levelMenuOpen=false
- const pop=document.getElementById('levelPopover')
+ if(window.PXPop?.close)window.PXPop.close(returnFocus)
  const chip=document.querySelector('[data-level-toggle]')
- if(pop)pop.hidden=true
  if(chip){chip.setAttribute('aria-expanded','false');if(returnFocus)chip.focus({preventScroll:true})}
 }
 
@@ -156,11 +186,15 @@ function breadcrumbHTML(key,c,o,sub){
   const sec=typeof pxAccount==='object'?pxAccount.sectionOf(slug):null
   if(slug&&sec&&sec[0]!=='profile')parts.push(['mypage','마이페이지'],['',sec[1]])
   else parts.push(['','마이페이지'])
- }else if(key==='community'){
-  const seg=location.hash.split('/')[1]||''
-  const labels={write:'글쓰기',edit:'글 수정',post:'게시글',notice:'공지사항',free:'자유·질문',showcase:'작품 공유',tips:'수업 활용 팁'}
-  if(seg&&labels[seg])parts.push(['community','커뮤니티'],['',labels[seg]])
-  else parts.push(['','커뮤니티'])
+ }else if(key==='division'){
+  const segs=location.hash.slice(1).split('/')
+  const seg=segs[1]||''
+  const labels={notice:'공지사항',free:'자유 게시판',ideas:'아이디어 공유',training:'연수 자료',games:'게임 콘텐츠 배포',write:'새 글 작성',edit:'글 수정',post:'게시글',search:'분과 검색',studio:'제작자 작업실',me:'내 자료함',admin:'운영 콘솔'}
+  if(seg&&labels[seg]){
+   parts.push(['division','게임 분과'])
+   if(seg==='write'&&segs[2]&&labels[segs[2]])parts.push(['division/'+segs[2],labels[segs[2]]],['','글쓰기'])
+   else parts.push(['',labels[seg]])
+  }else parts.push(['','게임 분과'])
  }else if(key!=='home'){
   parts.push(['',shell[key]||'찾을 수 없는 페이지'])
  }
@@ -189,6 +223,7 @@ function renderTabBar(key,isGate){
  const tabs=[
   ['home','house','홈',key==='home'],
   ['contents','list-tree','목차',key==='contents'||key==='topic'||key==='read'],
+  ['division','users','분과',key==='division'],
   ['lexicon','library-big','용어',key==='lexicon'||key==='errors'||key==='ui'],
   ['saved','bookmark','보관함',key==='saved']
  ]

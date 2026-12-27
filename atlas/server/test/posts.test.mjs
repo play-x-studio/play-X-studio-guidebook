@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { setup, createUser, approve, ORIGIN, cookieFrom } from './helpers.mjs'
 import { authDeleteAccount, authRegister } from '../auth.mjs'
 import {
   postCommentItem,
@@ -14,120 +13,23 @@ import {
 } from '../posts.mjs'
 import { mediaItem, mediaUpload } from '../media.mjs'
 
-const appMigration1 = readFileSync(new URL('../../../migrations/app/0001_community_core.sql', import.meta.url), 'utf8')
-const appMigration2 = readFileSync(new URL('../../../migrations/app/0002_auth_unified_and_attachments.sql', import.meta.url), 'utf8')
-const ORIGIN = 'https://play-x-studio.pages.dev'
-const AUTH_SECRET = '0123456789abcdef0123456789abcdef'
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
 const PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n')
-
-class FakeD1 {
-  db = new DatabaseSync(':memory:')
-  constructor() {
-    this.db.exec('PRAGMA foreign_keys = ON;')
-    this.db.exec(appMigration1)
-    this.db.exec(appMigration2)
-  }
-  prepare(sql) {
-    return {
-      bind: (...values) => {
-        const args = []
-        const stmt = this.db.prepare(sql.replace(/\?(\d*)/g, (_, i) => {
-          args.push(values[i ? Number(i) - 1 : args.length])
-          return '?'
-        }))
-        return {
-          first: () => stmt.get(...args) ?? null,
-          all: () => ({ results: stmt.all(...args) }),
-          run: () => stmt.run(...args)
-        }
-      }
-    }
-  }
-  async batch(commands) {
-    this.db.exec('BEGIN')
-    try {
-      const out = commands.map(q => q.all())
-      this.db.exec('COMMIT')
-      return out
-    } catch (err) {
-      this.db.exec('ROLLBACK')
-      throw err
-    }
-  }
-  rows(table) {
-    return this.db.prepare('SELECT * FROM ' + table).all()
-  }
-}
-
-class FakeR2 {
-  store = new Map()
-  async put(key, value, opts = {}) {
-    const bytes = value instanceof Uint8Array ? new Uint8Array(value) : new Uint8Array(await value.arrayBuffer())
-    this.store.set(key, { bytes, opts })
-  }
-  async get(key) {
-    const entry = this.store.get(key)
-    if (!entry) return null
-    return { body: entry.bytes, size: entry.bytes.length, httpMetadata: entry.opts.httpMetadata }
-  }
-  async delete(key) {
-    this.store.delete(key)
-  }
-}
-
-function cookieFrom(res) {
-  const list = res.headers.getSetCookie ? res.headers.getSetCookie() : []
-  const line = list.find(l => l.startsWith('__Host-px_session='))
-  assert.ok(line, '세션 쿠키가 발급되어야 합니다.')
-  return line.split(';')[0]
-}
-
-async function createUser(env, { email, name, nickname, roleId = null, now = 1_766_300_000_000 }) {
-  const res = await authRegister({
-    request: new Request(`${ORIGIN}/api/auth/register`, {
-      method: 'POST',
-      headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: 'PlayX2026!password', name, nickname })
-    }),
-    env
-  }, { now })
-  assert.equal(res.status, 201)
-  const { user } = await res.json()
-  if (roleId) {
-    env.APP_DB.db.prepare('UPDATE users SET role_id = ? WHERE id = ?').run(roleId, user.id)
-  }
-  return { user, cookie: cookieFrom(res) }
-}
-
-function setup(t, envOverrides = {}) {
-  const db = new FakeD1()
-  const bucket = new FakeR2()
-  t.after(() => db.db.close())
-  const env = {
-    AUTH_ENABLED: '1',
-    AUTH_SECRET,
-    APP_DB: db,
-    MEDIA_BUCKET: bucket,
-    ...envOverrides
-  }
-  return { db, bucket, env }
-}
 
 test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 흐름', async t => {
   const { db, env } = setup(t)
   const now = 1_766_300_000_000
 
-  // 비로그인 게시판 조회: 4개 게시판 조회 가능, canWrite는 모두 false
+  // 비로그인 게시판 조회: 공개 3개 게시판 조회 가능, canWrite는 모두 false
   const guestBoards = await (await postsBoards({ request: new Request(`${ORIGIN}/api/posts/boards`), env }, { now })).json()
-  assert.equal(guestBoards.boards.length, 4)
+  assert.deepEqual(guestBoards.boards.map(b => b.id), ['notice', 'training', 'showcase'])
   assert.ok(guestBoards.boards.every(b => b.canWrite === false))
 
   const member = await createUser(env, { email: 'm1@school.kr', name: '김회원', nickname: '김회원', now })
   const other = await createUser(env, { email: 'm2@school.kr', name: '이회원', nickname: '이회원', now: now + 10 })
   const mod = await createUser(env, { email: 'mod@school.kr', name: '박운영', nickname: '박운영', roleId: 'moderator', now: now + 20 })
 
-  // 일반 회원 게시판 권한: notice는 작성 불가, free/showcase/tips는 작성 가능
+  // 일반 회원 게시판 권한: notice는 작성 불가, free/showcase/training는 작성 가능
   const mBoards = await (await postsBoards({
     request: new Request(`${ORIGIN}/api/posts/boards`, { headers: { Cookie: member.cookie } }),
     env
@@ -178,7 +80,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
 
   // 목록 조회 & 검색
   const listRes = await postsCollection({
-    request: new Request(`${ORIGIN}/api/posts?board=free&q=Phaser`),
+    request: new Request(`${ORIGIN}/api/posts?board=free&q=Phaser`, { headers: { Cookie: member.cookie } }),
     env
   }, { now: now + 200 })
   const listBody = await listRes.json()
@@ -187,7 +89,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
 
   // 상세 조회 시 조회수 증가
   const detailRes = await postItem({
-    request: new Request(`${ORIGIN}/api/posts/${post.id}`),
+    request: new Request(`${ORIGIN}/api/posts/${post.id}`, { headers: { Cookie: other.cookie } }),
     env,
     params: { id: post.id }
   }, { now: now + 300 })
@@ -211,7 +113,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
     request: new Request(`${ORIGIN}/api/posts/${post.id}`, {
       method: 'PATCH',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: member.cookie },
-      body: JSON.stringify({ title: 'Phaser 수업 아이디어 (수정)' })
+      body: JSON.stringify({ expectedVersion: 1, title: 'Phaser 수업 아이디어 (수정)' })
     }),
     env,
     params: { id: post.id }
@@ -224,7 +126,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
     request: new Request(`${ORIGIN}/api/posts/${post.id}`, {
       method: 'PATCH',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: mod.cookie },
-      body: JSON.stringify({ status: 'hidden', isLocked: true, reason: '검토 필요' })
+      body: JSON.stringify({ expectedVersion: 2, status: 'hidden', isLocked: true, reason: '검토 필요' })
     }),
     env,
     params: { id: post.id }
@@ -237,7 +139,7 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
 
   // 숨김 글은 일반 회원에게 404, 운영자에게는 200
   const hiddenGuest = await postItem({
-    request: new Request(`${ORIGIN}/api/posts/${post.id}`),
+    request: new Request(`${ORIGIN}/api/posts/${post.id}`, { headers: { Cookie: other.cookie } }),
     env,
     params: { id: post.id }
   }, { now: now + 700 })
@@ -291,13 +193,14 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
   }, { now, fetch: okTs })
   assert.equal(reg.status, 201)
   const cookie = cookieFrom(reg)
+  approve(db, (await reg.json()).user.id)
 
   // 게시글 작성(Turnstile action='post_create')
   const pRes = await postsCollection({
     request: new Request(`${ORIGIN}/api/posts`, {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ boardId: 'tips', title: '수업 팁', content: '본문입니다.', turnstileToken: 'post_create' })
+      body: JSON.stringify({ boardId: 'free', category: 'tips', title: '수업 팁', content: '본문입니다.', turnstileToken: 'post_create' })
     }),
     env
   }, { now: now + 10, fetch: okTs })
@@ -365,7 +268,7 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
   assert.equal(db.db.prepare('SELECT comment_count FROM posts WHERE id = ?').get(postId).comment_count, 1)
 
   const listC = await (await postComments({
-    request: new Request(`${ORIGIN}/api/posts/${postId}/comments`),
+    request: new Request(`${ORIGIN}/api/posts/${postId}/comments`, { headers: { Cookie: cookie } }),
     env,
     params: { id: postId }
   }, { now: now + 70 })).json()
@@ -422,7 +325,7 @@ test('댓글·대댓글·잠금·좋아요/북마크 토글·중복 신고 방�
 test('Cloudflare R2 사진·파일 첨부 업로드, 매직바이트 검증, 게시글 연결, 안전 헤더 스트리밍, 삭제', async t => {
   const { bucket, env } = setup(t)
   const now = 1_766_500_000_000
-  const author = await createUser(env, { email: 'up@school.kr', name: '업로더', nickname: '업로더', now })
+  const author = await createUser(env, { email: 'up@school.kr', name: '업로더', nickname: '업로더', roleId: 'verified_teacher', now })
   const viewer = await createUser(env, { email: 'vw@school.kr', name: '방문자', nickname: '방문자', now: now + 10 })
 
   // 1. 위조된 PNG (HTML 내용에 image/png 선언) -> 415 차단

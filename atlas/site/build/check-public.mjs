@@ -73,18 +73,24 @@ for (const ch of DATA.items) {
   }
 }
 
-const expected = new Set(['index.html', '404.html', 'privacy.html', 'terms.html', 'robots.txt', '_headers', 'styles/guide.css',
+const expected = new Set(['index.html', '404.html', 'privacy.html', 'terms.html', 'robots.txt', '_headers', 'styles/guide.css', 'styles/pop.css', 'styles/division.css',
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
-  'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js', 'scripts/errors.js', 'scripts/mypage.js', 'scripts/community.js',
+  'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js', 'scripts/errors.js', 'scripts/mypage.js',
+  'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js',
   'scripts/chat-index.js', 'models/station.glb', 'models/coast.glb', 'models/cat.glb'])
 assert(gzipSync(readFileSync(join(root, 'scripts/mypage.js')), { level: 9 }).length <= 15 * 1024, 'scripts/mypage.js gzip 상한(15KB) 초과')
-assert(gzipSync(readFileSync(join(root, 'scripts/community.js')), { level: 9 }).length <= 20 * 1024, 'scripts/community.js gzip 상한(20KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/pop-extra.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop-extra.js gzip 상한(6KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/pop.css')), { level: 9 }).length <= 5 * 1024, 'styles/pop.css gzip 상한(5KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division.js')), { level: 9 }).length <= 38 * 1024, 'scripts/division.js gzip 상한(38KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division-admin.js')), { level: 9 }).length <= 14 * 1024, 'scripts/division-admin.js gzip 상한(14KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division-editor.js')), { level: 9 }).length <= 165 * 1024, 'scripts/division-editor.js gzip 상한(165KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/division.css')), { level: 9 }).length <= 14 * 1024, 'styles/division.css gzip 상한(14KB) 초과')
 assert(read('privacy.html').includes('Google API Services User Data Policy'), 'privacy.html 필수 조항 누락')
 assert(read('terms.html').includes('서비스 이용약관'), 'terms.html 내용 누락')
 for (const engine of ['arcade','babylon','billboard','drawing','excalibur','konva','matter','pet','phaser','pixi','planck','rapier','space'])
   expected.add('engines/' + engine + '.js')
 expected.add('fonts/ui.woff2')
-for (const name of ['Pretendard-OFL','Godot-docs-CC-BY-3.0','simple-icons-CC0','babylon','excalibur','konva','lucide','matter-js','phaser','pixi','planck','rapier','three'])
+for (const name of ['Pretendard-OFL','Godot-docs-CC-BY-3.0','simple-icons-CC0','babylon','excalibur','konva','lucide','matter-js','phaser','pixi','planck','prosemirror','rapier','three','tiptap','valibot'])
   expected.add('licenses/' + name + '.txt')
 // Tier-1 (7종) · Tier-2 (4종) 에셋 및 용량 예산 검사
 const t1Keys = ['t1-beginner','t1-intermediate','t1-expert','t1-theory','t1-deploy','t1-2d','t1-3d']
@@ -113,8 +119,8 @@ for (const tag of ['href="favicon.ico"', 'href="favicon.svg"', 'href="favicon-16
 }
 const manifest = JSON.parse(read('site.webmanifest'))
 assert(manifest.short_name === 'Play-X Studio' && Array.isArray(manifest.icons) && manifest.icons.length === 2, 'site.webmanifest 형식 오류')
-// SNS 브랜드 아이콘 3종 및 creators.json 검증
-for (const b of ['instagram','threads','youtube']) assert(BRAND_ICONS?.[b], 'BRAND_ICONS 누락: ' + b)
+// SNS 및 안전 링크 카드 브랜드 아이콘 및 creators.json 검증
+for (const b of ['instagram','threads','youtube','github','notion','google','canva']) assert(BRAND_ICONS?.[b], 'BRAND_ICONS 누락: ' + b)
 assert(Array.isArray(DATA.creators) && DATA.creators.length === 2, 'creators 2명 필수')
 assert.deepEqual(DATA.creators.map(c => c.name), ['박준효', '찰떡쌤'], '공식 크레딧 이름 불일치')
 const allowedHosts = new Set(['www.instagram.com', 'www.threads.com', 'www.youtube.com'])

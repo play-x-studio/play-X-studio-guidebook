@@ -266,6 +266,91 @@ body.gate-open #work {
   color: var(--px-text-primary);
 }
 
+/* 상위 인덱스 게임 분과 행 · 미확인 배지 · 알림 종 · 커스텀 select 숨김 */
+.px-div-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.px-div-row > a {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.px-div-toggle {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--px-radius-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--px-text-muted);
+}
+.px-div-toggle:hover {
+  background: var(--px-bg-hover);
+  color: var(--px-text-primary);
+}
+.px-div-toggle svg {
+  transition: transform 160ms var(--px-ease);
+}
+.px-div-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.px-div-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--px-radius-full);
+  background: var(--px-accent);
+  color: var(--px-text-on-accent);
+  font-size: 11px;
+  font-weight: var(--px-fw-bold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.px-div-dot {
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--px-radius-full);
+  background: var(--px-accent-bright);
+  flex: none;
+}
+.px-bell-btn {
+  position: relative;
+}
+.px-bell-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--px-radius-full);
+  background: var(--px-accent);
+  color: var(--px-text-on-accent);
+  font-size: 10px;
+  font-weight: var(--px-fw-bold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.px-pop-native-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Quiet Chrome 상단 바 */
 #bar {
   height: var(--px-topbar-h);
@@ -494,7 +579,7 @@ body.gate-open #work {
     bottom: 0;
     z-index: 12;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     min-height: calc(var(--px-tabbar-h) + env(safe-area-inset-bottom));
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
