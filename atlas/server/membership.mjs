@@ -1,0 +1,206 @@
+import {
+  authLogout, fail, isAuthEnabled, isoAt, jsonResp, masterSlot, membershipSession, POLICY_VERSION,
+  readIdentity, readJsonBody, requireSameOrigin, sessionValues, sweepExpired
+} from './auth.mjs'
+
+const DAY = 86_400_000
+const conflict = () => fail(409,'changed','이미 처리되었거나 상태가 변경되었습니다. 현재 상태를 다시 확인해 주십시오.')
+const forbidden = () => fail(403,'forbidden','이 작업을 수행할 권한이 없습니다.')
+const expired = () => fail(401,'expired','같은 Google 계정으로 다시 로그인해 주십시오.')
+const rowOf = result => result?.results?.[0]
+
+async function apply(context, session, body, now) {
+  const {env,request} = context
+  const db = env.APP_DB
+  if (body.acceptTerms !== true || body.acceptPrivacy !== true ||
+      body.termsVersion !== POLICY_VERSION || body.privacyVersion !== POLICY_VERSION) {
+    return fail(422,'consent','현재 이용약관과 개인정보 수집·이용 내용을 확인해 주십시오.')
+  }
+  if (session && session.row.membership !== 'rejected') return jsonResp({ ok:true, duplicate:true })
+  if (session) {
+    const row = await db.prepare(`UPDATE memberships SET status='pending',round=round+1,version=version+1,
+        applied_at=?2,expires_at=?3,terms_version=?4,privacy_version=?4,decided_at=NULL,reason='',actor_id=NULL,decision_id=NULL
+      WHERE user_id=?1 AND status='rejected' AND round=1 AND version=?5 AND expires_at>?2 RETURNING version`)
+      .bind(session.row.id,isoAt(now),isoAt(now+30*DAY),POLICY_VERSION,body.version ?? -1).first()
+    return row ? jsonResp({ok:true}) : conflict()
+  }
+  const identity = await readIdentity(request,env,now)
+  if (!identity) return expired()
+  const { subject, email, token_hash } = identity
+  const slot = masterSlot(env,email)
+  const old = await db.prepare(`SELECT id,status,role_id FROM users WHERE auth_provider='google'
+    AND auth_subject=?1 AND email=?2`).bind(subject,email).first()
+  if (old && old.status !== 'active') return forbidden()
+  const id = old?.id || crypto.randomUUID()
+  const token = await sessionValues(env,request,now)
+  const stamp = isoAt(now)
+  const nickname = '교사_' + id.slice(0,8)
+  const statements = []
+  // 임시 신원은 최초 제출 때만 소비합니다. 회원·운영자 연결·세션 교환은 한 트랜잭션입니다.
+  if (!old) statements.push(db.prepare(`INSERT INTO users
+    (id,email,email_verified,auth_provider,auth_subject,nickname,display_name,created_at,updated_at,last_login_at)
+    SELECT ?1,email,1,'google',subject,?2,?2,?3,?3,?3 FROM pending_identities
+    WHERE token_hash=?4 AND expires_at>?3`).bind(id,nickname,stamp,token_hash))
+  const review = statements.length
+  statements.push(db.prepare(`INSERT INTO memberships
+      (user_id,status,imported,terms_version,privacy_version,applied_at,decided_at,expires_at)
+    SELECT u.id,?2,?3,?4,?4,?5,?6,?7 FROM users u JOIN pending_identities t
+      ON t.subject=u.auth_subject AND t.email=u.email
+    WHERE u.id=?1 AND u.status='active' AND u.auth_provider='google' AND t.token_hash=?8 AND t.expires_at>?5
+    RETURNING user_id`).bind(id,slot?'approved':'pending',old?1:0,POLICY_VERSION,stamp,slot?stamp:null,
+      slot?null:isoAt(now+30*DAY),token_hash))
+  if (slot) statements.push(db.prepare(`INSERT INTO studio_masters(slot,user_id,subject,bound_at)
+    SELECT ?1,?2,subject,?3 FROM pending_identities WHERE token_hash=?4 AND expires_at>?3`)
+    .bind(slot,id,stamp,token_hash))
+  statements.push(
+    db.prepare(`INSERT INTO user_sessions(id,user_id,token_hash,access_scope,expires_at,created_at,last_seen_at)
+      SELECT ?1,?2,?3,'limited',?4,?5,?5 FROM pending_identities WHERE token_hash=?6 AND expires_at>?5`)
+      .bind(crypto.randomUUID(),id,token.hash,token.expires,stamp,token_hash),
+    db.prepare('DELETE FROM pending_identities WHERE subject=?1').bind(subject)
+  )
+  try {
+    const result = await db.batch(statements)
+    return rowOf(result[review]) ? jsonResp({ok:true},201,[token.cookie]) : conflict()
+  } catch (err) {
+    if (/UNIQUE constraint/.test(err.message)) return conflict()
+    throw err
+  }
+}
+
+async function enter(context,session,body,now,selectLevel) {
+  if (!session) return expired()
+  const {row,tokenHash} = session
+  if (row.membership !== 'approved') return forbidden()
+  if (selectLevel && body.level !== 'expert') return fail(422,'level','현재는 전문가 과정만 선택할 수 있습니다.')
+  if (session.ready) return jsonResp({ok:true,stage:'ready'})
+  if (!selectLevel && !row.level_selected_at) return jsonResp({ok:true,stage:'level'})
+  const {env,request} = context
+  const db = env.APP_DB
+  const token = await sessionValues(env,request,now)
+  const statements = []
+  if (selectLevel) statements.push(db.prepare(`INSERT INTO user_state(user_id,level,level_selected_at,updated_at)
+    SELECT user_id,'expert',?2,?3 FROM memberships WHERE user_id=?1 AND status='approved'
+      AND EXISTS (SELECT 1 FROM user_sessions WHERE token_hash=?4 AND user_id=?1 AND revoked_at IS NULL AND expires_at>?2)
+    ON CONFLICT(user_id) DO UPDATE SET level='expert',level_selected_at=excluded.level_selected_at,
+      updated_at=excluded.updated_at,version=user_state.version+1 WHERE user_state.level_selected_at IS NULL`)
+      .bind(row.id,isoAt(now),now,tokenHash))
+  statements.push(db.prepare(`UPDATE user_sessions SET access_scope='guide',token_hash=?3,last_seen_at=?4,expires_at=?5
+    WHERE user_id=?1 AND token_hash=?2 AND access_scope='limited' AND revoked_at IS NULL AND expires_at>?4
+      AND EXISTS(SELECT 1 FROM memberships m JOIN user_state a ON a.user_id=m.user_id
+        WHERE m.user_id=?1 AND m.status='approved' AND a.level='expert' AND a.level_selected_at IS NOT NULL)
+    RETURNING id`).bind(row.id,tokenHash,token.hash,isoAt(now),token.expires),
+    db.prepare(`DELETE FROM user_sessions WHERE user_id=?1 AND access_scope!='guide'
+      AND EXISTS(SELECT 1 FROM user_sessions WHERE token_hash=?2)`).bind(row.id,token.hash))
+  const result = await db.batch(statements)
+  return rowOf(result.at(-2)) ? jsonResp({ok:true,stage:'ready'},200,[token.cookie]) : conflict()
+}
+
+const transitions = {
+  approve:['pending','approved','member:approve',''],
+  reject:['pending','rejected','member:approve','unverified'],
+  suspend:['approved','suspended','member:manage_status','review'],
+  restore:['suspended','approved','member:manage_status','']
+}
+const fields = 'u.id,u.email,m.status,m.version,m.applied_at AS appliedAt,m.decided_at AS decidedAt,m.reason'
+const reviewable = `FROM memberships m JOIN users u ON u.id=m.user_id
+  WHERE u.status='active' AND NOT EXISTS(SELECT 1 FROM studio_masters b WHERE b.user_id=m.user_id)`
+async function getMember(db,id,stamp) {
+  return db.prepare(`SELECT ${fields} ${reviewable} AND u.id=?1 AND (m.expires_at IS NULL OR m.expires_at>?2)`)
+    .bind(id,stamp).first()
+}
+async function members(db,url,stamp,id) {
+  if (id) {
+    const member = await getMember(db,id,stamp)
+    if (!member) return fail(404,'missing','신청을 찾을 수 없습니다.')
+    const history = (await db.prepare(`SELECT action,created_at AS at,reason FROM admin_audit_logs
+      WHERE target_type='user' AND target_id=?1 AND action IN ('approve','reject','suspend','restore')
+      ORDER BY created_at DESC LIMIT 20`).bind(id).all()).results
+    return jsonResp({ member, history })
+  }
+  const status = url.searchParams.get('status') || 'pending'
+  const cursor = url.searchParams.get('cursor') || '|'
+  const [at, after] = cursor.split('|')
+  if (!['pending','approved','rejected','suspended'].includes(status) ||
+      !/^(?:\||[\d:T.Z-]{20,24}\|[a-zA-Z0-9-]{1,64})$/.test(cursor)) return fail(400,'query','필터를 확인해 주십시오.')
+  const where = reviewable + ' AND m.status=?1 AND (m.expires_at IS NULL OR m.expires_at>?2)'
+  const [count,rows] = await db.batch([
+    db.prepare('SELECT COUNT(*) AS n '+where).bind(status,stamp),
+    db.prepare(`SELECT ${fields} ${where} AND (m.applied_at,u.id)>(?3,?4)
+      ORDER BY m.applied_at,u.id LIMIT 21`).bind(status,stamp,at,after)
+  ])
+  const list = rows.results.slice(0,20)
+  const last = list.at(-1)
+  return jsonResp({members:list.map(m=>({...m,email:m.email.slice(0,1)+'***@'+m.email.split('@').pop()})),
+    total:rowOf(count).n,nextCursor:rows.results.length>20?last.appliedAt+'|'+last.id:null})
+}
+
+async function decide(env,session,id,body,now) {
+  const {action,version,decisionId} = body
+  if (!Object.hasOwn(transitions,action) || typeof action !== 'string' || !Number.isSafeInteger(version) ||
+      typeof decisionId !== 'string' || !/^[a-zA-Z0-9_-]{12,80}$/.test(decisionId)) {
+    return fail(400,'decision','결정과 신청 버전을 확인해 주십시오.')
+  }
+  const [before,after,permission,reason] = transitions[action]
+  if (!session.permissions.has(permission) || id === session.row.id) return forbidden()
+  if ((body.reason || '') !== reason) return fail(422,'reason','처리 사유가 올바르지 않습니다.')
+  const db = env.APP_DB
+  const stamp = isoAt(now)
+  // 운영자 세션, 등록, 역할, 권한과 대상 상태를 쓰기 시점에 다시 확인합니다.
+  const result = await db.prepare(`UPDATE memberships SET status=?2,actor_id=?3,decision_id=?4,reason=?5,
+      version=version+1,decided_at=?6,expires_at=?7
+    WHERE user_id=?1 AND status=?8 AND version=?9 AND (expires_at IS NULL OR expires_at>?6)
+      AND NOT EXISTS(SELECT 1 FROM studio_masters WHERE user_id=?1)
+      AND NOT EXISTS(SELECT 1 FROM admin_audit_logs WHERE id=?4)
+      AND EXISTS(SELECT 1 FROM studio_masters b JOIN users u ON u.id=b.user_id AND u.auth_subject=b.subject
+        JOIN admin_profiles p ON p.user_id=u.id JOIN memberships m ON m.user_id=u.id
+        JOIN user_sessions s ON s.user_id=u.id JOIN role_permissions r ON r.role_id=u.role_id
+        WHERE u.id=?3 AND u.role_id='super_admin' AND u.status='active' AND u.email=?10 AND b.slot=?11
+          AND p.is_active=1 AND m.status='approved' AND s.token_hash=?12 AND s.access_scope='guide'
+          AND s.expires_at>?6 AND s.revoked_at IS NULL AND r.permission_id=?13)
+    RETURNING user_id`).bind(id,after,session.row.id,decisionId,reason,stamp,action==='reject'?isoAt(now+14*DAY):null,
+      before,version,session.row.email,session.row.master_slot,session.tokenHash,permission).first()
+  if (!result) {
+    const prior = await db.prepare(`SELECT action FROM admin_audit_logs WHERE id=?1 AND actor_user_id=?2 AND
+      target_type='user' AND target_id=?3 AND action=?4 AND reason=?5 AND json_extract(before_json,'$.version')=?6`)
+      .bind(decisionId,session.row.id,id,action,reason,version).first()
+    if (!prior) return conflict()
+  }
+  return jsonResp({member:await getMember(db,id,stamp),duplicate:!result})
+}
+
+export async function handleMembership(context, opts={}) {
+  const {request,env} = context
+  const now = opts.now ?? Date.now()
+  const url = new URL(request.url)
+  const admin = url.pathname.match(/^\/api\/admin\/members(?:\/([a-zA-Z0-9_-]{1,64})(\/decision)?)?$/)
+  const get = admin && !admin[2]
+  if (request.method !== (get?'GET':'POST')) return fail(405,'method','지원하지 않는 요청입니다.')
+  if (!requireSameOrigin(request,url,Boolean(get))) return forbidden()
+  if (!isAuthEnabled(env)) return fail(503,'unavailable','가입 서비스를 준비하고 있습니다.')
+  try {
+    const session = await membershipSession(request,env,now)
+    if (admin && !session?.canAdmin) return session ? forbidden() : expired()
+    if (get) {
+      await sweepExpired(env.APP_DB,now)
+      return await members(env.APP_DB,url,isoAt(now),admin[1])
+    }
+    const body = await readJsonBody(request,8192)
+    if (body instanceof Response) return body
+    if (admin) return await decide(env,session,admin[1],body,now)
+    switch(url.pathname) {
+      case '/api/membership/apply': return await apply(context,session,body,now)
+      case '/api/membership/cancel': {
+        if (!session) return expired()
+        const deleted = await env.APP_DB.prepare(`DELETE FROM memberships WHERE user_id=?1 AND status='pending'
+          AND version=?2 RETURNING user_id`).bind(session.row.id,body.version ?? -1).first()
+        if (!deleted) return conflict()
+        return await authLogout(context)
+      }
+      case '/api/membership/continue': return await enter(context,session,body,now,false)
+      case '/api/onboarding/level': return await enter(context,session,body,now,true)
+      default: return fail(404,'path','올바른 경로가 아닙니다.')
+    }
+  } catch {
+    return fail(503,'unavailable','처리 결과를 확인할 수 없습니다. 상태를 새로 확인해 주십시오.')
+  }
+}
