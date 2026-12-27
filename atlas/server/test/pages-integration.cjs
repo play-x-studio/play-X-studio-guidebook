@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const {readFileSync, readdirSync, statSync, existsSync} = require('node:fs')
 const path = require('node:path')
-const {generateKeyPairSync, sign, randomUUID} = require('node:crypto')
+const {createHash,generateKeyPairSync, sign, randomUUID} = require('node:crypto')
 const {Miniflare, convertV4MiniflareOptions, Response: WorkerResponse} = require('miniflare')
 const {chromium, webkit} = require('playwright')
 const site = path.resolve('pages-v2')
@@ -46,7 +46,7 @@ function start(){
   const options={host:"127.0.0.1",port:0,verbose:false,workers:[{name:"playx",modules:true,script,scriptPath:path.resolve(process.argv[2]),modulesRoot:path.dirname(path.resolve(process.argv[2])),
     compatibilityDate:'2026-12-01',
     bindings:{AUTH_ENABLED:'1',AUTH_SECRET:randomUUID(),GOOGLE_CLIENT_ID:clientId,GOOGLE_CLIENT_SECRET:randomUUID(),
-      MASTER_EMAILS:'first@example.org,second@example.org',PUBLIC_CONTACT_EMAIL:'support@example.org'},
+      PUBLIC_CONTACT_EMAIL:'support@example.org'},
     d1Databases:['APP_DB'],r2Buckets:['MEDIA_BUCKET'],serviceBindings:{ASSETS:serve},outboundService:google}]}
   return new Miniflare(convertV4MiniflareOptions ? convertV4MiniflareOptions(options) : options)
 }
@@ -87,11 +87,28 @@ async function together(){
   const shots=process.argv[3]
   let page
   async function capture(p,name){
-    if(shots&&(name==='diagnosis'||!existsSync(path.join(shots,name+'.png'))))await p.screenshot({path:path.join(shots,name+'.png'),fullPage:true,caret:'initial'})
+    if(!shots||!name||existsSync(path.join(shots,name+'.png')))return
+    const options={path:path.join(shots,name+'.png'),fullPage:true,caret:'initial'}
+    // Playwright의 WebKit 캡처는 애니메이션 동기화용 인라인 스타일을 삽입합니다.
+    // CSP를 유지하며 진단용 이미지 외의 정적 기록만 같은 크기의 별도 Chromium 탭에서 만듭니다.
+    if(name==='diagnosis'||p.context().browser().browserType()===chromium)return p.screenshot(options)
+    const ctx=await browsers[0].newContext({locale:'ko-KR',viewport:p.viewportSize(),
+      storageState:await p.context().storageState(),reducedMotion:'reduce'})
+    try{
+      const copy=await ctx.newPage()
+      await copy.route('**/*',r=>new URL(r.request().url()).origin===new URL(p.url()).origin?r.continue():r.abort())
+      await copy.goto(p.url())
+      await copy.getByRole('heading',{level:1,name:await p.locator('h1:visible').first().innerText()}).first().waitFor()
+      await copy.screenshot(options)
+    }finally{await ctx.close()}
   }
   try{
     const origin=(await mf.ready).origin
     const db=await migrate(mf)
+    for(const [index,name] of ['first','second'].entries()){
+      const digest=createHash('sha256').update('play-x:master:'+name+'@example.org').digest('base64url')
+      await db.prepare('INSERT INTO studio_master_reservations(slot,email_digest) VALUES(?1,?2)').bind(index+1,digest).run()
+    }
     async function actor(engine,sub,width,height) {
       const browser=await engine.launch({headless:true})
       browsers.push(browser)
@@ -252,6 +269,44 @@ async function together(){
     await applicant.waitForSelector('[data-user-toggle]')
     const selections=await db.prepare('SELECT count(*) AS n FROM user_state WHERE level_selected_at IS NOT NULL').first()
     assert.equal(selections.n,2)
+    const current=async p=>(await p.request.get(origin+'/api/auth/me')).json()
+    const approved=await current(applicant)
+    assert.equal(approved.user.grade,'guest')
+    assert.equal((await current(master)).user.grade,'master')
+    const path=origin+'/api/admin/members/'+approved.user.id
+    const promote=async (grade,grants,version)=>master.request.post(path+'/grade',{
+      headers:{Origin:origin},data:{grade,grants,version,decisionId:randomUUID()}
+    })
+    const loginAgain=async()=>{
+      await applicant.goto(origin)
+      await applicant.click('#access')
+      await applicant.click('[href="/api/auth/google?intent=login"]')
+      await applicant.waitForURL(origin+'/guide/**')
+      await applicant.waitForSelector('[data-user-toggle]')
+      return current(applicant)
+    }
+    const assigned=await promote('division',[],2)
+    assert.equal(assigned.status(),200)
+    assert.equal((await assigned.json()).member.grade,'division')
+    assert.equal((await current(applicant)).stage,'guest')
+    assert.equal((await loginAgain()).user.grade,'division')
+    assert.equal((await promote('admin',['member:approve'],2)).status(),409)
+    assert.equal((await promote('admin',['member:approve'],3)).status(),200)
+    const delegated=await loginAgain()
+    assert.equal(delegated.canAdmin,true)
+    assert.ok(delegated.user.permissions.includes('member:approve'))
+    assert.ok(!delegated.user.permissions.includes('member:manage_role'))
+    assert.equal((await applicant.request.get(origin+'/api/admin/members')).status(),200)
+    assert.equal((await applicant.request.post(path+'/grade',{headers:{Origin:origin},
+      data:{grade:'guest',grants:[],version:4,decisionId:randomUUID()}})).status(),403)
+    assert.equal((await promote('guest',[],4)).status(),200)
+    assert.equal((await applicant.request.get(origin+'/api/admin/members')).status(),401)
+    assert.equal((await loginAgain()).canAdmin,false)
+    const details=await (await master.request.get(path)).json()
+    assert.equal(details.history.filter(h=>h.action==='grade').length,3)
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM studio_admin_grants').first()).n,0)
+    assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[])
+    console.log('게스트 → 분과원 → 가입 심사 관리자 → 게스트, 권한 회수와 감사 이력 확인')
     assert.deepEqual(failures,[])
     console.log('로그아웃과 재로그인, 역할 분리, 오류·외부 요청 0건')
   }catch(err){

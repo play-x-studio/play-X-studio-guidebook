@@ -385,10 +385,10 @@ export async function verifyGoogleIdToken(idToken, { clientId, nonce, now = Date
   }
 }
 
-async function loadRolePermissions(db, roleId) {
-  const rows = await db.prepare(
-    'SELECT permission_id FROM role_permissions WHERE role_id = ?1 ORDER BY permission_id ASC'
-  ).bind(roleId).all()
+async function loadRolePermissions(db, roleId, userId) {
+  const rows = await db.prepare(`SELECT permission_id FROM role_permissions WHERE role_id=?1
+    UNION SELECT permission_id FROM studio_admin_grants WHERE user_id=?2 AND ?1='admin'
+    ORDER BY permission_id`).bind(roleId,userId).all()
   return (rows.results || []).map(r => r.permission_id)
 }
 
@@ -410,7 +410,8 @@ export function formatUser(row, permissions = []) {
     nickname: row.nickname,
     role: row.job_title ?? DEFAULT_JOB_TITLE,
     roleId: row.role_id || 'member',
-    roleName: row.role_name || '일반 회원',
+    roleName: row.role_name || '게스트',
+    grade: row.grade || 'guest',
     roleRank: typeof row.role_rank === 'number' ? row.role_rank : 10,
     permissions: Array.isArray(permissions) ? permissions : [...permissions],
     status: row.status || 'active',
@@ -491,7 +492,13 @@ function validateProgress(raw) {
 }
 
 export const POLICY_VERSION = '2026-12-27'
-export function masterSlot(env, email) {
+export async function masterSlot(env, email) {
+  if (env.MASTER_EMAILS === undefined) {
+    const digest = await sha256B64u('play-x:master:' + normalizeEmail(email))
+    const reservation = await env.APP_DB.prepare(`SELECT slot FROM studio_master_reservations
+      WHERE email_digest=?1 AND (SELECT count(*) FROM studio_master_reservations)=2`).bind(digest).first()
+    return reservation?.slot || 0
+  }
   const addresses = String(env.MASTER_EMAILS || '').split(',').map(normalizeEmail)
   if (addresses.length !== 2 || addresses.some(v => !v) || new Set(addresses).size !== 2) return 0
   return addresses.indexOf(email) + 1
@@ -554,16 +561,19 @@ export async function membershipSession(request, env, now = Date.now(), accessOn
       AND u.email_verified=1 AND u.auth_subject IS NOT NULL`).bind(tokenHash,isoAt(now)).first()
   if (!row || isAccountSuspended(row, now)) return null
   const bound = Boolean(row.master_slot && row.admin_active === 1 && row.role_id === 'super_admin' &&
-    masterSlot(env, row.email) === row.master_slot)
-  if (row.role_id === 'super_admin' && !bound) {
+    await masterSlot(env, row.email) === row.master_slot)
+  // 기존 게시판 전용 역할은 유지하되 회원 심사 권한으로 승계하지 않습니다.
+  if (row.role_id==='super_admin' && !bound) {
     row.role_id = 'member'
-    row.role_name = '일반 회원'
+    row.role_name = '게스트'
     row.role_rank = 10
   }
+  row.grade = bound ? 'master' : ({admin:'admin',division:'division',verified_teacher:'division',moderator:'admin'})[row.role_id] || 'guest'
   const ready = row.membership === 'approved' && row.level === 'expert' &&
     Boolean(row.level_selected_at) && row.access_scope === 'guide'
-  const permissions = ready && !accessOnly ? await loadRolePermissions(env.APP_DB, row.role_id) : []
-  return { row, tokenHash, ready, canAdmin: ready && bound && permissions.includes('member:read_list'),
+  const permissions = ready && !accessOnly ? await loadRolePermissions(env.APP_DB, row.role_id, row.id) : []
+  const delegated = row.role_id === 'admin' && permissions.some(p => DELEGATABLE.includes(p))
+  return { row, tokenHash, ready, isMaster: bound, canAdmin: ready && (bound || delegated) && permissions.includes('member:read_list'),
     permissionList: permissions, permissions: new Set(permissions), ctx: cookieContext(new URL(request.url)) }
 }
 
@@ -587,6 +597,8 @@ export async function checkGuideToken(env, auth, value, now = Date.now()) {
 export function hasPermission(auth, permissionId) {
   return Boolean(auth?.permissions?.has(permissionId))
 }
+
+export const DELEGATABLE = ['member:approve','member:manage_status','admin:view_audit']
 
 export async function recordAuditLog(db, { actorUserId, action, targetType, targetId, reason = '', before = null, after = null, now = Date.now() }) {
   await db.prepare(`

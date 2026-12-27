@@ -1,4 +1,4 @@
-import { checkGuideToken, fail, isAuthEnabled, issueGuideToken, membershipSession } from './auth.mjs'
+import { checkGuideToken, fail, isAuthEnabled, issueGuideToken, membershipSession, masterSlot } from './auth.mjs'
 
 const publicFiles = new Set([
   '/', '/index.html', '/privacy','/privacy.html','/terms','/terms.html','/robots.txt',
@@ -50,7 +50,8 @@ export async function guard(context, now=Date.now()) {
       if (request.method==='GET' && response.status===200 && /^\/(privacy|terms)(\.html)?$/.test(path)) {
         const contact = (env.PUBLIC_CONTACT_EMAIL || '').trim().toLowerCase()
         const reserved = (env.MASTER_EMAILS || '').split(',').map(s=>s.trim().toLowerCase())
-        if (/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(contact) && !reserved.includes(contact)) {
+        if (/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(contact) && !reserved.includes(contact) &&
+            isAuthEnabled(env) && !await masterSlot(env,contact)) {
           const html = await response.text()
           return secure(response,true,html.replace(/<!--public-contact-->.*?<!--\/public-contact-->/,
             '<a href="mailto:'+contact+'">'+contact+'</a>'))

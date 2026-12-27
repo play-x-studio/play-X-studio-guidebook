@@ -1,5 +1,5 @@
 import {
-  authLogout, fail, isAuthEnabled, isoAt, jsonResp, masterSlot, membershipSession, POLICY_VERSION,
+  authLogout, DELEGATABLE, fail, isAuthEnabled, isoAt, jsonResp, masterSlot, membershipSession, POLICY_VERSION,
   readIdentity, readJsonBody, requireSameOrigin, sessionValues, sweepExpired
 } from './auth.mjs'
 
@@ -27,7 +27,7 @@ async function apply(context, session, body, now) {
   const identity = await readIdentity(request,env,now)
   if (!identity) return expired()
   const { subject, email, token_hash } = identity
-  const slot = masterSlot(env,email)
+  const slot = await masterSlot(env,email)
   const old = await db.prepare(`SELECT id,status,role_id FROM users WHERE auth_provider='google'
     AND auth_subject=?1 AND email=?2`).bind(subject,email).first()
   if (old && old.status !== 'active') return forbidden()
@@ -101,28 +101,43 @@ const transitions = {
   suspend:['approved','suspended','member:manage_status','review'],
   restore:['suspended','approved','member:manage_status','']
 }
-const fields = 'u.id,u.email,m.status,m.version,m.applied_at AS appliedAt,m.decided_at AS decidedAt,m.reason'
-const reviewable = `FROM memberships m JOIN users u ON u.id=m.user_id
-  WHERE u.status='active' AND NOT EXISTS(SELECT 1 FROM studio_masters b WHERE b.user_id=m.user_id)`
-async function getMember(db,id,stamp) {
-  return db.prepare(`SELECT ${fields} ${reviewable} AND u.id=?1 AND (m.expires_at IS NULL OR m.expires_at>?2)`)
-    .bind(id,stamp).first()
+const roleGrade = "CASE WHEN u.role_id IN ('admin','moderator') THEN 'admin' WHEN u.role_id IN ('division','verified_teacher') THEN 'division' ELSE 'guest' END"
+const grantList = `(SELECT json_group_array(permission_id) FROM
+  (SELECT permission_id FROM studio_admin_grants g WHERE g.user_id=u.id ORDER BY permission_id))`
+const fields = `u.id,u.email,u.nickname,m.status,m.version,m.applied_at AS appliedAt,m.decided_at AS decidedAt,m.reason,
+  ${roleGrade} AS grade,${grantList} AS grants`
+const reviewable = session => `FROM memberships m JOIN users u ON u.id=m.user_id
+  WHERE u.status='active' AND NOT EXISTS(SELECT 1 FROM studio_masters b WHERE b.user_id=m.user_id)
+  ${session.isMaster?'':"AND u.role_id IN ('member','division')"}`
+
+function present(row,session,detail=false) {
+  if (!row) return null
+  const reveal = detail && (session.isMaster || (row.status==='pending' && session.permissions.has('member:approve')))
+  return {...row, grants:session.isMaster?JSON.parse(row.grants):[],
+    email:reveal ? row.email : row.email.slice(0,1)+'***@'+row.email.split('@').pop()}
 }
-async function members(db,url,stamp,id) {
+async function getMember(db,id,stamp,session) {
+  const row = await db.prepare(`SELECT ${fields} ${reviewable(session)} AND u.id=?1 AND (m.expires_at IS NULL OR m.expires_at>?2)`)
+    .bind(id,stamp).first()
+  return present(row,session,true)
+}
+async function members(db,url,stamp,id,session) {
   if (id) {
-    const member = await getMember(db,id,stamp)
+    const member = await getMember(db,id,stamp,session)
     if (!member) return fail(404,'missing','신청을 찾을 수 없습니다.')
-    const history = (await db.prepare(`SELECT action,created_at AS at,reason FROM admin_audit_logs
-      WHERE target_type='user' AND target_id=?1 AND action IN ('approve','reject','suspend','restore')
-      ORDER BY created_at DESC LIMIT 20`).bind(id).all()).results
+    const history = session.permissions.has('admin:view_audit') ?
+      (await db.prepare(`SELECT action,created_at AS at,reason,json_extract(before_json,'$.grade') AS previousGrade,
+       json_extract(after_json,'$.grade') AS grade,json_extract(after_json,'$.grants') AS grants FROM admin_audit_logs
+       WHERE target_type='user' AND target_id=?1 AND action IN ('approve','reject','suspend','restore','grade')
+       ORDER BY created_at DESC,rowid DESC LIMIT 20`).bind(id).all()).results.map(h=>({...h,grants:JSON.parse(h.grants||'[]')})) : []
     return jsonResp({ member, history })
   }
   const status = url.searchParams.get('status') || 'pending'
   const cursor = url.searchParams.get('cursor') || '|'
   const [at, after] = cursor.split('|')
   if (!['pending','approved','rejected','suspended'].includes(status) ||
-      !/^(?:\||[\d:T.Z-]{20,24}\|[a-zA-Z0-9-]{1,64})$/.test(cursor)) return fail(400,'query','필터를 확인해 주십시오.')
-  const where = reviewable + ' AND m.status=?1 AND (m.expires_at IS NULL OR m.expires_at>?2)'
+      !/^(?:\||[\d:T.Z-]{20,24}\|[a-zA-Z0-9_-]{1,64})$/.test(cursor)) return fail(400,'query','필터를 확인해 주십시오.')
+  const where = reviewable(session) + ' AND m.status=?1 AND (m.expires_at IS NULL OR m.expires_at>?2)'
   const [count,rows] = await db.batch([
     db.prepare('SELECT COUNT(*) AS n '+where).bind(status,stamp),
     db.prepare(`SELECT ${fields} ${where} AND (m.applied_at,u.id)>(?3,?4)
@@ -130,14 +145,52 @@ async function members(db,url,stamp,id) {
   ])
   const list = rows.results.slice(0,20)
   const last = list.at(-1)
-  return jsonResp({members:list.map(m=>({...m,email:m.email.slice(0,1)+'***@'+m.email.split('@').pop()})),
+  return jsonResp({members:list.map(m=>present(m,session)),
     total:rowOf(count).n,nextCursor:rows.results.length>20?last.appliedAt+'|'+last.id:null})
+}
+
+function validChange(version,key) {
+  return Number.isSafeInteger(version) && version>0 && typeof key==='string' && /^[a-zA-Z0-9_-]{12,80}$/.test(key)
+}
+
+// SQL 안에서 세션과 버전을 다시 검사하고, 같은 키를 다른 요청에 재사용할 수 없게 합니다.
+async function changeGrade(env,session,id,body,now) {
+  if (!session.isMaster || !session.permissions.has('member:manage_role') || id===session.row.id) return forbidden()
+  const {grade,grants,version,decisionId} = body
+  if (!validChange(version,decisionId) || !['guest','division','admin'].includes(grade) ||
+      !Array.isArray(grants) || grants.length>DELEGATABLE.length || grants.some(p=>!DELEGATABLE.includes(p)) ||
+      (grade==='admin') !== Boolean(grants.length) || new Set(grants).size!==grants.length) {
+    return fail(422,'grade','등급과 관리자에게 맡길 기능을 확인해 주십시오.')
+  }
+  const db = env.APP_DB, stamp = isoAt(now), assigned = JSON.stringify([...grants].sort())
+  const change = await db.prepare(`INSERT INTO admin_audit_logs
+    (id,actor_user_id,action,target_type,target_id,created_at,before_json,after_json)
+    SELECT ?1,?2,'grade','user',u.id,?3,
+      json_object('grade',${roleGrade},'grants',json(${grantList}),'version',m.version),
+      json_object('grade',?4,'grants',json(?5),'version',m.version+1)
+    ${reviewable(session)} AND u.id=?6 AND m.status='approved' AND m.version=?7
+      AND NOT EXISTS(SELECT 1 FROM admin_audit_logs WHERE id=?1)
+      AND EXISTS(SELECT 1 FROM studio_masters b JOIN users a ON a.id=b.user_id AND b.subject=a.auth_subject
+        JOIN admin_profiles p ON p.user_id=a.id JOIN memberships am ON am.user_id=a.id
+        JOIN user_sessions s ON s.user_id=a.id JOIN role_permissions r ON r.role_id=a.role_id
+        WHERE b.slot=?8 AND a.id=?2 AND a.email=?9 AND a.role_id='super_admin' AND a.status='active'
+          AND am.status='approved' AND p.is_active=1 AND s.token_hash=?10 AND s.access_scope='guide'
+          AND s.revoked_at IS NULL AND s.expires_at>?3 AND r.permission_id='member:manage_role')
+    RETURNING id`).bind(decisionId,session.row.id,stamp,grade,assigned,id,version,session.row.master_slot,
+      session.row.email,session.tokenHash).first()
+  if (!change) {
+    const prior = await db.prepare(`SELECT id FROM admin_audit_logs WHERE id=?1 AND actor_user_id=?2
+      AND action='grade' AND target_type='user' AND target_id=?3 AND json_extract(before_json,'$.version')=?4
+      AND json_extract(after_json,'$.grade')=?5 AND json_extract(after_json,'$.grants')=?6`)
+      .bind(decisionId,session.row.id,id,version,grade,assigned).first()
+    if (!prior) return conflict()
+  }
+  return jsonResp({member:await getMember(db,id,stamp,session),duplicate:!change})
 }
 
 async function decide(env,session,id,body,now) {
   const {action,version,decisionId} = body
-  if (!Object.hasOwn(transitions,action) || typeof action !== 'string' || !Number.isSafeInteger(version) ||
-      typeof decisionId !== 'string' || !/^[a-zA-Z0-9_-]{12,80}$/.test(decisionId)) {
+  if (!Object.hasOwn(transitions,action) || typeof action !== 'string' || !validChange(version,decisionId)) {
     return fail(400,'decision','결정과 신청 버전을 확인해 주십시오.')
   }
   const [before,after,permission,reason] = transitions[action]
@@ -151,12 +204,17 @@ async function decide(env,session,id,body,now) {
     WHERE user_id=?1 AND status=?8 AND version=?9 AND (expires_at IS NULL OR expires_at>?6)
       AND NOT EXISTS(SELECT 1 FROM studio_masters WHERE user_id=?1)
       AND NOT EXISTS(SELECT 1 FROM admin_audit_logs WHERE id=?4)
-      AND EXISTS(SELECT 1 FROM studio_masters b JOIN users u ON u.id=b.user_id AND u.auth_subject=b.subject
-        JOIN admin_profiles p ON p.user_id=u.id JOIN memberships m ON m.user_id=u.id
-        JOIN user_sessions s ON s.user_id=u.id JOIN role_permissions r ON r.role_id=u.role_id
-        WHERE u.id=?3 AND u.role_id='super_admin' AND u.status='active' AND u.email=?10 AND b.slot=?11
-          AND p.is_active=1 AND m.status='approved' AND s.token_hash=?12 AND s.access_scope='guide'
-          AND s.expires_at>?6 AND s.revoked_at IS NULL AND r.permission_id=?13)
+      AND EXISTS(SELECT 1 FROM users u JOIN memberships m ON m.user_id=u.id
+        JOIN user_sessions s ON s.user_id=u.id
+        WHERE u.id=?3 AND u.status='active' AND u.email=?10 AND m.status='approved'
+          AND s.token_hash=?12 AND s.access_scope='guide' AND s.expires_at>?6 AND s.revoked_at IS NULL
+          AND ((u.role_id='super_admin' AND EXISTS(
+            SELECT 1 FROM studio_masters b JOIN admin_profiles p ON p.user_id=b.user_id
+            JOIN role_permissions r ON r.role_id=u.role_id
+            WHERE b.user_id=u.id AND b.subject=u.auth_subject AND b.slot=?11 AND p.is_active=1 AND r.permission_id=?13))
+          OR (u.role_id='admin' AND EXISTS(
+            SELECT 1 FROM studio_admin_grants g WHERE g.user_id=u.id AND g.permission_id=?13)
+            AND EXISTS(SELECT 1 FROM users target WHERE target.id=?1 AND target.role_id IN ('member','division')))))
     RETURNING user_id`).bind(id,after,session.row.id,decisionId,reason,stamp,action==='reject'?isoAt(now+14*DAY):null,
       before,version,session.row.email,session.row.master_slot,session.tokenHash,permission).first()
   if (!result) {
@@ -165,14 +223,14 @@ async function decide(env,session,id,body,now) {
       .bind(decisionId,session.row.id,id,action,reason,version).first()
     if (!prior) return conflict()
   }
-  return jsonResp({member:await getMember(db,id,stamp),duplicate:!result})
+  return jsonResp({member:await getMember(db,id,stamp,session),duplicate:!result})
 }
 
 export async function handleMembership(context, opts={}) {
   const {request,env} = context
   const now = opts.now ?? Date.now()
   const url = new URL(request.url)
-  const admin = url.pathname.match(/^\/api\/admin\/members(?:\/([a-zA-Z0-9_-]{1,64})(\/decision)?)?$/)
+  const admin = url.pathname.match(/^\/api\/admin\/members(?:\/([a-zA-Z0-9_-]{1,64})(\/decision|\/grade)?)?$/)
   const get = admin && !admin[2]
   if (request.method !== (get?'GET':'POST')) return fail(405,'method','지원하지 않는 요청입니다.')
   if (!requireSameOrigin(request,url,Boolean(get))) return forbidden()
@@ -182,10 +240,11 @@ export async function handleMembership(context, opts={}) {
     if (admin && !session?.canAdmin) return session ? forbidden() : expired()
     if (get) {
       await sweepExpired(env.APP_DB,now)
-      return await members(env.APP_DB,url,isoAt(now),admin[1])
+      return await members(env.APP_DB,url,isoAt(now),admin[1],session)
     }
     const body = await readJsonBody(request,8192)
     if (body instanceof Response) return body
+    if (admin?.[2]==='/grade') return await changeGrade(env,session,admin[1],body,now)
     if (admin) return await decide(env,session,admin[1],body,now)
     switch(url.pathname) {
       case '/api/membership/apply': return await apply(context,session,body,now)

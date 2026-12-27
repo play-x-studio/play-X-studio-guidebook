@@ -33,6 +33,7 @@ class FakeD1 {
     this.db.exec(appMigration1)
     this.db.exec(appMigration2)
     this.db.exec(readFileSync(new URL('../../../migrations/app/0003_membership.sql', import.meta.url),'utf8'))
+    this.db.exec(readFileSync(new URL('../../../migrations/app/0004_studio_grades.sql', import.meta.url),'utf8'))
   }
   prepare(sql) {
     return {
@@ -591,4 +592,110 @@ test('회원 목록 페이지 이동 및 미구성·장애 시 회원 파일을 
     assert.equal(res.status,503)
     assert.equal(forwarded,false)
   }
+})
+
+test('등급 변경은 마스터만 수행하고 배정 기능·경합·회수·이력·세션을 함께 처리합니다', async t=>{
+  const ctx=await setup(t)
+  const {env,db}=ctx
+  const root=await master(ctx,'first'), other=await master(ctx,'second')
+  const relog=async name=>cookie((await completeLogin({...ctx,claims:{sub:name,email:name+'@example.org'}})).cbRes)
+  const pending=await apply(ctx,'assistant')
+  const id=db.rows('users').find(u=>u.auth_subject==='assistant').id
+  const grade=(actor,grade,grants,version,decisionId=crypto.randomUUID(),target=id)=>
+    member(env,actor,'admin/members/'+target+'/grade',{grade,grants,version,decisionId})
+  const url='admin/members/'+id
+  assert.equal((await grade(root,'division',[],1)).status,409)
+  assert.equal((await decide(env,root,id,'approve',1)).status,200)
+  const ready=cookie(await member(env,pending,'onboarding/level',{level:'expert'}))
+  assert.equal((await me(env,ready)).user.grade,'guest')
+  assert.equal((await grade(ready,'admin',['member:approve'],2)).status,403)
+  for(const [g,grants] of [['master',[]],['admin',['member:manage_role']],['division',['member:approve']],
+    ['admin',[]],['admin',['member:approve','member:approve']]])assert.equal((await grade(root,g,grants,2)).status,422)
+  const key=crypto.randomUUID()
+  assert.equal((await grade(root,'division',[],2,key)).status,200)
+  assert.equal((await (await grade(root,'division',[],2,key)).json()).duplicate,true)
+  assert.equal((await grade(root,'guest',[],2,key)).status,409)
+  assert.equal((await grade(other,'guest',[],2)).status,409)
+  assert.equal((await me(env,ready)).stage,'guest')
+  const division=await relog('assistant')
+  const info=await me(env,division)
+  assert.equal(info.user.grade,'division')
+  assert.equal(info.canAdmin,false)
+  assert.ok(info.user.permissions.includes('community:share_lesson'))
+  assert.equal((await grade(root,'admin',['member:approve'],3)).status,200)
+  const manager=await relog('assistant')
+  const profile=await me(env,manager)
+  assert.equal(profile.canAdmin,true)
+  assert.equal(profile.user.grade,'admin')
+  assert.equal(profile.user.permissions.includes('post:moderate'),false)
+  assert.equal((await member(env,manager,url)).status,404)
+  assert.equal((await grade(manager,'guest',[],4)).status,403)
+  assert.equal((await grade(root,'guest',[],1,crypto.randomUUID(),(await me(env,other)).user.id)).status,409)
+  const target=await apply(ctx,'student')
+  const targetId=db.rows('users').find(u=>u.auth_subject==='student').id
+  const detail=async token=>(await member(env,token,'admin/members/'+targetId)).json()
+  assert.equal((await detail(manager)).member.email,'student@example.org')
+  assert.equal((await decide(env,manager,targetId,'approve',1)).status,200)
+  assert.equal((await me(env,target)).stage,'level')
+  assert.equal((await detail(manager)).member.email,'s***@example.org')
+  assert.deepEqual((await detail(manager)).history,[])
+  assert.equal((await decide(env,manager,targetId,'suspend',2)).status,403)
+  assert.equal((await grade(other,'admin',['member:manage_status','admin:view_audit'],4)).status,200)
+  assert.equal((await member(env,manager,'admin/members')).status,401)
+  const status=await relog('assistant')
+  assert.equal((await detail(status)).history.length,1)
+  assert.equal((await decide(env,status,targetId,'suspend',2)).status,200)
+  assert.equal((await decide(env,status,targetId,'restore',3)).status,200)
+  assert.equal((await decide(env,status,id,'suspend',5)).status,403)
+  assert.equal((await decide(env,status,targetId,'approve',4)).status,403)
+  assert.equal((await grade(root,'guest',[],5)).status,200)
+  assert.equal(db.rows('studio_admin_grants').length,0)
+  assert.equal((await member(env,status,'admin/members')).status,401)
+  assert.equal((await me(env,await relog('assistant'))).canAdmin,false)
+  const log=await (await member(env,root,url)).json()
+  assert.equal(log.member.version,6)
+  assert.equal(log.history.filter(h=>h.action==='grade').length,4)
+  assert.equal(log.history[0].previousGrade,'admin')
+  assert.equal(log.history[0].grade,'guest')
+  assert.deepEqual(db.db.prepare('PRAGMA foreign_key_check').all(),[])
+})
+
+test('운영자 예약 두 건과 Google 신원을 대조하고 예약이 불완전하면 권한을 차단합니다',async t=>{
+  const ctx=await setup(t)
+  const {env,db}=ctx
+  delete env.MASTER_EMAILS
+  for(const [i,name] of ['first','second'].entries()){
+    const raw=new TextEncoder().encode('play-x:master:'+name+'@example.org')
+    const digest=Buffer.from(await crypto.subtle.digest('SHA-256',raw)).toString('base64url')
+    db.db.prepare('INSERT INTO studio_master_reservations(slot,email_digest) VALUES(?,?)').run(i+1,digest)
+  }
+  const first=await master(ctx,'first'), second=await master(ctx,'second')
+  assert.equal((await me(env,first)).user.grade,'master')
+  assert.equal((await me(env,second)).canAdmin,true)
+  assert.equal((await me(env,await apply(ctx,'ordinary'))).stage,'pending')
+  db.db.exec('DELETE FROM studio_master_reservations WHERE slot=2')
+  assert.equal((await me(env,first)).canAdmin,false)
+  assert.equal((await me(env,second)).canAdmin,false)
+})
+
+
+test('정기 정리는 만료된 임시 자료와 지정한 감사 기록만 지우고 R2 실패분을 재시도합니다',async t=>{
+  const {default:care}=await import('../membership-care.mjs')
+  const {db,env}=await setup(t)
+  const day=86400000
+  const at=n=>new Date(NOW-day*n).toISOString()
+  const add=db.db.prepare(`INSERT INTO admin_audit_logs(id,action,target_type,target_id,created_at)
+    VALUES(?,?,'user','u',?)`)
+  for(const [id,action,age] of [['old','approve',366],['recent','approve',364],['reject','reject',14],['other','notice',400]])add.run(id,action,at(age))
+  db.db.prepare(`INSERT INTO oauth_attempts VALUES ('expired',?),('new',?)`).run(at(1),at(-1))
+  db.db.exec("INSERT INTO media_removals(r2_key) VALUES('failed'),('done')")
+  let ok=false
+  env.MEDIA_BUCKET={delete:async k=>{if(k==='failed'&&!ok)throw new Error('retry')}}
+  await care.scheduled({scheduledTime:NOW},env)
+  assert.deepEqual(db.rows('admin_audit_logs').map(r=>r.id).sort(),['other','recent'])
+  assert.deepEqual(db.rows('oauth_attempts').map(r=>r.state_hash),['new'])
+  assert.deepEqual(db.rows('media_removals').map(r=>[r.r2_key,r.attempts]),[['failed',1]])
+  ok=true
+  await care.scheduled({scheduledTime:NOW},env)
+  assert.equal(db.rows('media_removals').length,0)
 })

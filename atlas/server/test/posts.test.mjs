@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { authDeleteAccount, sessionValues, purgeRemovedMedia } from '../auth.mjs'
+import { authDeleteAccount, membershipSession, sessionValues, purgeRemovedMedia } from '../auth.mjs'
 import {
   postCommentItem,
   postComments,
@@ -28,6 +28,7 @@ class FakeD1 {
     this.db.exec(appMigration1)
     this.db.exec(appMigration2)
     this.db.exec(readFileSync(new URL('../../../migrations/app/0003_membership.sql', import.meta.url),'utf8'))
+    this.db.exec(readFileSync(new URL('../../../migrations/app/0004_studio_grades.sql', import.meta.url),'utf8'))
   }
   prepare(sql) {
     return {
@@ -117,6 +118,8 @@ test('게시판 목록·글쓰기·수정·삭제·권한 격리·감사 로그 
   const member = await createUser(env, { email: 'm1@school.kr', name: '김회원', nickname: '김회원', now })
   const other = await createUser(env, { email: 'm2@school.kr', name: '이회원', nickname: '이회원', now: now + 10 })
   const mod = await createUser(env, { email: 'mod@school.kr', name: '박운영', nickname: '박운영', roleId: 'moderator', now: now + 20 })
+  const legacy = await membershipSession(new Request(ORIGIN,{headers:{Cookie:mod.cookie}}),env,now+30)
+  assert.equal(legacy.canAdmin,false,'기존 게시판 운영자에게 회원 관리 권한이 자동 부여되었습니다.')
 
   // 일반 회원 게시판 권한: notice는 작성 불가, free/showcase/tips는 작성 가능
   const mBoards = await (await postsBoards({
