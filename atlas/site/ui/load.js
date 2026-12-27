@@ -1,4 +1,43 @@
 'use strict'
+// 보호된 /guide/ 경로(<base href="/"> 주입)와 가이드 요청 증표(px-guide-token) 공통 유틸리티
+function isGuidePath(){return location.protocol!=='file:'&&(/^\/guide(?:\/|$)/.test(location.pathname)||Boolean(document.querySelector('base[href]')))}
+function guideHref(to){
+ const raw=String(to??'').trim()
+ if(/^\/guide\/#/.test(raw))return raw
+ const clean=raw.replace(/^\/?guide\/?#/,'').replace(/^#/,'')
+ const slug=!clean||clean==='/'?'home':clean
+ return (isGuidePath()?'/guide/#':'#')+slug
+}
+function publicHref(path){
+ const raw=String(path??'/').trim()||'/'
+ if(location.protocol==='file:'){
+  if(raw==='/')return 'index.html'
+  return raw.replace(/^\//,'')
+ }
+ return raw.startsWith('/')?raw:'/'+raw
+}
+function fixGuideLinks(root=document){
+ if(!isGuidePath()||!root)return
+ const nodes=root.nodeType===1&&root.matches?.('a[href^="#"]')?[root]:[]
+ if(root.querySelectorAll)nodes.push(...root.querySelectorAll('a[href^="#"]'))
+ for(const a of nodes){
+  if(a.hasAttribute('data-on'))continue
+  const raw=a.getAttribute('href')
+  if(!raw||raw==='#')continue
+  a.setAttribute('href',guideHref(raw))
+ }
+}
+function getGuideToken(){
+ return document.querySelector('meta[name="px-guide-token"]')?.getAttribute('content')?.trim()||''
+}
+function guideHeaders(extra={}){
+ const out={...extra}
+ const token=getGuideToken()
+ if(token)out['X-PX-Guide']=token
+ return out
+}
+window.PX_GUIDE={isGuidePath,guideHref,publicHref,fixGuideLinks,getGuideToken,guideHeaders}
+
 // 동일 경로는 한 번만 요청하고 실패(네트워크·등록 누락)한 항목은 캐시에서 지워 다음 진입·재시도 때 다시 요청합니다.
 window.PX_MEDIA={}
 window.PX_PAGES=Object.create(null)
@@ -39,7 +78,7 @@ window.PX_LOAD=(()=>{
    await script('offline/'+name+'.js')
    return Uint8Array.from(atob(PX_MODELS[name]),c=>c.charCodeAt(0)).buffer
   }
-  const r=await fetch('models/'+name+'.glb',{signal})
+  const r=await fetch('models/'+name+'.glb',{signal,credentials:'same-origin'})
   if(!r.ok)throw Error('모형 파일 오류')
   return r.arrayBuffer()
  }

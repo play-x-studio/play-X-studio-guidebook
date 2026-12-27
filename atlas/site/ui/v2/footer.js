@@ -44,7 +44,7 @@ const PX_FOOTER=(()=>{
   <div class="px-f-inner">
    <div class="px-f-brand-col">
     <div class="px-f-head-row">
-     <a href="#home" class="px-f-lockup" data-f-route="home">
+     <a href="${guideHref('home')}" class="px-f-lockup" data-f-route="home">
       <span class="px-f-mark">${monoMark}</span>
       <span class="px-f-titles"><b>Play-X Studio</b><small>SCHOOL-X</small></span>
      </a>
@@ -54,12 +54,13 @@ const PX_FOOTER=(()=>{
      </button>
     </div>
     <nav class="px-f-nav" aria-label="푸터 빠른 이동">
-     <a class="px-f-link" href="#contents" data-f-route="contents">전체 목차</a>
-     <a class="px-f-link px-f-desk-only" href="#scenes" data-f-route="scenes">시연</a>
-     <a class="px-f-link px-f-desk-only" href="#lexicon" data-f-route="lexicon">용어 백과</a>
-     <a class="px-f-link" href="#sources" data-f-route="sources">자료와 출처</a>
-     <a class="px-f-link" href="privacy.html">개인정보처리방침</a>
-     <a class="px-f-link" href="terms.html">이용약관</a>
+     <a class="px-f-link" href="${publicHref('/')}">분과 소개</a>
+     <a class="px-f-link" href="${guideHref('contents')}" data-f-route="contents">전체 목차</a>
+     <a class="px-f-link px-f-desk-only" href="${guideHref('scenes')}" data-f-route="scenes">시연</a>
+     <a class="px-f-link px-f-desk-only" href="${guideHref('lexicon')}" data-f-route="lexicon">용어 백과</a>
+     <a class="px-f-link" href="${guideHref('sources')}" data-f-route="sources">자료와 출처</a>
+     <a class="px-f-link" href="${publicHref('/privacy.html')}">개인정보처리방침</a>
+     <a class="px-f-link" href="${publicHref('/terms.html')}">이용약관</a>
      ${reviewLink}
      <button type="button" class="px-f-link px-f-copy" data-f-copy aria-label="현재 페이지 주소 복사">${icon('link',13)}<span>주소 복사</span></button>
     </nav>

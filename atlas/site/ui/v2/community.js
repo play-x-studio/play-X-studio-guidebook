@@ -34,7 +34,8 @@ window.PX_COMMUNITY=(()=>{
  async function api(path,init={}){
   const res=await fetch(path,{credentials:'same-origin',signal:AbortSignal.timeout(15000),...init})
   const data=await res.json().catch(()=>({}))
-  if(!res.ok)throw Error(data?.error?.message||`요청을 처리하지 못했습니다. (${res.status})`)
+  if(res.status===401){window.PXAccount?.verifySessionOrRedirect?.()}
+  if(!res.ok)throw Error(data?.message||data?.error?.message||`요청을 처리하지 못했습니다. (${res.status})`)
   return data
  }
  async function loadBoards(){
@@ -60,21 +61,21 @@ window.PX_COMMUNITY=(()=>{
  function renderList(root,boards,data,boardId,st){
   const activeBoard=boards.find(b=>b.id===boardId)||null
   const canWriteHere=activeBoard?activeBoard.canWrite:boards.some(b=>b.canWrite)
-  const writeHref=boardId&&activeBoard?.canWrite?`#community/write/${boardId}`:'#community/write'
+  const writeHref=boardId&&activeBoard?.canWrite?guideHref('community/write/'+boardId):guideHref('community/write')
   const writeBtn=st.signedIn
    ?(canWriteHere?`<a href="${writeHref}" class="px-btn-primary">${icon('pen-line',16)}<span>글쓰기</span></a>`:`<span class="px-cm-muted">이 게시판은 운영자 이상 작성 가능합니다.</span>`)
-   :`<a href="#mypage/profile" class="px-btn-primary">${icon('log-in',16)}<span>로그인하고 글쓰기</span></a>`
+   :`<a href="${publicHref('/')}" class="px-btn-primary">${icon('log-in',16)}<span>승인 계정 확인</span></a>`
 
   const tabs=[
-   `<a href="#community" class="px-cm-tab"${!boardId?' aria-current="page"':''}><span>전체</span></a>`,
-   ...boards.map(b=>`<a href="#community/${esc(b.id)}" class="px-cm-tab"${boardId===b.id?' aria-current="page"':''}><span>${esc(b.name)}</span><em>${b.postCount}</em></a>`)
+   `<a href="${guideHref('community')}" class="px-cm-tab"${!boardId?' aria-current="page"':''}><span>전체</span></a>`,
+   ...boards.map(b=>`<a href="${guideHref('community/'+b.id)}" class="px-cm-tab"${boardId===b.id?' aria-current="page"':''}><span>${esc(b.name)}</span><em>${b.postCount}</em></a>`)
   ].join('')
 
   const items=Array.isArray(data.items)?data.items:[]
   const rows=items.length?items.map(p=>{
    const tags=(p.tags||[]).map(t=>`<span class="px-cm-tag">#${esc(t)}</span>`).join('')
    return `<article class="px-cm-item">
-    <a href="#community/post/${esc(p.id)}" class="px-cm-item-link">
+    <a href="${guideHref('community/post/'+p.id)}" class="px-cm-item-link">
      <div class="px-cm-item-top">
       <span class="px-cm-board-pill">${esc(p.boardName)}</span>
       ${p.isPinned?`<span class="px-cm-flag-pill">${icon('pin',13)}공지</span>`:''}
@@ -164,9 +165,9 @@ window.PX_COMMUNITY=(()=>{
        <button type="submit" class="px-btn-primary">${icon('send',15)}댓글 등록</button>
       </div>
      </form>`
-    :`<div class="px-cm-login-prompt"><span>댓글을 작성하려면 로그인이 필요합니다.</span><a href="#mypage/profile" class="px-btn-secondary">로그인하기</a></div>`
+    :`<div class="px-cm-login-prompt"><span>승인 회원 계정으로 다시 로그인해 주십시오.</span><a href="${publicHref('/')}" class="px-btn-secondary">로그인 확인</a></div>`
 
-  root.innerHTML=`<div class="px-cm-back-row"><a href="#community/${esc(post.boardId)}" class="px-btn-secondary">${icon('arrow-left',15)}목록으로</a></div>
+  root.innerHTML=`<div class="px-cm-back-row"><a href="${guideHref('community/'+post.boardId)}" class="px-btn-secondary">${icon('arrow-left',15)}목록으로</a></div>
   <article class="px-cm-card px-cm-detail">
    <header class="px-cm-detail-head">
     <div class="px-cm-item-top">
@@ -190,7 +191,7 @@ window.PX_COMMUNITY=(()=>{
      ${st.signedIn?`<button type="button" class="px-btn-secondary" data-cm-toggle-report>${icon('flag',15)}신고</button>`:''}
     </div>
     <div class="px-cm-actions">
-     ${v.canEdit?`<a href="#community/edit/${esc(post.id)}" class="px-btn-secondary">${icon('pencil',15)}수정</a>`:''}
+     ${v.canEdit?`<a href="${guideHref('community/edit/'+post.id)}" class="px-btn-secondary">${icon('pencil',15)}수정</a>`:''}
      ${v.canDelete?`<button type="button" class="px-btn-danger" data-cm-del-post="${esc(post.id)}">${icon('trash',15)}삭제</button>`:''}
     </div>
    </footer>
@@ -213,17 +214,17 @@ window.PX_COMMUNITY=(()=>{
  }
  function renderEditor(root,boards,existing,defaultBoardId,attachments,st){
   if(!st.signedIn){
-   root.innerHTML=`<div class="px-cm-card px-cm-empty">${icon('log-in',24)}<h2>로그인이 필요합니다</h2><p>게시글 작성과 파일 첨부는 로그인한 회원만 이용할 수 있습니다.</p><a href="#mypage/profile" class="px-btn-primary">로그인 · 회원가입</a></div>`
+   root.innerHTML=`<div class="px-cm-card px-cm-empty">${icon('log-in',24)}<h2>세션 확인이 필요합니다</h2><p>게시글 작성과 파일 첨부는 승인된 회원만 이용할 수 있습니다.</p><a href="${publicHref('/')}" class="px-btn-primary">분과 소개로 이동</a></div>`
    return
   }
   const writable=boards.filter(b=>b.canWrite)
   if(!writable.length){
-   root.innerHTML=`<div class="px-cm-card px-cm-empty"><h2>글을 작성할 수 있는 게시판이 없습니다</h2><a href="#community" class="px-btn-secondary">목록으로</a></div>`
+   root.innerHTML=`<div class="px-cm-card px-cm-empty"><h2>글을 작성할 수 있는 게시판이 없습니다</h2><a href="${guideHref('community')}" class="px-btn-secondary">목록으로</a></div>`
    return
   }
   const selectedBoard=existing?.boardId||(writable.some(b=>b.id===defaultBoardId)?defaultBoardId:writable[0].id)
   const isEdit=Boolean(existing)
-  root.innerHTML=`<div class="px-cm-back-row"><a href="${isEdit?'#community/post/'+esc(existing.id):'#community'}" class="px-btn-secondary">${icon('arrow-left',15)}취소하고 돌아가기</a></div>
+  root.innerHTML=`<div class="px-cm-back-row"><a href="${isEdit?guideHref('community/post/'+existing.id):guideHref('community')}" class="px-btn-secondary">${icon('arrow-left',15)}취소하고 돌아가기</a></div>
   <form class="px-cm-card px-mp-form" data-cm-editor="${isEdit?esc(existing.id):'new'}">
    <div class="px-mp-grid2">
     <label class="px-mp-field"><span>게시판</span><select name="boardId" class="px-cm-select"${isEdit?' disabled':''}>${writable.map(b=>`<option value="${esc(b.id)}"${b.id===selectedBoard?' selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
@@ -301,7 +302,7 @@ window.PX_COMMUNITY=(()=>{
     }
    }catch(err){
     if(disposed)return
-    root.innerHTML=`<div class="px-cm-card px-cm-empty"><h2>게시판을 불러오지 못했습니다</h2><p>${esc(err?.message||'잠시 후 다시 시도해 주십시오.')}</p><a href="#community" class="px-btn-secondary">목록으로 돌아가기</a></div>`
+    root.innerHTML=`<div class="px-cm-card px-cm-empty"><h2>게시판을 불러오지 못했습니다</h2><p>${esc(err?.message||'잠시 후 다시 시도해 주십시오.')}</p><a href="${guideHref('community')}" class="px-btn-secondary">목록으로 돌아가기</a></div>`
    }
   }
 
@@ -346,7 +347,7 @@ window.PX_COMMUNITY=(()=>{
    }
    const reactBtn=e.target.closest('[data-cm-react]')
    if(reactBtn&&currentPost){
-    if(!pxAccount.get().signedIn){say('로그인 후 이용할 수 있습니다.');location.hash='mypage/profile';return}
+    if(!pxAccount.get().signedIn){void pxAccount.verifySessionOrRedirect();return}
     reactBtn.disabled=true
     try{
      const kind=reactBtn.dataset.cmReact

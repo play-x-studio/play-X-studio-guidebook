@@ -470,7 +470,7 @@ function errorRowHTML(e){
  const toolLabel=ERROR_TOOLS[e.tool]||e.tool
  const kindLabel=ERROR_KIND_LABELS[e.kind]||e.kind
  const title=e.kind==='message'?`<code>${esc(e.message)}</code>`:`<strong>${esc(e.message)}</strong>`
- return `<a href="#errors/${esc(e.id)}" class="px-err-row"><div class="px-err-row-main"><div class="px-err-meta"><span class="px-err-tool">${esc(toolLabel)}</span><span class="px-err-kind is-${esc(e.kind)}">${esc(kindLabel)}</span></div>${title}<p>${esc(e.meaning)}</p></div>${icon('chevron-right',17)}</a>`
+ return `<a href="${guideHref('errors/'+e.id)}" class="px-err-row"><div class="px-err-row-main"><div class="px-err-meta"><span class="px-err-tool">${esc(toolLabel)}</span><span class="px-err-kind is-${esc(e.kind)}">${esc(kindLabel)}</span></div>${title}<p>${esc(e.meaning)}</p></div>${icon('chevron-right',17)}</a>`
 }
 
 function errorsPage(slug=''){
@@ -482,7 +482,7 @@ function errorsPage(slug=''){
   const kindLabel=ERROR_KIND_LABELS[e.kind]||e.kind
   const related=e.link?item(e.link):null
   return `<article class="px-err-detail">
-   <a href="#errors" class="px-err-back">${icon('arrow-left',16)}<span>오류 메시지 사전 목록</span></a>
+   <a href="${guideHref('errors')}" class="px-err-back">${icon('arrow-left',16)}<span>오류 메시지 사전 목록</span></a>
    <header class="px-err-hero">
     <div class="px-err-meta"><span class="px-err-tool">${esc(toolLabel)}</span><span class="px-err-kind is-${esc(e.kind)}">${esc(kindLabel)}</span><span class="px-err-count">원인 ${e.causes.length}가지</span></div>
     <h1 class="${e.kind==='message'?'is-code':''}">${esc(e.message)}</h1>

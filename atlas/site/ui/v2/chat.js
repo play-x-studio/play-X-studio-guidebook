@@ -24,7 +24,7 @@ const guideChat=(()=>{
    }).join('')
   }).join('')
  }
- const card=s=>`<a class="sourceCard" data-source-n="${s.n}" href="${esc(s.link)}"><i>${s.n}</i><span>${esc(s.title)}</span></a>`
+ const card=s=>`<a class="sourceCard" data-source-n="${s.n}" href="${esc(s.link?.startsWith('#')?guideHref(s.link):s.link)}"><i>${s.n}</i><span>${esc(s.title)}</span></a>`
  const note={ai:'번호가 붙은 문장은 가이드북, 나머지는 AI의 일반 지식입니다',direct:'가이드북에서 바로 찾은 답',found:'가이드북에서 찾은 자료',general:'일반 지식 답변 · 가이드북에 없는 내용입니다',stopped:'여기까지 답하고 멈췄습니다',error:''}
  const userAvatar=()=>window.PXAccount?.avatarHTML?window.PXAccount.avatarHTML(32,'chatAvatarInner'):`<span class="chatAvatarInner is-icon" aria-hidden="true">${icon('user',17)}</span>`
  const catAvatar=()=>`<span class="chatAvatar is-cat" aria-hidden="true">${ART.petFace?`<img src="${ART.petFace}" width="32" height="32" alt="">`:icon('cat',18)}</span>`
@@ -163,11 +163,15 @@ const guideChat=(()=>{
  const prepare=()=>engine??=PX_LOAD.script('scripts/chat-index.js').then(()=>{const e=PXChatSearch.create(PX_CHAT_INDEX);engineHits=e.docs;return e}).catch(e=>{engine=null;throw e})
  async function chunk(id){
   if(location.protocol==='file:')return null
-  const r=await fetch('chat/'+PX_CHAT_INDEX.shardOf(id)+'.json?v='+PX_VERSION);if(!r.ok)throw Error('자료');return (await r.json())[id]
+  const r=await fetch('chat/'+PX_CHAT_INDEX.shardOf(id)+'.json?v='+PX_VERSION,{credentials:'same-origin'});if(!r.ok)throw Error('자료');return (await r.json())[id]
  }
  async function status(){
   if(location.protocol==='file:'||window.PX_ASK_ENDPOINT===false)return
-  try{const r=await fetch('/api/ask',{headers:{'X-PX-Device':S.settings.device},signal:AbortSignal.timeout(4000)});if(r.ok&&r.headers.get('content-type')?.includes('json'))server=await r.json()}catch{server={provider:'off'}}
+  try{
+   const r=await fetch('/api/ask',{credentials:'same-origin',headers:guideHeaders({'X-PX-Device':S.settings.device}),signal:AbortSignal.timeout(4000)})
+   if(r.status===401||r.status===403){window.PXAccount?.verifySessionOrRedirect?.();server={provider:'off'};refreshUsage();return}
+   if(r.ok&&r.headers.get('content-type')?.includes('json'))server=await r.json()
+  }catch{server={provider:'off'}}
   refreshUsage()
  }
  function refreshUsage(){const b=q('[data-usage]'),u=usageLabel();if(b){b.classList.toggle('warn',u.warn);b.querySelector('span').textContent=u.text}if(view==='talk')connection()}
@@ -182,7 +186,8 @@ const guideChat=(()=>{
  async function meaning(question,history,r,job){
   if(location.protocol==='file:'||!navigator.onLine||!PX_CHAT_INDEX.rev)return
   try{
-   const res=await fetch('/api/find',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({v:1,question,previous:history.at(-1)?.q||'',rev:PX_CHAT_INDEX.rev,lexical:r.lexical||[]}),signal:AbortSignal.any([job.ctrl.signal,AbortSignal.timeout(9000)])})
+   const res=await fetch('/api/find',{method:'POST',credentials:'same-origin',headers:guideHeaders({'Content-Type':'application/json'}),body:JSON.stringify({v:1,question,previous:history.at(-1)?.q||'',rev:PX_CHAT_INDEX.rev,lexical:r.lexical||[]}),signal:AbortSignal.any([job.ctrl.signal,AbortSignal.timeout(9000)])})
+   if(res.status===401||res.status===403){window.PXAccount?.verifySessionOrRedirect?.();return}
    if(!res.ok||!res.headers.get('content-type')?.includes('json'))return
    const d=await res.json(),pick=i=>engineHits.at(i);if(d.outside){r.route='outside';return}
    const rows=d.order.map(pick).filter(Boolean);if(!rows.length)return
@@ -231,9 +236,10 @@ const guideChat=(()=>{
   }
  }
  async function stream(body,m,job,done){
-  const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json','X-PX-Device':S.settings.device},body:JSON.stringify({v:1,...body}),signal:job.ctrl.signal})
+  const r=await fetch('/api/ask',{method:'POST',credentials:'same-origin',headers:guideHeaders({'Content-Type':'application/json','X-PX-Device':S.settings.device}),body:JSON.stringify({v:1,...body}),signal:job.ctrl.signal})
   if(!r.ok||!r.body){
    const fail=(await r.json().catch(()=>null))?.error
+   if(r.status===401||r.status===403){window.PXAccount?.verifySessionOrRedirect?.();throw Error(fail?.message||'이용 권한을 다시 확인해 주십시오.')}
    if(r.status===429||r.status===503){await status();const search=await prepare(),hits=search.search(body.question,{}).hits;m.sources=hits.slice(0,3).map((h,i)=>sourceOf(h,i+1));m.text=(fail?.message||'지금은 AI 답변을 쓸 수 없습니다.')+'\n\n'+await found(hits);S.count('free');pet('sad');await done('found');return}
    throw Error(fail?.message||'연결')
   }
@@ -278,6 +284,7 @@ const guideChat=(()=>{
  }
  const listState=on=>{S.save({listOpen:on});panel.toggleAttribute('data-list-open',on);q('.chatHead [data-list]').setAttribute('aria-expanded',on);place()}
  function open({page='',question=''}={}){
+  if(window.PXAccount?.needsAuthGate?.())return
   closeUtility(false);focusPage=page;const first=panel.hidden
   if(first){
    opener=document.activeElement;panel.hidden=false;frame();panel.toggleAttribute('data-list-open',ROOMY.matches&&S.settings.listOpen);panel.setAttribute('aria-modal',DRAWER.matches);place();show('talk');document.body.classList.add('chatOpen')
@@ -353,7 +360,14 @@ const guideChat=(()=>{
  DRAWER.addEventListener('change',()=>close({back:false}))
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden&&!panel.contains(document.activeElement)&&!modal.open){e.preventDefault();close()}})
  document.addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b)open({page:b.dataset.source||'',question:b.dataset.ask||''})})
+ function resetSession(){
+  stop()
+  clearTimeout(undo?.timer)
+  undo=null;talk=null;listQuery='';view='talk';focusPage='';server={provider:'off'}
+  close({back:false,pop:false})
+ }
  // 기다리는 점은 CSS 애니메이션 대신 글자로 바꿔 OS 설정과 관계없이 진행을 보여 줍니다.
  setInterval(()=>{const n=run&&!panel.hidden&&q('.waiting em');if(n)n.textContent='.'.repeat(1+dots++%3)},380)
- return {open,close,toggle:()=>panel.hidden?open():close(),fresh:()=>{open();fresh()},settings:()=>{open();show('settings')},isOpen:()=>!panel.hidden,panel}
+ return {open,close,resetSession,toggle:()=>panel.hidden?open():close(),fresh:()=>{open();fresh()},settings:()=>{open();show('settings')},isOpen:()=>!panel.hidden,panel}
 })()
+window.PXGuideChat=guideChat

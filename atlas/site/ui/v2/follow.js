@@ -17,7 +17,7 @@ const followStore=(()=>{
    optOut:raw.optOut===true
   }
  }
- const save=s=>saveStore('follow',s)
+ const save=s=>{window.PXAccount?.saveUserLocal?.('follow',s);return saveStore('follow',s)}
  const canShowCompleteCard=()=>{
   if(sessionShown)return false
   const s=load(),now=Date.now()

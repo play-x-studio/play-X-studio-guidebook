@@ -2,24 +2,27 @@
 const shell={scenes:'시연 모아 보기',home:'가이드 홈',contents:'전체 목차',paths:'목표별 읽기 순서',saved:'보관함',compare:'도구 비교',sources:'자료와 출처',lexicon:'용어 백과',errors:'오류 메시지 사전',ui:'화면 도감',recommend:'상황별 추천',mypage:'마이페이지',community:'커뮤니티'}
 const narrow=matchMedia('(max-width: 1023px)')
 let pathNow='',clean,previousFocus,toastTimer,lastQuery='',entryKey='',navPos=0,sequence=0
-const navClosed=new Set((()=>{const v=readStore('navClosed',[]);return Array.isArray(v)?v:[]})())
+const navClosed=new Set((()=>{const v=location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false?readStore('navClosed',[]):[];return Array.isArray(v)?v:[]})())
+let bootAuthStarted=false
 const nav=$('#nav'),main=$('#main'),bar=$('#bar'),modal=$('#find')
 function side(key,c,o,sub){
- const entry=(to,i,title,active,badge='')=>`<a href="#${to}" ${active?'aria-current="page"':''}>${icon(i,18)}<span>${title}</span>${badge}</a>`
+ const entry=(to,i,title,active,badge='')=>`<a href="${guideHref(to)}" ${active?'aria-current="page"':''}>${icon(i,18)}<span>${title}</span>${badge}</a>`
  const navSection=(gid,title,body)=>{const open=!navClosed.has(gid);return `<section class="px-nav-group"><button type="button" class="px-nav-group-btn" aria-expanded="${open}" aria-controls="nav-grp-${gid}" data-nav-group="${gid}"><span>${title}</span>${icon('chevron-down',16)}</button><div id="nav-grp-${gid}" class="px-nav-items"${open?'':' hidden'}>${body}</div></section>`}
  // 고르는 데 쓰는 화면은 따로 모으지 않고, 그 일이 필요한 묶음 안에 둡니다.
  const extra={
   make:{after:entry('paths','route','목표별 읽기 순서',key==='paths')},
   tools:{before:entry('recommend','list-ordered','상황별 추천',key==='recommend')+entry('compare','columns-2','도구 비교',key==='compare')}
  }
- nav.innerHTML=`<div class="brand"><a href="#/" data-home>${mark}<span><b>Play-X Studio</b><small>School-X</small></span></a><button class="px-nav-close" aria-label="목차 닫기" aria-controls="nav" aria-expanded="true" data-action="menu">${icon('panel-left',20)}${icon('x',20)}</button></div><nav aria-label="분야 탐색" class="navlinks"><div class="primary">${entry('home','house','가이드 홈',key==='home')}</div>${groups.slice(0,-1).map(([name,a,b,gid])=>navSection(gid,name,(extra[gid]?.before||'')+cats.slice(a,b).map(d=>{
+ nav.innerHTML=`<div class="brand"><a href="${guideHref('home')}" data-home>${mark}<span><b>Play-X Studio</b><small>School-X</small></span></a><button class="px-nav-close" aria-label="목차 닫기" aria-controls="nav" aria-expanded="true" data-action="menu">${icon('panel-left',20)}${icon('x',20)}</button></div><nav aria-label="분야 탐색" class="navlinks"><div class="primary">${entry('home','house','가이드 홈',key==='home')}</div>${groups.slice(0,-1).map(([name,a,b,gid])=>navSection(gid,name,(extra[gid]?.before||'')+cats.slice(a,b).map(d=>{
   const active=c?.id===d.id
-  return `<a href="#topic/${d.id}" ${active?'aria-current="page"':''}>${groupIcon(d)}<span>${d.name}</span></a>${active?`<div class="subnav${d.steps?' is-steps':''}">${allSubs(d.id).map((t,i)=>link(route(d,i),(d.steps?`<i>${i+1}</i>`:'')+`<span>${t}</span>`,t===o?.sub||sub===i+1?'current':'')).join('')}</div>`:''}`
- }).join('')+(extra[gid]?.after||''))).join('')}${navSection('shelf','자료실',entry('lexicon','library-big','용어 백과',key==='lexicon'||key==='errors'||key==='ui')+entry('scenes','circle-play','시연 모아 보기',key==='scenes')+entry('saved','bookmark','보관함',key==='saved','<em id="count">'+savedTotal()+'</em>'))}</nav><div class="px-side-foot"><a href="#community" class="px-side-creators"${key==='community'?' aria-current="page"':''}>${icon('message-square',18)}<span>커뮤니티</span></a><a href="#contents" class="px-side-creators px-side-contents">${icon('list-tree',18)}<span>전체 목차</span></a><button type="button" class="px-side-creators px-side-level" data-level-reset>${icon('sliders-horizontal',18)}<span>수준: 전문가</span></button><button type="button" class="px-side-creators" data-pet-call${chatStore.settings.petHidden?'':' hidden'}>${icon('cat',18)}<span>바이브냥 부르기</span></button><button type="button" class="px-side-creators" data-open-follow>${icon('users',18)}<span>만든 사람</span></button></div>`
+  return `<a href="${guideHref('topic/'+d.id)}" ${active?'aria-current="page"':''}>${groupIcon(d)}<span>${d.name}</span></a>${active?`<div class="subnav${d.steps?' is-steps':''}">${allSubs(d.id).map((t,i)=>link(route(d,i),(d.steps?`<i>${i+1}</i>`:'')+`<span>${t}</span>`,t===o?.sub||sub===i+1?'current':'')).join('')}</div>`:''}`
+ }).join('')+(extra[gid]?.after||''))).join('')}${navSection('shelf','자료실',entry('lexicon','library-big','용어 백과',key==='lexicon'||key==='errors'||key==='ui')+entry('scenes','circle-play','시연 모아 보기',key==='scenes')+entry('saved','bookmark','보관함',key==='saved','<em id="count">'+savedTotal()+'</em>'))}</nav><div class="px-side-foot"><a href="${guideHref('community')}" class="px-side-creators"${key==='community'?' aria-current="page"':''}>${icon('message-square',18)}<span>커뮤니티</span></a><a href="${guideHref('contents')}" class="px-side-creators px-side-contents">${icon('list-tree',18)}<span>전체 목차</span></a><button type="button" class="px-side-creators" data-pet-call${chatStore.settings.petHidden?'':' hidden'}>${icon('cat',18)}<span>바이브냥 부르기</span></button><button type="button" class="px-side-creators" data-open-follow>${icon('users',18)}<span>만든 사람</span></button></div>`
+ fixGuideLinks(nav)
  const sc=nav.querySelector('nav');sc.scrollTop=navPos
  const current=sc.querySelector('a[aria-current]')
  if(current){const rect=current.getBoundingClientRect();if(rect.bottom>sc.getBoundingClientRect().bottom||rect.top<sc.getBoundingClientRect().top)sc.scrollTop+=rect.top-sc.getBoundingClientRect().top-85}
  bar.innerHTML=`<button class="bare" data-action="menu" aria-label="목차 열기" aria-controls="nav" aria-expanded="false">${icon('panel-left',20)}</button><div class="crumb">${link('home',`${markSmall}<span class="px-brand-full">Play-X Studio</span><span class="px-brand-short" aria-hidden="true">Play-X</span>`,'smallbrand')}</div>${levelSwitcherHTML()}<button class="searchbtn" aria-label="가이드북 검색" aria-haspopup="dialog" data-action="search" aria-keyshortcuts="Control+K Meta+K">${icon('search',16)}<span>개념과 도구 검색</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button><button class="bare mapBtn" data-map aria-label="빠른 이동과 최근 글">${icon('list-tree',20)}</button>${typeof pxAccount==='object'?pxAccount.userMenuHTML():''}`
+ fixGuideLinks(bar)
 }
 function article(o){
  const e=o.essay,group=cat(o.cat),next=o.next.map(item)
@@ -96,12 +99,16 @@ function drawer(open){
 // 매우 빠른 탐색으로 쓰기 제한에 걸려도 글과 메뉴는 계속 표시합니다.
 function saveVisit(state,url){
  try{
-  if(url)history.replaceState(state,'',url)
+  if(url)history.replaceState(state,'',url.startsWith('#')?guideHref(url):url)
   else history.replaceState(state,'')
  }catch(e){if(e.name!=='SecurityError')throw e}
 }
 let revision=0
 async function render(){
+ if(typeof pxAccount==='object'&&pxAccount.needsAuthGate()){
+  if(!bootAuthStarted){bootAuthStarted=true;void pxAccount.start()}
+  return
+ }
  if(location.hash==='#main'){main.focus();return}
  const cycle=++revision
  let path=location.hash==='#/'?'home':location.hash.slice(1)||'home'
@@ -112,6 +119,10 @@ async function render(){
   path=relocated;saveVisit(history.state,'#'+path)
  }
  let [key,x,y,z]=path.split('/')
+ if(key==='mypage'&&x==='admin'&&typeof pxAccount==='object'&&!pxAccount.get().canAdmin){
+  path='mypage';key='mypage';x='';y='';z=''
+  saveVisit(history.state,guideHref('mypage'))
+ }
  if(pathNow===path&&!main.hasAttribute('aria-busy'))return
  readingMemory.remember();closeUtility(false)
  const current=history.state?.playx
@@ -159,25 +170,16 @@ async function render(){
  }catch(err){fault=true}
  if(cycle!==revision)return
  main.removeAttribute('aria-busy')
- const isGate=shouldShowGate(key)
  const prevPath=pathNow
- document.body.classList.toggle('gate-open',isGate)
- const footEl=$('#siteFooter');if(footEl)footEl.hidden=isGate
- renderTabBar(key,isGate)
+ document.body.classList.remove('gate-open')
+ const footEl=$('#siteFooter');if(footEl)footEl.hidden=false
+ renderTabBar(key,false)
  side(key,c,o,subgroup(c,y))
- document.title=(isGate?'시작 수준 선택':(o?.name||c?.name||(errItem?errItem.message+' · 오류 메시지 사전':uiRoute&&!fault&&!missing&&PX_UI.title(uiRoute)?PX_UI.title(uiRoute)+' · 화면 도감':shell[key])))+' · Play-X Studio'
- if(isGate){
-  main.innerHTML=levelGateHTML()
-  main.className='gate'
-  if(prevPath)main.focus({preventScroll:true})
-  pathNow=path
-  window.scrollTo(0,0)
-  if(narrow.matches)nav.inert=true
-  return
- }
+ document.title=(o?.name||c?.name||(errItem?errItem.message+' · 오류 메시지 사전':uiRoute&&!fault&&!missing&&PX_UI.title(uiRoute)?PX_UI.title(uiRoute)+' · 화면 도감':shell[key]))+' · Play-X Studio'
  const crumb=missing?breadcrumbHTML('lost'):breadcrumbHTML(key,c,o,subgroup(c,y))
- const views={home,scenes:showcase,contents,lexicon:()=>{try{return lexicon(decodeURIComponent(x||''))}catch{return lexicon()}},errors:()=>errorsPage(errSlug),recommend:()=>decisionPage(x),paths:()=>pageIntro('목표별 읽기 순서','만들고 싶은 장면에서 출발해 필요한 개념을 순서대로 읽습니다.')+pathways(),saved:savedPage,ui:()=>PX_UI.html(uiRoute),sources:references,compare:()=>compare(Number(x)||0,y,z),mypage:()=>pxAccount.mypageHTML(x||'profile'),community:()=>window.PX_COMMUNITY?window.PX_COMMUNITY.html(x,y):pageIntro('커뮤니티','커뮤니티를 불러오는 중입니다.')}
+ const views={home,scenes:showcase,contents,lexicon:()=>{try{return lexicon(decodeURIComponent(x||''))}catch{return lexicon()}},errors:()=>errorsPage(errSlug),recommend:()=>decisionPage(x),paths:()=>pageIntro('목표별 읽기 순서','만들고 싶은 장면에서 출발해 필요한 개념을 순서대로 읽습니다.')+pathways(),saved:savedPage,ui:()=>PX_UI.html(uiRoute),sources:references,compare:()=>compare(Number(x)||0,y,z),mypage:()=>pxAccount.mypageHTML(x||'profile',y||''),community:()=>window.PX_COMMUNITY?window.PX_COMMUNITY.html(x,y):pageIntro('커뮤니티','커뮤니티를 불러오는 중입니다.')}
  main.innerHTML=crumb+(fault||missing?loadError(missing):o?article(o):c?category(c,subgroup(c,y)):views[key]())
+ fixGuideLinks(main)
  PX_FOOTER?.sync(key)
  main.className=fault||missing?'lost':o?'reading':key
  if(fault||missing){
@@ -202,8 +204,9 @@ async function render(){
  }
  clean=uiRoute?PX_UI.mount(main,uiRoute):$('.principle')?window.PX_CONCEPTS.mount($('.principle')):$('.nativeStage')?mountNative($('.nativeStage')):$('.exhibit')?mountGallery():$('.train')?mountTrain():mountMedia($('.demo'))
 const dropDeck=typeof mountHeroDeck==='function'?mountHeroDeck():()=>{}
- const dropAccount=key==='mypage'&&typeof pxAccount==='object'?pxAccount.mountMypage():()=>{}
+ const dropAccount=key==='mypage'&&typeof pxAccount==='object'?pxAccount.mountMypage(x||'profile',y||''):()=>{}
  const dropCommunity=key==='community'&&window.PX_COMMUNITY?.mount?window.PX_COMMUNITY.mount(x,y):()=>{}
+ fixGuideLinks(main)
  if(o){const drop=clean,dropRail=mountRails(),unwatch=mountReader(o);clean=()=>{drop?.();dropDeck();dropAccount();dropCommunity();dropRail();unwatch()}}else{const drop=clean,dropRail=mountRails();clean=()=>{drop?.();dropDeck();dropAccount();dropCommunity();dropRail()}}
 
  if(pathNow)main.focus({preventScroll:true})
@@ -258,10 +261,11 @@ function openFinder(){
   const termList=termHits.length?'<p>용어 백과</p>'+termHits.map(t=>link('lexicon/'+encodeURIComponent(t.term),icon('library-big',19)+`<span><strong>${esc(t.term)} · ${esc(t.ko)}</strong><small>${esc(t.group)} · ${esc(t.short||'')}</small></span>`+icon('arrow-up-right',16))).join(''):''
   const task=findTasks(q)
   // 이름을 모를 때는 생김새로 찾는 도감으로 넘깁니다.
-  const look=q.length>1&&!term?`<a href="#ui" data-ui-ask="${esc(input.value.trim())}">${icon('panels-top-left',18)}<span><strong>화면 도감에서 “${esc(input.value.trim())}” 찾기</strong><small>이름을 몰라도 생김새로 찾습니다</small></span>${icon('arrow-up-right',16)}</a>`:''
+  const look=q.length>1&&!term?`<a href="${guideHref('ui')}" data-ui-ask="${esc(input.value.trim())}">${icon('panels-top-left',18)}<span><strong>화면 도감에서 “${esc(input.value.trim())}” 찾기</strong><small>이름을 몰라도 생김새로 찾습니다</small></span>${icon('arrow-up-right',16)}</a>`:''
   const empty=q&&!results.length&&!task&&!errHits.length?(ART['t2-empty-search']?`<img class="px-empty-spot" src="${ART['t2-empty-search']}" width="180" height="101" loading="lazy" decoding="async" alt="">`:'')+'<div class="topics">'+fieldList()+'</div>':''
   const articleBlock=page.length?`<p aria-live="polite">${['메시','메쉬'].includes(q)?'표면 구조와 생성 서비스 두 가지 뜻이 있습니다. ':''}${q?(results.length?'검색 결과 '+results.length+'건':task?'처음 시작하기':'일치하는 글이 없습니다. 가까운 주제를 선택할 수 있습니다.'):'주요 항목'}</p>${page.map(hit).join('')}`:''
   $('#results').innerHTML=`${cue}${strongErr?errList:''}${task}${articleBlock}${strongErr?'':errList}${termList}${look}${empty}${textAction('contents','전체 목차')}</div>`
+  fixGuideLinks($('#results'))
  }
  input.oninput=update;update()
  termsReady().then(()=>{if(modal.open&&input.isConnected&&input.value.trim())update()}).catch(()=>null)
@@ -270,33 +274,43 @@ function openFinder(){
 document.addEventListener('click',async e=>{
  const a=e.target.closest('a'),b=e.target.closest('button')
  if(a){
-  if(pathNow==='home'&&(a.hash==='#home'||a.hash==='#/')&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
+  if(a.classList.contains('skip')){e.preventDefault();main.focus();main.scrollIntoView();return}
+  const rawHref=a.getAttribute('href')||''
+  if(isGuidePath()&&rawHref.startsWith('#')&&!a.hasAttribute('data-on')&&rawHref.length>1&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
+   e.preventDefault()
+   a.setAttribute('href',guideHref(rawHref))
+   if(modal.open)modal.close()
+   if(!a.hasAttribute('data-follow-channel'))closeFollowDialog()
+   if(typeof pxAccount==='object')pxAccount.closeMenu(false)
+   const targetHash='#'+rawHref.slice(1)
+   if(targetHash===location.hash||(pathNow==='home'&&(targetHash==='#home'||targetHash==='#/'))){
+    if(narrow.matches&&document.body.classList.contains('hasNav'))drawer(false)
+    window.scrollTo(0,0)
+   }else{
+    location.hash=rawHref.slice(1)
+   }
+   return
+  }
+  const sameGuideDoc=a.origin===location.origin&&a.pathname===location.pathname
+  if(sameGuideDoc&&pathNow==='home'&&(a.hash==='#home'||a.hash==='#/')&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
    e.preventDefault()
    if(narrow.matches&&document.body.classList.contains('hasNav'))drawer(false)
    window.scrollTo(0,0)
    return
   }
-  if(a.classList.contains('skip')){e.preventDefault();main.focus();main.scrollIntoView();return}
   if(modal.open)modal.close()
   if(!a.hasAttribute('data-follow-channel'))closeFollowDialog()
- closeLevelPopover(false)
   if(typeof pxAccount==='object')pxAccount.closeMenu(false)
-  if(a.hash&&a.hash===location.hash){e.preventDefault();if(narrow.matches&&document.body.classList.contains('hasNav'))drawer(false);window.scrollTo(0,0)}
+  if(sameGuideDoc&&a.hash&&a.hash===location.hash&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(narrow.matches&&document.body.classList.contains('hasNav'))drawer(false);window.scrollTo(0,0)}
   return
  }
  if(e.target===modal)closeFinder()
- if(levelMenuOpen&&!e.target.closest('.px-level-wrap'))closeLevelPopover(false)
  if(typeof pxAccount==='object'&&pxAccount.isOpen()&&!e.target.closest('.px-user-wrap'))pxAccount.closeMenu(false)
  if(!b)return
  const {action,rank,save}=b.dataset
  if(b.dataset.userToggle!=null){pxAccount.toggleMenu();return}
- if(b.dataset.accountGoogle!=null){pxAccount.startLogin();return}
  if(b.dataset.accountLogout!=null){pxAccount.logout(false);return}
- if(b.dataset.chooseLevel==='expert'){setLevel('expert');pathNow='';if(location.hash&&location.hash!=='#home'&&location.hash!=='#/')location.hash='home';else render();return}
- if(b.dataset.levelReset!=null){clearLevelAndOpenGate();return}
- if(b.dataset.levelToggle!=null){levelMenuOpen=!levelMenuOpen;const pop=document.getElementById('levelPopover');if(pop)pop.hidden=!levelMenuOpen;b.setAttribute('aria-expanded',String(levelMenuOpen));return}
- if(b.dataset.navGroup){const gid=b.dataset.navGroup,panel=document.getElementById('nav-grp-'+gid),open=panel?.hidden;if(panel){panel.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)navClosed.delete(gid);else navClosed.add(gid);saveStore('navClosed',[...navClosed])};return}
- if(b.dataset.gateToggle){const k=b.dataset.gateToggle,panel=document.getElementById('gate-panel-'+k),open=panel?.hidden;if(panel){panel.hidden=!open;b.setAttribute('aria-expanded',String(open));setDisclosureState(k,open)};return}
+ if(b.dataset.navGroup){const gid=b.dataset.navGroup,panel=document.getElementById('nav-grp-'+gid),open=panel?.hidden;if(panel){panel.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)navClosed.delete(gid);else navClosed.add(gid);const list=[...navClosed];saveStore('navClosed',list);if(typeof pxAccount==='object')pxAccount.saveUserLocal('navClosed',list)};return}
  if(b.dataset.openFollow!=null){openFollowDialog(b);return}
  if(b.dataset.followOptout!=null){followStore.markOptOut();b.closest('.px-follow-inline')?.remove();say('이후 이 안내 카드를 표시하지 않습니다.');return}
  if(b.dataset.flow!=null){const i=+b.dataset.flow;$('.flow').outerHTML=flow(i);$('.flow [data-flow="'+i+'"]').focus({preventScroll:true});return}
@@ -337,9 +351,8 @@ document.addEventListener('click',async e=>{
 $('#veil').onclick=()=>drawer(false)
 document.addEventListener('keydown',e=>{
  if(e.target.closest('#utility'))return
- if(e.key==='Escape'&&levelMenuOpen){e.preventDefault();closeLevelPopover(true);return}
  if(e.key==='Escape'&&typeof pxAccount==='object'&&pxAccount.isOpen()){e.preventDefault();pxAccount.closeMenu(true);return}
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'||e.key==='/'&&!modal.open&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();openFinder();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'||e.key==='/'&&!modal.open&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(typeof pxAccount==='object'&&pxAccount.needsAuthGate())return;openFinder();return}
  if(modal.open){
   if(e.isComposing||e.keyCode===229)return
   if(e.key==='Escape'){e.preventDefault();closeFinder();return}
@@ -358,7 +371,17 @@ document.addEventListener('keydown',e=>{
 })
 const adapt=()=>{document.body.classList.remove('hasNav','closeNav');$('#work').inert=false;const foot=$('#siteFooter');if(foot)foot.inert=false;const tabbar=$('#tabbar');if(tabbar)tabbar.inert=false;nav.inert=narrow.matches}
 narrow.addEventListener?.('change',adapt)
-document.body.classList.toggle('large',readStore('large',false))
+document.body.classList.toggle('large',location.protocol==='file:'||window.PX_AUTH_ENDPOINT===false?readStore('large',false):false)
 history.scrollRestoration='manual'
+if(isGuidePath()){
+ fixGuideLinks(document.body)
+ new MutationObserver(mutations=>{
+  for(const m of mutations){
+   for(const n of m.addedNodes){
+    if(n.nodeType===1)fixGuideLinks(n)
+   }
+  }
+ }).observe(document.body,{childList:true,subtree:true})
+}
 
 window.addEventListener('hashchange',render)

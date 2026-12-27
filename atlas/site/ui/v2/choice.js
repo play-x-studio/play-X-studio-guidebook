@@ -20,7 +20,7 @@ function cardsForRank(idx,limit=3){
  const heading=location.hash.startsWith('#recommend')?'h2':'h3'
  const rowsHTML=(start,end)=>rows.slice(start,end).map(([id,why,stars],j)=>{
   const o=item(id),i=start+j
-  return `<li class="rankline"><a href="#read/${id}" data-ctx="${idx}"><em title="${rankLabel(rows,i)}" aria-label="${rankLabel(rows,i)}">${rows.findIndex(row=>row[2]===stars)+1}</em><div><b>${esc(o.name)}</b>${starRow(stars)}<small>${esc(why)}</small></div>${icon('chevron-right',17)}</a></li>`
+  return `<li class="rankline"><a href="${guideHref('read/'+id)}" data-ctx="${idx}"><em title="${rankLabel(rows,i)}" aria-label="${rankLabel(rows,i)}">${rows.findIndex(row=>row[2]===stars)+1}</em><div><b>${esc(o.name)}</b>${starRow(stars)}<small>${esc(why)}</small></div>${icon('chevron-right',17)}</a></li>`
  }).join('')
  return `<div class="ranking"><div class="qtext"><${heading}>${esc(question)}</${heading}><p>${esc(rule)}</p>${textAction('compare/'+group+'/'+rows[0][0]+'/'+rows[1][0],'상위 두 후보 비교')}${scoreHelp()}</div><div><ol>${rowsHTML(0,limit)}</ol>${rows.length>limit?`<details class="otherRanks"><summary>나머지 ${rows.length-limit}개와 이유 보기 ${icon('chevron-down',16)}</summary><ol start="${limit+1}">${rowsHTML(limit)}</ol></details>`:''}</div></div>`
 }
