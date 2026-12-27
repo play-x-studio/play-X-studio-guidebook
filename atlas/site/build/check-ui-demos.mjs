@@ -1,3 +1,4 @@
+import {checkStyle} from '../content/style-lint.mjs'
 // 화면 도감의 실물과 정지 그림을 검사하고 견본판을 만듭니다.
 // node atlas/site/build/check-ui-demos.mjs            모든 분류
 // node atlas/site/build/check-ui-demos.mjs windows    한 분류. out-lab/windows.html에 견본판을 만듭니다.
@@ -48,8 +49,6 @@ function balanced(html) {
   }
   return stack.length ? stack.at(-1) : ''
 }
-const GLYPH = /[→←↔⇒⇐⚡💡🔥✅❌⚠🎯📌👍👉⭐✨🚀💪🎉🙌①②③④⑤—–]/u
-const VOICE = /(?:해요|하세요|할까요|네요|거든요|돼요|예요|이에요)(?:[.?!]|\s|$)/
 export function check(c, UI = load([c])) {
   const bad = [], src = demoSource(c), css = demoCss(c), minis = miniSource(c)
   const fail = (id, why) => bad.push(id + ': ' + why)
@@ -90,8 +89,7 @@ export function check(c, UI = load([c])) {
         seen.set(JSON.stringify(s), text)
       }
       const words = html.replace(/<[^>]*>/g, ' ')
-      if (GLYPH.test(words)) fail(t.id, '금지한 기호 ' + words.match(GLYPH)[0])
-      if (VOICE.test(words)) fail(t.id, '말투 ' + words.match(VOICE)[0])
+      checkStyle(words,t.id)
       if (/단추/.test(words)) fail(t.id, '단추 대신 버튼으로 적습니다')
     }
     if (knobs.length && new Set(seen.values()).size < seen.size) fail(t.id, '조절을 바꿔도 문장이 같은 조합이 있습니다')

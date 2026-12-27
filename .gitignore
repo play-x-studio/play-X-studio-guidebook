@@ -90,3 +90,7 @@ __pycache__/
 *.zip
 *.pem
 *.key
+!/atlas/site/content/style-lint.mjs
+!/atlas/site/build/check-lossless.mjs
+!/atlas/site/visual-audit.cjs
+!/atlas/site/content/v2/easy-terms.mjs

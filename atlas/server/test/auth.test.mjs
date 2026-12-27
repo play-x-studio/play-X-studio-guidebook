@@ -260,13 +260,23 @@ test('Google OAuth 전체 로그인·세션 조회·프로필 수정·동기화�
   assert.equal(profBody.user.avatarPreset, 'sparkles')
 
   // 5. 학습 상태 동기화
+  const tryPath = (id, owner) => authSync({
+    request: new Request(`${ORIGIN}/api/auth/sync`, {
+      method: 'PUT',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ owner, saved: [], large: false, progress: { v: 1, items: { [id]: {h:'slughash',c:[0]} } } })
+    }), env
+  }, { now: now + 2000 })
+  assert.equal((await tryPath('lp-basics', 'different-user')).status, 403)
+  assert.equal((await tryPath('lp/invalid', meBody.user.id)).status, 400)
   const syncRes = await authSync({
     request: new Request(`${ORIGIN}/api/auth/sync`, {
       method: 'PUT',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', Cookie: cookieHeader },
       body: JSON.stringify({
         saved: ['vibe', 'unity', 'vibe'],
-        progress: { v: 1, items: { vibe: { h: 'abc123', c: [2, 0, 2] } } },
+        owner: meBody.user.id,
+        progress: { v: 1, items: { vibe: { h: 'abc123', c: [2, 0, 2] }, 'lp-basics': { h: 'slughash', c: [3, 1, 3] } } },
         level: 'beginner',
         large: true
       })
@@ -277,6 +287,7 @@ test('Google OAuth 전체 로그인·세션 조회·프로필 수정·동기화�
   const syncBody = await syncRes.json()
   assert.deepEqual(syncBody.state.saved, ['vibe', 'unity'])
   assert.deepEqual(syncBody.state.progress.items.vibe.c, [0, 2])
+  assert.deepEqual(syncBody.state.progress.items['lp-basics'], {h:'slughash',c:[1,3]})
   assert.equal(syncBody.state.level, 'expert')
   assert.equal(syncBody.state.large, true)
   assert.equal(syncBody.state.version, 2)
@@ -300,6 +311,7 @@ test('Google OAuth 전체 로그인·세션 조회·프로필 수정·동기화�
   const me2 = await (await authMe({ request: new Request(`${ORIGIN}/api/auth/me`, { headers: { Cookie: cookie2 } }), env }, { now: now + 5100 })).json()
   assert.equal(me2.user.name, '박선생')
   assert.equal(me2.state.version, 2)
+  assert.deepEqual(me2.state.progress, syncBody.state.progress)
 
   const delRes = await authDeleteAccount({
     request: new Request(`${ORIGIN}/api/auth/account`, {

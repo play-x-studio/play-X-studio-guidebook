@@ -922,6 +922,10 @@ export async function authSync(context, opts = {}) {
   const body = await readJsonBody(request, MAX_SYNC_BODY)
   if (body instanceof Response) return body
 
+  // 다른 탭에서 쿠키가 교체된 뒤 이전 계정의 지연 요청이 도착할 수 있습니다.
+  if (body.owner !== undefined && body.owner !== session.row.user_id) {
+    return fail(403, 'owner_changed', '로그인 계정이 변경되었습니다.')
+  }
   const saved = validateSaved(body.saved)
   const progress = validateProgress(body.progress)
   const large = typeof body.large === 'boolean' ? body.large : null

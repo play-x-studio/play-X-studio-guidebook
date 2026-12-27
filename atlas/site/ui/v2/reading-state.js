@@ -1,12 +1,53 @@
 'use strict'
 // 방문 키는 뒤로/앞으로 이동에, 글 ID는 목차 재진입과 새 탭에 사용합니다.
 const progressStore=(()=>{
- const read=()=>{const d=readStore('progress',null);return d&&d.v===1&&d.items&&typeof d.items==='object'?d:{v:1,items:{}}}
+ const read=()=>{if(window.PXAccount?.ownsProgress?.()===false)return {v:1,items:{}};const d=readStore('progress',null);return d&&d.v===1&&d.items&&typeof d.items==='object'?d:{v:1,items:{}}}
  const hash=list=>{let h=2166136261;const s=list.join('|');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
  const get=(id,list)=>{const d=read(),cur=d.items[id],h=hash(list);return cur&&cur.h===h&&Array.isArray(cur.c)?cur.c.filter(n=>Number.isInteger(n)&&n>=0&&n<list.length):[]}
- const set=(id,list,checked)=>{const d=read();d.items[id]={h:hash(list),c:[...new Set(checked)].sort((a,b)=>a-b)};const ok=saveStore('progress',d);window.PXAccount?.scheduleSync?.();return ok}
- const clear=(sync=true)=>{const ok=saveStore('progress',{v:1,items:{}});if(sync)window.PXAccount?.scheduleSync?.();return ok}
- return {get,set,clear}
+ const set=(id,list,checked)=>{
+  if(window.PXAccount?.ownsProgress?.()===false)return false
+  const d=read(),before=get(id,list)
+  const entry={h:hash(list),c:[...new Set(checked)].sort((a,b)=>a-b)}
+  d.items[id]=entry
+  if(!saveStore('progress',d))return false
+  window.PXAccount?.queueProgress?.(id,entry,before)
+  return true
+ }
+ return {get,set}
+})()
+
+const learningPath=window.PX_LEARNING_PATH=(()=>{
+ function get(catId){
+  const subs=cat(catId)?.subs||[],slugs=subs.map(s=>s[0])
+  const checked=progressStore.get('lp-'+catId,slugs)
+  const completed=checked.map(i=>slugs[i])
+  const done=completed.length,total=slugs.length
+  const next=subs.find(s=>!completed.includes(s[0]))
+  return {catId,slugs,completed,done,total,percent:total?Math.round(100*done/total):0,next:next?{catId,slug:next[0],title:next[1]}:null}
+ }
+ function update(state,completed){
+  const {catId,slugs}=state
+  const indices=slugs.flatMap((slug,i)=>completed.has(slug)?[i]:[])
+  if(slugs.length&&progressStore.set('lp-'+catId,slugs,indices)){
+   window.dispatchEvent(new CustomEvent('px:lp-change',{detail:{catId}}))
+  }
+  return get(catId)
+ }
+ function toggle(catId,slug,forceDone){
+  const state=get(catId),completed=new Set(state.completed)
+  if(!state.slugs.includes(slug))return state
+  const done=forceDone??!completed.has(slug)
+  if(done===completed.has(slug))return state
+  if(done)completed.add(slug)
+  else completed.delete(slug)
+  return update(state,completed)
+ }
+ function summary(){
+  const categories=cats.map(c=>get(c.id))
+  const done=categories.reduce((n,c)=>n+c.done,0),total=categories.reduce((n,c)=>n+c.total,0)
+  return {categories,done,total,percent:total?Math.round(100*done/total):0,next:categories.find(c=>c.next)?.next??null}
+ }
+ return {get,toggle,reset:catId=>update(get(catId),new Set()),summary}
 })()
 const readingMemory=(()=>{
  const visits=new Map()
@@ -64,12 +105,11 @@ const readingMemory=(()=>{
   const r=recent[0]
   return r?link(r.path,icon('rotate-ccw-clock',16)+'<span>이어 읽기　<b>'+esc(item(r.path.slice(5)).name)+'</b></span>'+icon('arrow-right',16),'resume'):''
  }
- const clear=(sync=true)=>{
+ const clear=()=>{
   ignoredKey=entryKey;clearTimeout(timer);recent=[];visits.clear()
   saveStore('recentV2',[]);saveStore('uiRecent',[])
   window.PXAccount?.saveUserLocal?.('recentV2',[])
   window.PXAccount?.saveUserLocal?.('uiRecent',[])
-  progressStore.clear(sync)
   document.querySelectorAll('.resume').forEach(n=>n.remove())
  }
  function schedule(){clearTimeout(timer);timer=setTimeout(remember,180)}

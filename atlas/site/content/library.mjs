@@ -1,3 +1,4 @@
+import {checkStyle,stripMarkup} from './style-lint.mjs'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {tree,moved,retired,tracks,pairs,routes} from './tree.mjs'
@@ -29,16 +30,12 @@ const HAS_CONCRETE=/(?:\d|명|분|초|줄|개|종|원|달러|MB|GB|KB|MiB|px|%|H
 const DATE_RE=/^\d{4}-\d{2}-\d{2}$/
 const YM_RE=/^\d{4}-\d{2}$/
 
-const stripMarkup=s=>String(s??'').replace(/\*\*([^*\n]+)\*\*/g,'$1').replace(/`([^`\n]+)`/g,'$1')
 const collectStrings=v=>typeof v==='string'?[v]:Array.isArray(v)?v.flatMap(collectStrings):v&&typeof v==='object'?Object.values(v).flatMap(collectStrings):[]
-function checkMarkupBalanced(s,label){
- const cleaned=stripMarkup(s)
- assert(!/\*\*|`/.test(cleaned),'짝이 맞지 않는 마크업 '+label+': '+s.slice(0,60))
- assert(!/[✅❌⚠①②③④⑤]/.test(s),'금지 특수 기호 '+label)
-}
-function checkPlainOnly(s,label){
- assert(!/\*\*|`/.test(String(s??'')),'마크업 금지 칸 '+label+': '+String(s).slice(0,60))
- assert(!/[✅❌⚠①②③④⑤]/.test(String(s??'')),'금지 특수 기호 '+label)
+const checkMarkupBalanced=(s,label)=>checkStyle(s,label,{article:true,prompt:label.endsWith('.extras')})
+const checkPlainOnly=(s,label)=>checkStyle(s,label,{article:true,plain:true,prompt:/\.(prompt|clinic\.(bad|good))$/.test(label)})
+function checkProse(value,label){
+ if(typeof value==='string')checkStyle(value,label,{article:true,prompt:/\.(prompt|cases\.\d+\.(bad|good))$/.test(label)})
+ else if(value&&typeof value==='object')for(const [k,v] of Object.entries(value))checkProse(v,label+'.'+k)
 }
 function checkNoUnbackedVague(s,label){
  const plain=stripMarkup(s)
@@ -251,8 +248,7 @@ export function assemble(){
     }
    }
   }
-  const body=stripMarkup([o.lead,o.risk,o.fit,o.essay,o.prompt,o.howto?.steps,o.howto?.done,o.howto?.traps,collectStrings(o.extras)].flat(4).filter(Boolean).join(' '))
-  assert(!/(세요|어요|해요|까요|예요|이에요|해 줘)[.!?]/.test(body),'문체 '+id)
+  checkProse(o,id)
   assert(o.next.every(k=>byId.has(k)&&!byId.get(k).archived&&k!==id),'연관 글 '+id)
   items.push({...o,cat,sub,slug,signals:queries[id]?.split('|')||[]})
  }
@@ -265,7 +261,6 @@ export function assemble(){
    checkPlainOnly(name,id+'.name');checkPlainOnly(lead,id+'.lead')
    for(const [slug,t,,about,guide] of subs){
     checkPlainOnly(t,id+'/'+slug+'.title');checkPlainOnly(about,id+'/'+slug+'.about');checkPlainOnly(guide,id+'/'+slug+'.guide')
-    assert(!/(세요|어요|해요|까요|예요|이에요|해 줘)[.!?]/.test(about+' '+guide),'소분류 문체 '+id+'/'+slug)
    }
    cats.push({id,name,icon,lead,steps,subs:subs.map(([slug,t,,about,guide,mark])=>[slug,t,about,guide,mark])})
    for(const [slug,sub,list] of subs)for(const k of list.split(' '))bind(k,id,sub,slug)
@@ -286,7 +281,6 @@ export function assemble(){
   assert(a&&b&&a<b&&byId.has(a)&&byId.has(b),'versus 키 형식 오류(알파벳 정렬 필수) '+k)
   assert(v.pickA&&v.pickB&&new URL(v.srcA).protocol==='https:'&&new URL(v.srcB).protocol==='https:','versus 양쪽 근거 필수 '+k)
   checkMarkupBalanced(v.pickA,'versus.'+k+'.pickA');checkMarkupBalanced(v.pickB,'versus.'+k+'.pickB')
-  assert(!/(세요|어요|해요|까요|예요|이에요|해 줘)[.!?]/.test(stripMarkup(v.pickA+' '+v.pickB)),'versus 문체 '+k)
  }
  // 증상 고르기: 바이브 코딩은 직접 쓴 문장, 나머지 분야는 [글, 함정 번호]로 글의 함정 문장을 그대로 읽습니다.
  const triage={}
@@ -304,7 +298,6 @@ export function assemble(){
   for(const t of list){
    assert(byId.has(t.target)&&t.label&&t.cause&&t.action,'증상 바 항목 오류 '+catId)
    checkPlainOnly(t.label,catId+'.triage.label');checkMarkupBalanced(t.cause,catId+'.triage.cause');checkMarkupBalanced(t.action,catId+'.triage.action')
-   assert(!/(세요|어요|해요|까요|예요|이에요|해 줘)[.!?]/.test(stripMarkup(t.label+' '+t.cause+' '+t.action)),'증상 바 문체 '+catId)
   }
  }
  assert.equal(byId.size,seen.size,'경로 없는 항목')

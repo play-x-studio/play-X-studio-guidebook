@@ -177,14 +177,14 @@ async function render(){
  try{
   if(o){
    const resources=[PX_LOAD.article(o.id)]
-   if(conceptIds.includes(o.id))resources.push(PX_LOAD.script('scripts/concepts.js').catch(()=>null))
-   if(['shader','drawcall','uv'].includes(o.id))resources.push(PX_LOAD.script('scripts/optics.js'))
+   if(conceptIds.includes(o.id))resources.push(PX_LOAD.style('styles/concepts.css'),PX_LOAD.script('scripts/concepts.js').catch(()=>null))
+   if(['shader','drawcall','uv'].includes(o.id))resources.push(PX_LOAD.style('styles/optics.css'),PX_LOAD.script('scripts/optics.js'))
    await Promise.all(resources)
   }
   if(key==='compare'){
    const family=PAIRS[Number(x)]||PAIRS[0],ids=family[1]
    const idsA=ids.includes(y)?y:ids[0],idsB=ids.includes(z)&&z!==idsA?z:ids.find(i=>i!==idsA)
-   await Promise.all([idsA,idsB].map(PX_LOAD.article))
+   await Promise.all([PX_LOAD.script('scripts/versus.js'),PX_LOAD.article(idsA),PX_LOAD.article(idsB)])
    if(cycle===revision&&(x&&!PAIRS[Number(x)]||y&&!ids.includes(y)||z&&(!ids.includes(z)||z===y)))saveVisit(history.state,'#compare/'+PAIRS.indexOf(family)+'/'+idsA+'/'+idsB)
   }
   if(uiRoute&&await atlasReady(uiRoute))missing=true

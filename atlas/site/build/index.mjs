@@ -1,3 +1,4 @@
+import {checkStyle,stripMarkup} from '../content/style-lint.mjs'
 import {compactCoast} from './coast.mjs'
 import {BRAND_ICONS} from '../media/brand-icons.mjs'
 import fs from 'node:fs'
@@ -50,9 +51,6 @@ for(const [name,text] of [...chat.shards,...chat.find])write('chat/'+name,text)
 
 const ids=new Set(data.items.map(o=>o.id))
 const refsOK=([label,url])=>label&&url.startsWith('https://')
-const stripMarkup=x=>String(x??'').replace(/\*\*([^*\n]+)\*\*/g,'$1').replace(/`([^`\n]+)`/g,'$1')
-const BAD_GLYPH_RE=/[→←↔⇒⇐⚡💡🔥✅❌⚠️🎯📌👍👉⭐✨🚀💪🎉🙌]/
-const NON_HAPSYO_RE=/[가-힣]+(?:해요|세요|할까요|볼까요|거든요|네요|아요|어요|예요|이에요|돼요|줘요|나요|군요|데요|잖아요|할게요|볼게요|을게요)[.?!]?(?:\s|$)/
 for(const t of terms)if((t.id&&!ids.has(t.id))||!refsOK(t.ref))throw Error('용어 연결 오류 '+t.term)
 if(!preview){
  const shelves=new Map(termGroups.map(g=>[g.name,new Set(g.subs)]))
@@ -70,9 +68,9 @@ if(!preview){
   if(!Array.isArray(e.causes)||e.causes.length<2||e.causes.some(c=>!c.cause||!c.tell||!c.fix))throw Error('오류 사전 causes 오류 '+e.id)
   if(e.link&&!ids.has(e.link))throw Error('오류 사전 link 오류 '+e.id+' -> '+e.link)
   if(!Array.isArray(e.refs)||!e.refs.length||!e.refs.every(refsOK))throw Error('오류 사전 refs 오류 '+e.id)
-  const koFields=[e.where,e.meaning,e.ask,e.dont,e.done,...e.causes.flatMap(c=>[c.cause,c.tell,c.fix])].join('\n')
-  if(BAD_GLYPH_RE.test(koFields))throw Error('오류 사전 금지 글리프 '+e.id)
-  if(NON_HAPSYO_RE.test(koFields))throw Error('오류 사전 비합쇼체 '+e.id)
+  const koFields=[e.where,e.meaning,e.dont,e.done,...e.causes.flatMap(c=>[c.cause,c.tell,c.fix])].join('\n')
+  checkStyle(koFields,'오류 사전 '+e.id)
+  checkStyle(e.ask,'오류 요청 예문 '+e.id,{prompt:true})
  }
 }
 // 화면 도감: 원고를 검사하고, 백과 항목마다 이어질 도감 그림을 적어 둡니다.
@@ -86,6 +84,13 @@ for(const pages of Object.values(atlas.text))for(const [id,t] of Object.entries(
 const atlasOut=await atlasFiles(atlas)
 const termCard=({term,ko,aka,id,group,sub,star,era,short})=>({term,ko,aka,id:id||'',group,sub,star,era,short,...(atlas.links[term]?{ui:atlas.links[term]}:{})})
 for(const [k,f] of Object.entries(extra))if(!ids.has(k)||!f.refs.every(refsOK))throw Error('원고 참조 오류 '+k)
+const easyModule=fs.existsSync('site/content/v2/easy-terms.mjs')?await import('../content/v2/easy-terms.mjs'):{}
+const easyTerms=easyModule.easyTerms??easyModule.default??{}
+function entryTerm(t){
+ const {meaning,example,contrast,say,ref}=t
+ const easy=(easyTerms instanceof Map?easyTerms.get(t.term):Object.hasOwn(easyTerms,t.term)?easyTerms[t.term]:null)??''
+ return {...termCard(t),easy,meaning,example,contrast,say,ref}
+}
 for(const o of data.items){
  const {id,name,cat,sub,slug,lead,signals,alias,en,demo,archived}=o
  if(practice[id]){
@@ -99,7 +104,7 @@ for(const o of data.items){
  }
  if(!preview&&!o.archived&&!(o.practice?.prompt||o.prompt||o.project?.prompt))throw Error('요청 예시 누락 '+id)
  refs[id]=o.refs
- o.keyTerms=keyTerms(o,terms).map(termCard)
+ o.keyTerms=keyTerms(o,terms).map(entryTerm)
  o.leadTerms=leadTerms(o,terms)
  entries[id]=o
  write('entries/'+id+'.js','PX_PAGES.'+id+'='+JSON.stringify(o)+';')
@@ -117,6 +122,9 @@ for(const o of data.items){
  chapters.push(chap)
 }
 data.items=chapters
+const {versus}=data
+delete data.versus
+write('scripts/versus.js','window.PX_VERSUS='+JSON.stringify(versus)+';')
 // 서비스 글이 여럿인 분야는 무료 한도와 요금을 언제 확인했는지 탭 첫 화면에 적습니다.
 for(const c of data.cats){
  const days=[...new Set(Object.values(entries).filter(o=>o.cat===c.id&&o.extras?.kind==='service').map(o=>o.extras.meta?.checked).filter(Boolean))].sort()
@@ -308,13 +316,16 @@ if(release){
  for(const name of LANDING_MEDIA)copy('site/media/landing/'+name+'.webp','landing/'+name+'.webp')
 }
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
+const corpus=JSON.stringify([data,versus,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')
+for(const [name,layer,css] of [['concepts','views',viewsCss],['optics','demos',demosCss]]){
+ write('styles/'+name+'.css',transformSync('@layer '+layer+'{'+css+'}',{loader:'css',minify:true,charset:'utf8'}).code)
+}
 const assetHashes=[
  ...['images','models','engines','licenses',...(release?['landing']:[])].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
- ...['scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/pop.js','scripts/pop-extra.js','scripts/division.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
+ ...['scripts/versus.js','styles/concepts.css','styles/optics.css','scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/pop.js','scripts/pop-extra.js','scripts/division.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
 ]
 const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,adminCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
 const index={DATA:data,ART:art,SOURCES:widths,ICONS:icons,BRAND_ICONS,PX_VERSION:version,PX_RELEASE:release}
@@ -323,7 +334,7 @@ const layerOrder='@layer reset, tokens, base, shell, components, views, demos;'
 const fontFace='@font-face{font-family:"PX Guide";src:url(../fonts/ui.woff2?v='+fontHash+') format("woff2");font-weight:400 700;font-display:swap}'
 const baseLayer='body{font-synthesis-weight:none}'
 const inputLayer='input,textarea,select,input::placeholder,textarea::placeholder,.chatLog{font-family:var(--px-font-input)}'
-const styles=`${layerOrder}\n${fontFace}\n@layer tokens{\n${tokensCss}\n}\n@layer base{\n${baseLayer}\n${baseCss}\n}\n@layer shell{\n${shellCss}\n}\n@layer components{\n${componentsCss}\n${inputLayer}\n}\n@layer views{\n${viewsCss}\n}\n@layer demos{\n${demosCss}\n}`
+const styles=`${layerOrder}\n${fontFace}\n@layer tokens{\n${tokensCss}\n}\n@layer base{\n${baseLayer}\n${baseCss}\n}\n@layer shell{\n${shellCss}\n}\n@layer components{\n${componentsCss}\n${inputLayer}\n}`
 write('styles/admin.css',transformSync(layerOrder+'@layer components{'+adminCss+'}',{loader:'css',minify:true,charset:'utf8'}).code)
 write('styles/guide.css',transformSync(styles,{loader:'css',minify:true,charset:'utf8'}).code)
 const fontPreload='<link rel="preload" as="font" type="font/woff2" href="fonts/ui.woff2?v='+fontHash+'" crossorigin>'

@@ -362,6 +362,7 @@ const pxAccount=(()=>{
   if(!userId)return
   for(const k of USER_LOCAL_KEYS)removeStore(userStoreKey(userId,k))
   removeStore(userStoreKey(userId,'chat'))
+  removeStore(userStoreKey(userId,'pendingProgress'))
   if(typeof chatStore==='object'&&chatStore.purgeOwner){
    await chatStore.purgeOwner(userId).catch(()=>{})
   }
@@ -390,7 +391,7 @@ const pxAccount=(()=>{
    clearActiveWorkingSlots()
   }
 
-  // 서버 상태가 정본: 보관함·진도·글자 크기·수준은 서버 값만 적용합니다.
+  // 미전송 진도만 해당 회원의 서버 상태와 병합합니다.
   const validSaved=(Array.isArray(serverState?.saved)?serverState.saved:[])
    .map(i=>Object.hasOwn(DATA.retired,i)?DATA.retired[i].slice(5):i)
    .filter(i=>typeof i==='string'&&item(i))
@@ -399,6 +400,11 @@ const pxAccount=(()=>{
   const prog=serverState?.progress&&serverState.progress.v===1&&serverState.progress.items&&typeof serverState.progress.items==='object'
    ?serverState.progress
    :{v:1,items:{}}
+  const pending=readUserLocal(user.id,'pendingProgress',null)
+  if(pending){
+   mergeProgress(prog,pending)
+   scheduleSync()
+  }
   saveStore('progress',prog)
   const large=Boolean(serverState?.large)
   saveStore('large',large)
@@ -438,6 +444,28 @@ const pxAccount=(()=>{
  }
 
  /* ── 동기화 (/api/auth/sync는 level 제외) ── */
+ function ownsProgress(){
+  return isOffline()||Boolean(auth.signedIn&&!auth.locked&&!needsReverify&&auth.user?.id===readStore('accountOwner',''))
+ }
+ // 변경한 항목만 계정별로 보관합니다. 직접 해제한 체크와 초기화는 합집합에서 제외합니다.
+ function queueProgress(id,entry,before){
+  if(isOffline()||!ownsProgress())return
+  const pending=readUserLocal(auth.user.id,'pendingProgress',{items:{}})
+  const prev=pending.items[id]
+  const same=prev?.h===entry.h
+  const removed=[...new Set([...(same?prev.removed:[]),...before])].filter(i=>!entry.c.includes(i))
+  pending.items[id]={...entry,removed,reset:!entry.c.length||Boolean(same&&prev.reset)}
+  pending.revision=crypto.getRandomValues(new Uint32Array(4)).join('-')
+  saveUserLocal('pendingProgress',pending)
+  scheduleSync()
+ }
+ function mergeProgress(prog,pending){
+  for(const [id,local] of Object.entries(pending.items)){
+   const remote=prog.items[id]
+   const base=!local.reset&&remote?.h===local.h?remote.c.filter(i=>!local.removed.includes(i)):[]
+   prog.items[id]={h:local.h,c:[...new Set([...base,...local.c])].sort((a,b)=>a-b)}
+  }
+ }
  function readSyncPayload(){
   const rawProg=readStore('progress',null)
   const progress=rawProg&&rawProg.v===1&&rawProg.items&&typeof rawProg.items==='object'?rawProg:{v:1,items:{}}
@@ -448,12 +476,15 @@ const pxAccount=(()=>{
   }
  }
  async function pushSync(){
-  if(!auth.signedIn||!auth.enabled||auth.stage!=='ready'||auth.locked)return false
+  if(!auth.enabled||auth.stage!=='ready'||!ownsProgress())return false
+  if(syncing){scheduleSync();return false}
+  const owner=auth.user.id
+  const revision=readUserLocal(owner,'pendingProgress',null)?.revision
   clearTimeout(syncTimer);syncTimer=0
   const reqEpoch=sessionEpoch
   syncing=true;emit()
   try{
-   const payload=readSyncPayload()
+   const payload={...readSyncPayload(),owner}
    const r=await fetch('/api/auth/sync',{
     method:'PUT',
     credentials:'same-origin',
@@ -467,14 +498,18 @@ const pxAccount=(()=>{
     return false
    }
    if(!r.ok)return false
-   const data=await r.json().catch(()=>({}))
-   if(reqEpoch!==sessionEpoch)return false
+   const data=await r.json()
+   if(reqEpoch!==sessionEpoch||!ownsProgress()||!data?.state)return false
+   if(revision&&revision===readUserLocal(owner,'pendingProgress',null)?.revision){
+    removeStore(userStoreKey(owner,'pendingProgress'))
+   }
    lastSyncedAt=parseTimestamp(data?.state?.updatedAt)||Date.now()
    return true
   }catch{
    return false
   }finally{
-   if(reqEpoch===sessionEpoch){syncing=false;emit()}
+   syncing=false
+   if(reqEpoch===sessionEpoch)emit()
   }
  }
  function scheduleSync(){
@@ -891,6 +926,11 @@ const pxAccount=(()=>{
    if(e.key!==AUTH_EVENT_KEY||!e.newValue)return
    try{handleExternalAuthEvent(JSON.parse(e.newValue))}catch{}
   })
+  const retryProgress=()=>{
+   if(ownsProgress()&&readUserLocal(auth.user.id,'pendingProgress',null))scheduleSync()
+  }
+  window.addEventListener('online',retryProgress)
+  window.addEventListener('focus',retryProgress)
   window.addEventListener('pageshow',e=>{
    if(!e.persisted)return
    document.body.classList.add('px-auth-checking')
@@ -963,6 +1003,7 @@ const pxAccount=(()=>{
   updateProfile,
   deleteAccount,
   syncNow:pushSync,
+  queueProgress,ownsProgress,
   scheduleSync,
   clearError(){auth.error='';emit()},
   mypageHTML,

@@ -109,6 +109,7 @@ function safeRoute(hash){
  if(!hash||hash.length>640)return false
  try{
    const decoded=decodeURIComponent(hash)
+   if(/^#division(?:\/(?:notice|free|ideas|training|games|me|admin|write|edit|studio)(?:\/(?:[a-z]+(?:=[a-zA-Z0-9_-]{1,80})?|[a-zA-Z0-9_-]{1,80})){0,2}|\/post\/[a-zA-Z0-9_-]{1,80}(?:\?comment=[a-zA-Z0-9_-]{1,80})?|\/search(?:\/[가-힣a-zA-Z0-9 _-]{1,100})?)?$/.test(decoded))return true
    if(/^#lexicon\/[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 ._()+-]{1,100}$/.test(decoded))return true
    return /^#(?:mypage|read|topic|scenes|contents|paths|saved|compare|sources|lexicon|errors|ui|recommend|community)(?:\/[a-zA-Z0-9_-]{1,80}){0,4}$/.test(decoded)
  }catch{return false}

@@ -171,6 +171,12 @@ const cssBuf = readFileSync(join(root, 'styles/guide.css'))
 const catalogGz = gzipSync(catalogBuf, { level: 9 }).length
 const initJsGz = catalogGz + gzipSync(readerBuf, { level: 9 }).length
 const cssGz = gzipSync(cssBuf, { level: 9 }).length
+console.log('gzip(bytes)', {catalogGz,initJsGz,cssGz})
+for (const [file, cap] of [['scripts/versus.js',20],['styles/optics.css',2],['styles/concepts.css',3]]) {
+  const size = gzipSync(readFileSync(join(root,file)), {level:9}).length
+  console.log(file, size)
+  assert(size <= cap * 1024, file + ' gzip 상한 초과 ' + size)
+}
 assert(catalogBuf.length <= 550 * 1024, '초기 catalog.js 원본 상한(550KB) 초과: ' + catalogBuf.length)
 assert(catalogGz <= 150 * 1024, '초기 catalog.js gzip 상한(150KB) 초과: ' + catalogGz)
 assert(initJsGz <= 230 * 1024, '초기 JS 합계 gzip 상한(230KB) 초과: ' + initJsGz)
@@ -189,7 +195,7 @@ const expected = new Set([
   'robots.txt', '_headers', '_routes.json', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css',
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png',
   'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
-  'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js',
+  'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js', 'scripts/versus.js', 'styles/optics.css', 'styles/concepts.css',
   'scripts/errors.js', 'scripts/mypage.js', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
   'models/station.glb', 'models/coast.glb', 'models/cat.glb'
 ])
@@ -288,6 +294,7 @@ for (const t of TERMS) assert(LEXICON[t.group]?.[t.term]?.[0] && LEXICON[t.group
 const errorsRaw = read('scripts/errors.js')
 assert(errorsRaw.startsWith('window.PX_ERRORS=') && errorsRaw.endsWith(';'), '오류 사전 파일의 형식을 확인합니다.')
 const ERRORS = JSON.parse(errorsRaw.slice('window.PX_ERRORS='.length, -1))
+assert(!Object.hasOwn(DATA,'versus'), '비교 원고 초기 번들 혼입')
 const itemIdSet = new Set(DATA.items.map(o => o.id))
 assert(Array.isArray(DATA.errorIndex) && DATA.errorIndex.length >= 60, '오류 사전 색인이 부족합니다: ' + (DATA.errorIndex?.length || 0))
 for (const e of DATA.errorIndex) {
@@ -310,6 +317,7 @@ for (const { id } of DATA.items) {
   const body = JSON.parse(entry.slice(prefix.length, -1))
   assert(body.id === id && body.lead && body.refs?.length, '본문 또는 근거 누락 ' + id)
   assert(Array.isArray(body.keyTerms) && Array.isArray(body.leadTerms), '사전 계산 핵심 용어 누락 ' + id)
+  for (const t of body.keyTerms) assert(Object.hasOwn(t,'easy') && t.meaning && t.example && t.contrast && t.say && t.ref?.[1]?.startsWith('https://'), '핵심 용어 상세 누락 ' + id + ' ' + t.term)
 }
 
 // 챗봇 지식: 색인의 모든 조각이 정해진 파일에 있고 링크가 실제 글이나 용어로 이어져야 합니다.
