@@ -14,6 +14,19 @@ window.PX_MYPAGE=(()=>{
   rejected:{label:'반려됨',cls:'is-rejected'},
   suspended:{label:'이용 정지',cls:'is-suspended'}
  }
+ const GRADE_META={
+  guest:{label:'게스트',cls:'is-grade-guest',desc:'승인된 기본 회원입니다. 가이드북과 일반 커뮤니티 기능을 이용합니다.'},
+  division:{label:'분과원',cls:'is-grade-division',desc:'마스터가 개별 지정한 분과원입니다. 분과원 전용 활동 권한이 부여됩니다.'},
+  admin:{label:'관리자',cls:'is-grade-admin',desc:'마스터가 지정한 회원 관리 기능만 위임받아 관리자 페이지를 이용합니다.'},
+  master:{label:'마스터',cls:'is-grade-master',desc:'운영 권한을 보유한 보호 마스터입니다.'}
+ }
+ const ASSIGNABLE_GRADES=['guest','division','admin']
+ const DELEGATABLE_GRANTS=[
+  ['member:approve','가입 승인·반려','가입 신청을 검토하고 승인하거나 반려합니다.'],
+  ['member:manage_status','이용 정지·해제','승인된 회원의 이용을 정지하거나 정지를 해제합니다.'],
+  ['admin:view_audit','회원 변경 이력 조회','회원 상세 화면에서 승인·정지·등급 변경 이력을 확인합니다.']
+ ]
+ const GRANT_LABELS=Object.fromEntries(DELEGATABLE_GRANTS.map(([k,l])=>[k,l]))
  const REASON_TEXT={
   unverified:'분과 참여 여부를 확인하기 어렵습니다.',
   review:'분과 참여 여부를 다시 확인하는 동안 이용을 제한합니다.'
@@ -24,7 +37,8 @@ window.PX_MYPAGE=(()=>{
   reject:'신청 반려',
   suspend:'이용 정지',
   restore:'정지 해제',
-  cancel:'신청 취소'
+  cancel:'신청 취소',
+  grade:'등급 변경'
  }
  const DECISION_REASON={
   approve:'',
@@ -82,6 +96,10 @@ window.PX_MYPAGE=(()=>{
    detailMember:null,
    detailHistory:[],
    confirmAction:'',
+   gradeDraft:'',
+   grantsDraft:[],
+   gradeConfirm:false,
+   gradeError:'',
    submitting:false,
    feedback:null
   }
@@ -95,6 +113,70 @@ window.PX_MYPAGE=(()=>{
 
  function ensureAdminOwner(userId){
   if(admin.ownerId!==userId)admin=freshAdminState(userId)
+ }
+ function normalizeGrade(raw){
+  if(raw==='guest'||raw==='division'||raw==='admin'||raw==='master')return raw
+  return 'guest'
+ }
+ function gradeInfo(grade){
+  return GRADE_META[normalizeGrade(grade)]||GRADE_META.guest
+ }
+ function normalizeGrants(list){
+  if(!Array.isArray(list))return []
+  const allowed=new Set(DELEGATABLE_GRANTS.map(([k])=>k))
+  const seen=new Set()
+  const out=[]
+  for(const item of list){
+   if(typeof item==='string'&&allowed.has(item)&&!seen.has(item)){
+    seen.add(item)
+    out.push(item)
+   }
+  }
+  return out
+ }
+ function sameGrantSet(a,b){
+  const sa=normalizeGrants(a).sort()
+  const sb=normalizeGrants(b).sort()
+  if(sa.length!==sb.length)return false
+  for(let i=0;i<sa.length;i++)if(sa[i]!==sb[i])return false
+  return true
+ }
+ function grantLabelsText(grants){
+  const list=normalizeGrants(grants)
+  return list.map(k=>GRANT_LABELS[k]||k).join(', ')
+ }
+ function adminCaps(st){
+  const perms=Array.isArray(st?.permissions)?st.permissions:[]
+  const has=p=>perms.includes(p)
+  const isMaster=st?.grade==='master'
+  const canApprove=has('member:approve')
+  const canManageStatus=has('member:manage_status')
+  const canViewAudit=has('admin:view_audit')
+  const canManageRole=isMaster&&has('member:manage_role')
+  const viewerGrants=DELEGATABLE_GRANTS.map(([k])=>k).filter(k=>has(k))
+  return {isMaster,canApprove,canManageStatus,canViewAudit,canManageRole,viewerGrants}
+ }
+ function syncGradeDraftFromMember(member){
+  if(!member){
+   admin.gradeDraft=''
+   admin.grantsDraft=[]
+   admin.gradeConfirm=false
+   admin.gradeError=''
+   return
+  }
+  const g=normalizeGrade(member.grade)
+  admin.gradeDraft=g==='master'?'guest':g
+  admin.grantsDraft=g==='admin'?normalizeGrants(member.grants):[]
+  admin.gradeConfirm=false
+  admin.gradeError=''
+ }
+ function hasGradeChanges(member){
+  if(!member)return false
+  const curGrade=normalizeGrade(member.grade)
+  const nextGrade=normalizeGrade(admin.gradeDraft||curGrade)
+  if(curGrade!==nextGrade)return true
+  if(nextGrade==='admin')return !sameGrantSet(member.grants,admin.grantsDraft)
+  return false
  }
  function makeDecisionId(){
   if(typeof crypto?.randomUUID==='function')return crypto.randomUUID()
@@ -156,13 +238,15 @@ window.PX_MYPAGE=(()=>{
 
  /* ── 회원 기본 섹션 렌더링 ── */
  function accountCardHTML(st){
+  const gMeta=gradeInfo(st.grade)
+  const roleLabel=st.roleName||gMeta.label
   const banner=st.error?`<div class="px-mp-banner" role="alert"><span>${esc(st.error)}</span><button type="button" class="bare" data-mp-clear-error aria-label="안내 닫기">${icon('x',16)}</button></div>`:''
   return `${banner}<section class="px-mp-card">
    <div class="px-mp-card-head">
     <div class="px-mp-head-row">
      <h2>계정 연결됨</h2>
      <div class="px-mp-pills">
-      <span class="px-mp-role-pill">${icon('shield',14)}<span>${esc(st.roleName||'승인 회원')}</span></span>
+      <span class="px-mp-role-pill ${gMeta.cls}" data-user-grade="${esc(normalizeGrade(st.grade))}">${icon('shield',14)}<span>${esc(roleLabel)}</span></span>
       <span class="px-mp-sync-pill">${icon('check',14)}<span>${st.syncing?'동기화 중':esc(formatTime(st.lastSyncedAt))}</span></span>
      </div>
     </div>
@@ -183,6 +267,7 @@ window.PX_MYPAGE=(()=>{
 
  /* ── 관리자 페이지 렌더링 ── */
  function adminListBodyHTML(st){
+  const caps=adminCaps(st)
   const activeMeta=statusInfo(admin.status)
   const isPendingTab=admin.status==='pending'
   const dateHeader=isPendingTab?'신청 시각':'최근 처리 시각'
@@ -212,10 +297,17 @@ window.PX_MYPAGE=(()=>{
   }else{
    const rows=admin.members.map(m=>{
     const meta=statusInfo(m.status)
+    const gKey=normalizeGrade(m.grade)
+    const gMeta=gradeInfo(gKey)
+    const grants=normalizeGrants(m.grants)
+    const grantSummary=caps.isMaster&&gKey==='admin'&&grants.length
+     ?`<span class="px-adm-row-grants" data-admin-row-grants>${esc(grantLabelsText(grants))}</span>`
+     :''
     const dateVal=isPendingTab?m.appliedAt:(m.decidedAt||m.appliedAt)
-    const btnLabel=m.status==='pending'?'검토하기':'상세 보기'
-    return `<tr data-admin-row="${esc(m.id)}" data-admin-status="${esc(m.status)}">
-     <td data-label="이메일"><span class="px-adm-email">${esc(m.email)}</span></td>
+    const btnLabel=m.status==='pending'&&caps.canApprove?'검토하기':'상세 보기'
+    return `<tr data-admin-row="${esc(m.id)}" data-admin-status="${esc(m.status)}" data-admin-grade="${esc(gKey)}">
+     <td data-label="회원"><div class="px-adm-member-cell"><span class="px-adm-email">${esc(m.email)}</span>${m.nickname?`<span class="px-adm-nick" data-admin-row-nickname>${esc(m.nickname)}</span>`:''}</div></td>
+     <td data-label="등급"><div class="px-adm-grade-cell"><span class="px-adm-grade-badge ${gMeta.cls}" data-admin-row-grade="${esc(gKey)}">${esc(gMeta.label)}</span>${grantSummary}</div></td>
      <td data-label="${dateHeader}"><time class="px-adm-time" datetime="${esc(dateVal||'')}">${esc(formatIso(dateVal))}</time></td>
      <td data-label="상태"><span class="px-adm-badge ${meta.cls}">${esc(meta.label)}</span></td>
      <td data-label="작업" class="px-adm-cell-act"><button type="button" class="px-btn-secondary px-adm-open-btn" data-admin-open="${esc(m.id)}">${btnLabel}</button></td>
@@ -228,7 +320,8 @@ window.PX_MYPAGE=(()=>{
     <table class="px-adm-table" data-admin-table>
      <thead>
       <tr>
-       <th scope="col">이메일</th>
+       <th scope="col">회원</th>
+       <th scope="col">등급</th>
        <th scope="col">${dateHeader}</th>
        <th scope="col">상태</th>
        <th scope="col"><span class="sr-only">작업</span></th>
@@ -239,14 +332,24 @@ window.PX_MYPAGE=(()=>{
    </div>${moreBtn}`
   }
 
+  const headDesc=caps.isMaster
+   ?'전체 이메일 주소와 등급 설정은 상세 화면에서 확인합니다. 목록은 오래 기다린 순으로 20명씩 표시합니다.'
+   :(caps.canApprove
+    ?'전체 이메일 주소는 승인 대기 회원의 상세 화면에서만 확인합니다. 목록은 오래 기다린 순으로 20명씩 표시합니다.'
+    :'이메일 주소는 가려져 표시되며 배정된 관리 기능만 사용할 수 있습니다. 목록은 오래 기다린 순으로 20명씩 표시합니다.')
+  const viewerScopeHTML=!caps.isMaster&&caps.viewerGrants.length
+   ?`<div class="px-adm-viewer-scope" data-admin-viewer-grants><span class="px-adm-viewer-label">배정된 기능</span><div class="px-adm-grant-chips">${caps.viewerGrants.map(k=>`<span class="px-adm-grant-chip" data-admin-viewer-grant="${esc(k)}">${esc(GRANT_LABELS[k]||k)}</span>`).join('')}</div></div>`
+   :''
+
   return `<div class="px-adm-head">
    <div class="px-mp-head-row">
     <div>
      <h2>회원 승인 및 상태 관리</h2>
-     <p>전체 이메일 주소는 상세 화면에서만 확인합니다. 목록은 오래 기다린 순으로 20명씩 표시합니다.</p>
+     <p>${esc(headDesc)}</p>
     </div>
     <button type="button" class="px-btn-secondary" data-admin-refresh${admin.loadingList?' disabled':''}>${icon('refresh-cw',15)}새로고침</button>
    </div>
+   ${viewerScopeHTML}
    <div class="px-adm-filters" role="tablist" aria-label="회원 상태 필터">${tabs}</div>
    <div class="px-adm-meta-bar">
     <p class="px-adm-summary" role="status" data-admin-summary>${esc(activeMeta.label)} <b>${admin.loaded?admin.total.toLocaleString('ko-KR'):'-'}</b>명</p>
@@ -254,7 +357,93 @@ window.PX_MYPAGE=(()=>{
   </div>${content}`
  }
 
+ function adminGradeSectionHTML(m){
+  const curGrade=normalizeGrade(m.grade)
+  const curGrants=normalizeGrants(m.grants)
+  const draftGrade=ASSIGNABLE_GRADES.includes(admin.gradeDraft)?admin.gradeDraft:(curGrade==='master'?'guest':curGrade)
+  const draftGrants=normalizeGrants(admin.grantsDraft)
+  const missingGrants=draftGrade==='admin'&&draftGrants.length===0
+  const changed=hasGradeChanges(m)
+
+  if(admin.gradeConfirm){
+   const curMeta=gradeInfo(curGrade)
+   const nextMeta=gradeInfo(draftGrade)
+   const grantNote=draftGrade==='admin'
+    ?`<div class="px-adm-reason-box"><span>배정할 관리자 기능</span><b>${esc(grantLabelsText(draftGrants))}</b></div>`
+    :(curGrade==='admin'
+     ?`<div class="px-adm-reason-box"><span>관리자 기능 변경</span><b>배정된 관리자 기능이 모두 회수됩니다.</b></div>`
+     :'')
+   return `<section class="px-adm-confirm" aria-label="회원 등급 및 기능 설정" data-admin-grade-section data-admin-grade-confirm data-current-grade="${esc(curGrade)}" data-target-grade="${esc(draftGrade)}" data-member-version="${esc(String(m.version??''))}"${admin.submitting?' aria-busy="true"':''}>
+    <h3>회원 등급을 변경하시겠습니까?</h3>
+    <p class="px-adm-grade-diff"><b>${esc(curMeta.label)}</b> → <b>${esc(nextMeta.label)}</b> 등급으로 변경합니다.</p>
+    ${grantNote}
+    <div class="px-adm-relogin-notice" role="note" data-admin-grade-relogin-notice>
+     ${icon('info',16)}
+     <span>등급을 변경하면 보안상 대상 회원의 기존 로그인 세션이 즉시 종료됩니다. 대상 회원은 다시 로그인해야 새 등급과 기능으로 이용할 수 있습니다.</span>
+    </div>
+    <div class="px-mp-actions">
+     <button type="button" class="px-btn-primary" data-admin-grade-submit${admin.submitting?' disabled':''}>${admin.submitting?'변경 처리 중...':'등급 변경 확정'}</button>
+     <button type="button" class="px-btn-secondary" data-admin-grade-cancel${admin.submitting?' disabled':''}>취소</button>
+    </div>
+   </section>`
+  }
+
+  const gradeOptions=ASSIGNABLE_GRADES.map(key=>{
+   const info=GRADE_META[key]
+   const checked=draftGrade===key
+   return `<label class="px-adm-grade-option${checked?' is-selected':''}">
+    <input type="radio" name="adminGrade" value="${key}" data-admin-grade-radio="${key}"${checked?' checked':''}${admin.submitting?' disabled':''}>
+    <span class="px-adm-grade-option-body">
+     <span class="px-adm-grade-option-top"><b>${esc(info.label)}</b>${curGrade===key?'<em class="px-adm-current-tag">현재 등급</em>':''}</span>
+     <small>${esc(info.desc)}</small>
+    </span>
+   </label>`
+  }).join('')
+
+  const grantsBox=draftGrade==='admin'
+   ?`<fieldset class="px-adm-grants-box" data-admin-grants-group>
+     <legend>관리자에게 맡길 기능 (최소 1개 선택)</legend>
+     <div class="px-adm-grants-list">
+      ${DELEGATABLE_GRANTS.map(([key,label,desc])=>{
+       const checked=draftGrants.includes(key)
+       return `<label class="px-adm-grant-item${checked?' is-checked':''}">
+        <input type="checkbox" value="${esc(key)}" data-admin-grant-check="${esc(key)}"${checked?' checked':''}${admin.submitting?' disabled':''}>
+        <span class="px-adm-grant-item-body"><b>${esc(label)}</b><small>${esc(desc)}</small></span>
+       </label>`
+      }).join('')}
+     </div>
+     ${missingGrants?`<p class="px-adm-validation" role="alert" data-admin-grade-validation>관리자 등급을 지정하려면 맡길 기능을 1개 이상 선택해 주십시오.</p>`:''}
+    </fieldset>`
+   :''
+
+  const errMsg=admin.gradeError?`<p class="px-adm-validation" role="alert" data-admin-grade-validation>${esc(admin.gradeError)}</p>`:''
+  const canPrepare=!admin.submitting&&!missingGrants&&changed
+  const helperText=curGrade==='admin'&&curGrants.length
+   ?`현재 배정된 기능: ${grantLabelsText(curGrants)}`
+   :'등급을 변경하면 대상 회원의 기존 세션이 종료되어 다시 로그인해야 합니다.'
+
+  return `<section class="px-adm-grade-section" aria-label="회원 등급 및 기능 설정" data-admin-grade-section data-current-grade="${esc(curGrade)}" data-member-version="${esc(String(m.version??''))}"${admin.submitting?' aria-busy="true"':''}>
+   <div class="px-adm-grade-head">
+    <h3>회원 등급 및 관리자 기능 설정</h3>
+    <p>${esc(helperText)}</p>
+   </div>
+   <fieldset class="px-adm-grade-fieldset">
+    <legend class="sr-only">회원 등급 선택</legend>
+    <div class="px-adm-grade-options">${gradeOptions}</div>
+   </fieldset>
+   ${grantsBox}
+   ${errMsg}
+   <div class="px-adm-grade-foot">
+    <p class="px-adm-guide-note" data-admin-grade-relogin-notice>등급 변경 시 대상 회원의 로그인 세션이 즉시 종료되며 재로그인이 필요합니다.</p>
+    <div class="px-mp-actions">
+     <button type="button" class="px-btn-primary" data-admin-grade-prepare${canPrepare?'':' disabled'}>${icon('shield',16)}<span>${admin.submitting?'처리 중...':'등급 변경 검토'}</span></button>
+    </div>
+   </div>
+  </section>`
+ }
+
  function adminDetailBodyHTML(st){
+  const caps=adminCaps(st)
   const m=admin.detailMember
   const backRow=`<div class="px-adm-detail-top">
    <button type="button" class="px-btn-secondary" data-admin-back>${icon('arrow-left',15)}목록으로 돌아가기</button>
@@ -272,13 +461,17 @@ window.PX_MYPAGE=(()=>{
   if(!m)return backRow
 
   const meta=statusInfo(m.status)
-  const hasNextPending=st.pendingCount>0||admin.members.some(x=>x.status==='pending'&&x.id!==m.id)
+  const gKey=normalizeGrade(m.grade)
+  const gMeta=gradeInfo(gKey)
+  const memberGrants=normalizeGrants(m.grants)
+  const emailRevealed=caps.isMaster||(m.status==='pending'&&caps.canApprove)
+  const hasNextPending=caps.canApprove&&(st.pendingCount>0||admin.members.some(x=>x.status==='pending'&&x.id!==m.id))
   let feedbackHTML=''
   if(admin.feedback){
    const fb=admin.feedback
    const role=fb.kind==='success'?'status':'alert'
-   const timePart=fb.decidedAt?`<span class="px-adm-feedback-meta">처리 시각 ${esc(formatIso(fb.decidedAt))} · 현재 상태 ${esc(meta.label)}</span>`:`<span class="px-adm-feedback-meta">현재 상태 ${esc(meta.label)}</span>`
-   const nextBtn=fb.kind==='success'&&hasNextPending
+   const timePart=fb.decidedAt?`<span class="px-adm-feedback-meta">처리 시각 ${esc(formatIso(fb.decidedAt))} · 현재 등급 ${esc(gMeta.label)} · 현재 상태 ${esc(meta.label)}</span>`:`<span class="px-adm-feedback-meta">현재 등급 ${esc(gMeta.label)} · 현재 상태 ${esc(meta.label)}</span>`
+   const nextBtn=fb.kind==='success'&&fb.showNextPending!==false&&hasNextPending
     ?`<div class="px-adm-feedback-actions"><button type="button" class="px-btn-secondary" data-admin-next-pending>다음 대기자로 이동${icon('arrow-right',15)}</button></div>`
     :''
    feedbackHTML=`<div class="px-adm-feedback is-${esc(fb.kind)}" role="${role}" tabindex="-1" data-admin-feedback data-admin-feedback-kind="${esc(fb.kind)}">
@@ -291,11 +484,18 @@ window.PX_MYPAGE=(()=>{
    </div>`
   }
 
+  const canEditGrade=caps.canManageRole&&m.status==='approved'&&m.id!==st.id&&gKey!=='master'
+  const gradeSectionHTML=canEditGrade?adminGradeSectionHTML(m):''
+
   let actionsHTML=''
   const confirmSpec=admin.confirmAction?CONFIRM_COPY[admin.confirmAction]:null
-  if(confirmSpec){
+  const canRunConfirm=confirmSpec&&(
+   (admin.confirmAction==='reject'&&caps.canApprove)||
+   ((admin.confirmAction==='suspend'||admin.confirmAction==='restore')&&caps.canManageStatus)
+  )
+  if(canRunConfirm){
    const reasonText=confirmSpec.reasonKey?reasonLabel(confirmSpec.reasonKey):''
-   actionsHTML=`<div class="px-adm-confirm" data-admin-confirm-box="${esc(admin.confirmAction)}">
+   actionsHTML=`<div class="px-adm-confirm" data-admin-confirm-box="${esc(admin.confirmAction)}"${admin.submitting?' aria-busy="true"':''}>
     <h3>${esc(confirmSpec.title)}</h3>
     <p>${esc(confirmSpec.desc)}</p>
     ${reasonText?`<div class="px-adm-reason-box"><span>공개 사유</span><b>${esc(reasonText)}</b></div>`:''}
@@ -305,62 +505,101 @@ window.PX_MYPAGE=(()=>{
     </div>
    </div>`
   }else if(m.status==='pending'){
-   actionsHTML=`<div class="px-adm-actions-box" data-admin-actions>
-    <p class="px-adm-guide-note">계정과 신청 시각을 확인하고 분과 참여 대상과 대조해 주십시오. 확인이 어려우면 대기에 두십시오.</p>
-    <div class="px-mp-actions">
-     <button type="button" class="px-btn-primary" data-admin-action="approve"${admin.submitting?' disabled':''}>${icon('user-check',16)}<span>${admin.submitting?'처리 중...':'가입 승인'}</span></button>
-     <button type="button" class="px-btn-secondary" data-admin-prepare="reject"${admin.submitting?' disabled':''}>${icon('user-x',16)}<span>반려 검토</span></button>
-    </div>
-   </div>`
+   actionsHTML=caps.canApprove
+    ?`<div class="px-adm-actions-box" data-admin-actions>
+     <p class="px-adm-guide-note">계정과 신청 시각을 확인하고 분과 참여 대상과 대조해 주십시오. 확인이 어려우면 대기에 두십시오.</p>
+     <div class="px-mp-actions">
+      <button type="button" class="px-btn-primary" data-admin-action="approve"${admin.submitting?' disabled':''}>${icon('user-check',16)}<span>${admin.submitting?'처리 중...':'가입 승인'}</span></button>
+      <button type="button" class="px-btn-secondary" data-admin-prepare="reject"${admin.submitting?' disabled':''}>${icon('user-x',16)}<span>반려 검토</span></button>
+     </div>
+    </div>`
+    :`<div class="px-adm-actions-box"><p class="px-adm-guide-note" data-admin-no-action>가입 승인·반려 기능이 배정되지 않아 신청 정보만 조회할 수 있습니다.</p></div>`
   }else if(m.status==='approved'){
-   actionsHTML=`<div class="px-adm-actions-box" data-admin-actions>
-    <p class="px-adm-guide-note">잘못된 승인이거나 분과 참여 재확인이 필요하면 사유를 확인한 뒤 이용을 정지할 수 있습니다.</p>
-    <div class="px-mp-actions">
-     <button type="button" class="px-btn-danger" data-admin-prepare="suspend"${admin.submitting?' disabled':''}>${icon('ban',16)}<span>이용 정지 검토</span></button>
-    </div>
-   </div>`
+   actionsHTML=caps.canManageStatus
+    ?`<div class="px-adm-actions-box" data-admin-actions>
+     <p class="px-adm-guide-note">잘못된 승인이거나 분과 참여 재확인이 필요하면 사유를 확인한 뒤 이용을 정지할 수 있습니다.</p>
+     <div class="px-mp-actions">
+      <button type="button" class="px-btn-danger" data-admin-prepare="suspend"${admin.submitting?' disabled':''}>${icon('ban',16)}<span>이용 정지 검토</span></button>
+     </div>
+    </div>`
+    :(!canEditGrade?`<div class="px-adm-actions-box"><p class="px-adm-guide-note" data-admin-no-action>이용 정지 기능이 배정되지 않아 회원 정보만 조회할 수 있습니다.</p></div>`:'')
   }else if(m.status==='suspended'){
-   actionsHTML=`<div class="px-adm-actions-box" data-admin-actions>
-    <p class="px-adm-guide-note">분과 참여를 다시 확인했다면 이용 정지를 해제할 수 있습니다. 해제 후 기존 설정을 유지합니다.</p>
-    <div class="px-mp-actions">
-     <button type="button" class="px-btn-primary" data-admin-prepare="restore"${admin.submitting?' disabled':''}>${icon('rotate-ccw',16)}<span>정지 해제 검토</span></button>
-    </div>
-   </div>`
+   actionsHTML=caps.canManageStatus
+    ?`<div class="px-adm-actions-box" data-admin-actions>
+     <p class="px-adm-guide-note">분과 참여를 다시 확인했다면 이용 정지를 해제할 수 있습니다. 해제 후 기존 설정을 유지합니다.</p>
+     <div class="px-mp-actions">
+      <button type="button" class="px-btn-primary" data-admin-prepare="restore"${admin.submitting?' disabled':''}>${icon('rotate-ccw',16)}<span>정지 해제 검토</span></button>
+     </div>
+    </div>`
+    :`<div class="px-adm-actions-box"><p class="px-adm-guide-note" data-admin-no-action>정지 해제 기능이 배정되지 않아 회원 정보만 조회할 수 있습니다.</p></div>`
   }
 
-  const historyItems=admin.detailHistory.length
-   ?admin.detailHistory.map(h=>{
-    const actText=ACTION_LABEL[h.action]||h.action||'처리'
-    const rText=reasonLabel(h.reason)
-    return `<li class="px-adm-history-item" data-admin-history-item>
-     <div class="px-adm-history-row">
-      <b>${esc(actText)}</b>
-      <time class="px-adm-time" datetime="${esc(h.at||'')}">${esc(formatIso(h.at))}</time>
-     </div>
-     ${rText?`<p class="px-adm-history-reason">${esc(rText)}</p>`:''}
-    </li>`
-   }).join('')
-   :`<li class="px-adm-history-empty">기록된 처리 이력이 없습니다.</li>`
+  let historySectionHTML=''
+  if(caps.canViewAudit){
+   const historyItems=admin.detailHistory.length
+    ?admin.detailHistory.map(h=>{
+     const actText=ACTION_LABEL[h.action]||h.action||'처리'
+     const rText=reasonLabel(h.reason)
+     let gradeLine=''
+     let grantsLine=''
+     if(h.action==='grade'){
+      const prevG=h.previousGrade?gradeInfo(h.previousGrade).label:''
+      const nextG=h.grade?gradeInfo(h.grade).label:''
+      if(prevG&&nextG)gradeLine=`<p class="px-adm-history-grade" data-admin-history-grade>${esc(prevG)} → ${esc(nextG)}</p>`
+      else if(nextG)gradeLine=`<p class="px-adm-history-grade" data-admin-history-grade>${esc(nextG)}</p>`
+      const hGrants=normalizeGrants(h.grants)
+      if(h.grade==='admin'&&hGrants.length){
+       grantsLine=`<p class="px-adm-history-grants" data-admin-history-grants>배정 기능: ${esc(grantLabelsText(hGrants))}</p>`
+      }else if(h.previousGrade==='admin'&&h.grade&&h.grade!=='admin'){
+       grantsLine=`<p class="px-adm-history-grants" data-admin-history-grants>관리자 기능 회수</p>`
+      }
+     }
+     return `<li class="px-adm-history-item" data-admin-history-item data-admin-history-action="${esc(h.action||'')}">
+      <div class="px-adm-history-row">
+       <b>${esc(actText)}</b>
+       <time class="px-adm-time" datetime="${esc(h.at||'')}">${esc(formatIso(h.at))}</time>
+      </div>
+      ${gradeLine}
+      ${grantsLine}
+      ${rText?`<p class="px-adm-history-reason">${esc(rText)}</p>`:''}
+     </li>`
+    }).join('')
+    :`<li class="px-adm-history-empty">기록된 처리 이력이 없습니다.</li>`
+
+   historySectionHTML=`<section class="px-adm-history" aria-label="처리 이력" data-admin-history>
+    <h3>처리 이력</h3>
+    <ul class="px-adm-history-list">${historyItems}</ul>
+   </section>`
+  }
 
   const headingText=m.status==='pending'?'가입 신청 검토':'회원 상세 정보'
+  const emailLabel=emailRevealed?'전체 이메일':'이메일'
+  const detailGrantsHTML=caps.isMaster&&gKey==='admin'&&memberGrants.length
+   ?`<div><dt>배정 기능</dt><dd data-admin-detail-grants><div class="px-adm-grant-chips">${memberGrants.map(k=>`<span class="px-adm-grant-chip">${esc(GRANT_LABELS[k]||k)}</span>`).join('')}</div></dd></div>`
+   :''
+
   return `${backRow}
   <div class="px-adm-detail" data-admin-detail="${esc(m.id)}">
    <div class="px-adm-detail-head">
     <h2 class="px-adm-detail-title" tabindex="-1" data-admin-detail-heading>${headingText}</h2>
-    <span class="px-adm-badge ${meta.cls}" data-admin-detail-status="${esc(m.status)}">${esc(meta.label)}</span>
+    <div class="px-adm-detail-badges">
+     <span class="px-adm-grade-badge ${gMeta.cls}">${esc(gMeta.label)}</span>
+     <span class="px-adm-badge ${meta.cls}" data-admin-detail-status="${esc(m.status)}">${esc(meta.label)}</span>
+    </div>
    </div>
    ${feedbackHTML}
    <dl class="px-adm-dl">
-    <div><dt>전체 이메일</dt><dd data-admin-detail-email>${esc(m.email)}</dd></div>
+    <div><dt>${emailLabel}</dt><dd><span class="px-adm-detail-email" data-admin-detail-email${emailRevealed?'':' data-admin-email-masked="true"'}>${esc(m.email)}</span>${emailRevealed?'':'<small class="px-adm-email-mask-note">승인 대기 검토 외 이메일은 가려집니다.</small>'}</dd></div>
+    ${m.nickname?`<div><dt>닉네임</dt><dd data-admin-detail-nickname>${esc(m.nickname)}</dd></div>`:''}
+    <div><dt>현재 등급</dt><dd><span class="px-adm-grade-badge ${gMeta.cls}" data-admin-detail-grade="${esc(gKey)}">${esc(gMeta.label)}</span></dd></div>
+    ${detailGrantsHTML}
     <div><dt>신청 시각</dt><dd><time class="px-adm-time" datetime="${esc(m.appliedAt||'')}">${esc(formatIso(m.appliedAt))}</time></dd></div>
     ${m.decidedAt?`<div><dt>최근 처리 시각</dt><dd><time class="px-adm-time" datetime="${esc(m.decidedAt)}">${esc(formatIso(m.decidedAt))}</time></dd></div>`:''}
     ${m.reason?`<div><dt>사유</dt><dd data-admin-detail-reason>${esc(reasonLabel(m.reason))}</dd></div>`:''}
    </dl>
+   ${gradeSectionHTML}
    ${actionsHTML}
-   <section class="px-adm-history" aria-label="처리 이력" data-admin-history>
-    <h3>처리 이력</h3>
-    <ul class="px-adm-history-list">${historyItems}</ul>
-   </section>
+   ${historySectionHTML}
   </div>`
  }
 
@@ -381,11 +620,14 @@ window.PX_MYPAGE=(()=>{
      admin.detailMember=null
      admin.detailHistory=[]
      admin.confirmAction=''
+     syncGradeDraftFromMember(null)
      admin.feedback=null
     }
    }else{
     admin.view='list'
     admin.confirmAction=''
+    admin.gradeConfirm=false
+    admin.gradeError=''
     admin.feedback=null
    }
   }
@@ -588,6 +830,8 @@ window.PX_MYPAGE=(()=>{
    if(!keepFeedback){
     admin.feedback=null
     admin.confirmAction=''
+    admin.gradeConfirm=false
+    admin.gradeError=''
    }
    if(admin.view==='detail')paintAdmin()
    try{
@@ -610,8 +854,10 @@ window.PX_MYPAGE=(()=>{
     if(!r.ok)throw Error(pxAccount.apiErrorMessage(data,'회원 상세 정보를 불러오지 못했습니다.'))
     admin.detailMember=data.member||null
     admin.detailHistory=Array.isArray(data.history)?data.history:[]
+    syncGradeDraftFromMember(admin.detailMember)
     if(admin.detailMember){
-     admin.members=admin.members.map(row=>row.id===admin.detailMember.id?{...row,status:admin.detailMember.status,version:admin.detailMember.version,decidedAt:admin.detailMember.decidedAt}:row)
+     const dm=admin.detailMember
+     admin.members=admin.members.map(row=>row.id===dm.id?{...row,status:dm.status,version:dm.version,decidedAt:dm.decidedAt,grade:dm.grade,grants:dm.grants,nickname:dm.nickname}:row)
     }
     return data
    }catch(err){
@@ -652,6 +898,7 @@ window.PX_MYPAGE=(()=>{
    admin.detailMember=null
    admin.detailHistory=[]
    admin.confirmAction=''
+   syncGradeDraftFromMember(null)
    admin.feedback=null
    paintAdmin()
    void loadAdminDetail(memberId,{focusHeading:true})
@@ -662,6 +909,8 @@ window.PX_MYPAGE=(()=>{
    const restoreY=admin.scrollY
    admin.view='list'
    admin.confirmAction=''
+   admin.gradeConfirm=false
+   admin.gradeError=''
    admin.feedback=null
    if(/^#mypage\/admin\/.+/.test(location.hash)&&typeof saveVisit==='function'){
     saveVisit(history.state,guideHref('mypage/admin'))
@@ -678,11 +927,15 @@ window.PX_MYPAGE=(()=>{
 
   async function submitDecision(action){
    if(admin.submitting||!admin.detailMember)return
+   const caps=adminCaps(pxAccount.get())
+   if((action==='approve'||action==='reject')&&!caps.canApprove)return
+   if((action==='suspend'||action==='restore')&&!caps.canManageStatus)return
    const member=admin.detailMember
    const reason=DECISION_REASON[action]??''
    const decisionId=makeDecisionId()
    const epoch=pxAccount.epoch()
    admin.submitting=true
+   admin.gradeConfirm=false
    admin.feedback=null
    paintAdmin()
    try{
@@ -740,7 +993,8 @@ window.PX_MYPAGE=(()=>{
      kind:'success',
      title:SUCCESS_TITLE[action]||'처리했습니다.',
      message:'',
-     decidedAt:data.member?.decidedAt||admin.detailMember?.decidedAt||''
+     decidedAt:data.member?.decidedAt||admin.detailMember?.decidedAt||'',
+     showNextPending:true
     }
     paintAdmin('[data-admin-feedback]')
    }catch(err){
@@ -750,6 +1004,103 @@ window.PX_MYPAGE=(()=>{
      kind:'error',
      title:'처리를 완료하지 못했습니다.',
      message:err?.message||'네트워크 연결을 확인한 뒤 다시 시도해 주십시오.'
+    }
+    paintAdmin('[data-admin-feedback]')
+   }
+  }
+
+  async function submitGradeChange(){
+   if(admin.submitting||!admin.detailMember)return
+   const st=pxAccount.get()
+   const caps=adminCaps(st)
+   const member=admin.detailMember
+   if(!caps.canManageRole||member.status!=='approved'||member.id===st.id||normalizeGrade(member.grade)==='master')return
+   const targetGrade=ASSIGNABLE_GRADES.includes(admin.gradeDraft)?admin.gradeDraft:''
+   if(!targetGrade)return
+   const targetGrants=targetGrade==='admin'?normalizeGrants(admin.grantsDraft).sort():[]
+   if(targetGrade==='admin'&&targetGrants.length===0){
+    admin.gradeConfirm=false
+    admin.gradeError='관리자 등급을 지정하려면 맡길 기능을 1개 이상 선택해 주십시오.'
+    paintAdmin('[data-admin-grade-validation]')
+    return
+   }
+   const decisionId=makeDecisionId()
+   const epoch=pxAccount.epoch()
+   admin.submitting=true
+   admin.gradeError=''
+   admin.feedback=null
+   paintAdmin()
+   try{
+    const r=await fetch('/api/admin/members/'+encodeURIComponent(member.id)+'/grade',{
+     method:'POST',
+     credentials:'same-origin',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({grade:targetGrade,grants:targetGrants,version:member.version,decisionId}),
+     signal:AbortSignal.timeout(10000)
+    })
+    if(disposed||epoch!==pxAccount.epoch())return
+    const data=await r.json().catch(()=>({}))
+    if(r.status===401){
+     void pxAccount.verifySessionOrRedirect()
+     return
+    }
+    if(r.status===409){
+     const srvMsg=pxAccount.apiErrorMessage(data,'')
+     admin.gradeConfirm=false
+     admin.submitting=false
+     await loadAdminDetail(member.id,{keepFeedback:true})
+     if(disposed||epoch!==pxAccount.epoch())return
+     void loadAdminList({status:admin.status,silent:true})
+     admin.feedback={
+      kind:'conflict',
+      title:'다른 운영자가 이미 변경했습니다.',
+      message:srvMsg&&srvMsg!=='다른 운영자가 이미 변경했습니다.'?srvMsg:'최신 회원 등급과 버전을 다시 불러왔습니다.',
+      decidedAt:admin.detailMember?.decidedAt||'',
+      showNextPending:false
+     }
+     paintAdmin('[data-admin-feedback]')
+     return
+    }
+    if(!r.ok){
+     admin.submitting=false
+     admin.feedback={
+      kind:'error',
+      title:'등급을 변경하지 못했습니다.',
+      message:pxAccount.apiErrorMessage(data,'요청을 처리하지 못했습니다.'),
+      showNextPending:false
+     }
+     paintAdmin('[data-admin-feedback]')
+     if(r.status===403)void pxAccount.verifySessionOrRedirect()
+     return
+    }
+    if(data.member){
+     admin.detailMember=data.member
+     syncGradeDraftFromMember(data.member)
+    }
+    admin.gradeConfirm=false
+    admin.submitting=false
+    await Promise.all([
+     loadAdminDetail(member.id,{keepFeedback:true}),
+     loadAdminList({status:admin.status,silent:true})
+    ])
+    if(disposed||epoch!==pxAccount.epoch())return
+    const nextMeta=gradeInfo(data.member?.grade||admin.detailMember?.grade||targetGrade)
+    admin.feedback={
+     kind:'success',
+     title:data.duplicate?'이미 같은 등급으로 반영되었습니다.':`${nextMeta.label} 등급으로 변경했습니다.`,
+     message:'대상 회원의 기존 로그인 세션이 종료되었습니다. 다시 로그인하면 새 등급과 권한이 적용됩니다.',
+     decidedAt:data.member?.decidedAt||admin.detailMember?.decidedAt||'',
+     showNextPending:false
+    }
+    paintAdmin('[data-admin-feedback]')
+   }catch(err){
+    if(disposed||epoch!==pxAccount.epoch())return
+    admin.submitting=false
+    admin.feedback={
+     kind:'error',
+     title:'등급을 변경하지 못했습니다.',
+     message:err?.message||'네트워크 연결을 확인한 뒤 다시 시도해 주십시오.',
+     showNextPending:false
     }
     paintAdmin('[data-admin-feedback]')
    }
@@ -792,6 +1143,11 @@ window.PX_MYPAGE=(()=>{
    if(typeof modal!=='undefined'&&modal?.open)return
    if(pxAccount.isOpen()||window.PXGuideChat?.isOpen?.())return
    e.preventDefault()
+   if(admin.gradeConfirm){
+    admin.gradeConfirm=false
+    paintAdmin('[data-admin-grade-prepare]')
+    return
+   }
    if(admin.confirmAction){
     const prev=admin.confirmAction
     admin.confirmAction=''
@@ -802,6 +1158,33 @@ window.PX_MYPAGE=(()=>{
   }
 
   const onChange=async e=>{
+   const gradeRadio=e.target.closest('[data-admin-grade-radio]')
+   if(gradeRadio){
+    if(admin.submitting)return
+    const next=gradeRadio.dataset.adminGradeRadio
+    if(ASSIGNABLE_GRADES.includes(next)){
+     admin.gradeDraft=next
+     admin.gradeConfirm=false
+     admin.gradeError=''
+     paintAdmin(`[data-admin-grade-radio="${next}"]`)
+    }
+    return
+   }
+   const grantCheck=e.target.closest('[data-admin-grant-check]')
+   if(grantCheck){
+    if(admin.submitting)return
+    const key=grantCheck.dataset.adminGrantCheck
+    if(Object.hasOwn(GRANT_LABELS,key)){
+     const next=new Set(normalizeGrants(admin.grantsDraft))
+     if(grantCheck.checked)next.add(key)
+     else next.delete(key)
+     admin.grantsDraft=DELEGATABLE_GRANTS.map(([k])=>k).filter(k=>next.has(k))
+     admin.gradeConfirm=false
+     admin.gradeError=''
+     paintAdmin(`[data-admin-grant-check="${key}"]`)
+    }
+    return
+   }
    const input=e.target.closest('[data-avatar-file]')
    if(!input||!input.files?.[0])return
    const file=input.files[0]
@@ -859,7 +1242,10 @@ window.PX_MYPAGE=(()=>{
    const prepBtn=e.target.closest('[data-admin-prepare]')
    if(prepBtn){
     const act=prepBtn.dataset.adminPrepare
-    if(CONFIRM_COPY[act]){
+    const caps=adminCaps(pxAccount.get())
+    const allowed=(act==='reject'&&caps.canApprove)||((act==='suspend'||act==='restore')&&caps.canManageStatus)
+    if(CONFIRM_COPY[act]&&allowed){
+     admin.gradeConfirm=false
      admin.confirmAction=act
      admin.feedback=null
      paintAdmin(`[data-admin-action="${act}"]`)
@@ -870,6 +1256,33 @@ window.PX_MYPAGE=(()=>{
     const prev=admin.confirmAction
     admin.confirmAction=''
     paintAdmin(prev?`[data-admin-prepare="${prev}"]`:'[data-admin-detail-heading]')
+    return
+   }
+   if(e.target.closest('[data-admin-grade-prepare]')){
+    if(admin.submitting||!admin.detailMember)return
+    const caps=adminCaps(pxAccount.get())
+    if(!caps.canManageRole||admin.detailMember.status!=='approved')return
+    const draftGrade=ASSIGNABLE_GRADES.includes(admin.gradeDraft)?admin.gradeDraft:normalizeGrade(admin.detailMember.grade)
+    if(draftGrade==='admin'&&normalizeGrants(admin.grantsDraft).length===0){
+     admin.gradeError='관리자 등급을 지정하려면 맡길 기능을 1개 이상 선택해 주십시오.'
+     paintAdmin('[data-admin-grade-validation]')
+     return
+    }
+    if(!hasGradeChanges(admin.detailMember))return
+    admin.confirmAction=''
+    admin.gradeError=''
+    admin.gradeConfirm=true
+    admin.feedback=null
+    paintAdmin('[data-admin-grade-submit]')
+    return
+   }
+   if(e.target.closest('[data-admin-grade-cancel]')){
+    admin.gradeConfirm=false
+    paintAdmin('[data-admin-grade-prepare]')
+    return
+   }
+   if(e.target.closest('[data-admin-grade-submit]')){
+    void submitGradeChange()
     return
    }
    const actBtn=e.target.closest('[data-admin-action]')

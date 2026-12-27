@@ -38,6 +38,8 @@ const TEST_MEMBER_AUTH = {
     name: '교사',
     nickname: '교사',
     roleId: 'member',
+    grade: 'guest',
+    roleName: '게스트',
     permissions: []
   },
   state: {
@@ -768,7 +770,8 @@ const runGuideAccessAndCore = async () => {
     await p3.click('#userMenuPopover a[href="/guide/#mypage"]')
     await p3.waitForFunction(() => pathNow === 'mypage' && Boolean(window.PX_MYPAGE))
     assert.equal(await p3.locator('[data-mp-auth-form],[data-mp-auth-tab]').count(), 0, '폐지된 이메일 로그인/가입 폼이 남아 있습니다.')
-    assert.match(await p3.locator('.px-mp-role-pill').innerText(), /승인 회원/)
+    assert.match(await p3.locator('.px-mp-role-pill').innerText(), /게스트/)
+    assert.equal(await p3.locator('.px-mp-role-pill').getAttribute('data-user-grade'), 'guest', '게스트 등급 속성 누락')
     assert((await p3.locator('main').innerText()).includes('test@example.invalid'), '마이페이지 이메일 표시 누락')
     await p3.fill('[data-mp-profile-form] input[name="name"]', '이교사')
     await p3.fill('[data-mp-profile-form] input[name="nickname"]', '이교사')
@@ -821,7 +824,7 @@ const runGuideAccessAndCore = async () => {
     assert.equal(termsRes.status(), 200, 'terms.html HTTP 200 실패')
     await p3.close()
 
-    // 4. 운영자(canAdmin: true) 마이페이지 관리자 화면(목록 마스킹·상세 전체 이메일·승인·409 충돌·로그아웃 실패 잠금) 검증
+    // 4. 마스터(canAdmin: true) 마이페이지 관리자 화면(목록 마스킹·상세 전체 이메일·승인·409 충돌·등급/기능 배정·이력·320px·로그아웃 실패 잠금) 검증
     const pAdmin = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', reducedMotion: 'reduce' })
     const adminOpts = { failLogoutOnce: true }
     await mockAuth(pAdmin, {
@@ -833,21 +836,32 @@ const runGuideAccessAndCore = async () => {
         name: '운영자',
         nickname: '운영자',
         roleId: 'super_admin',
-        roleName: '최고 관리자',
+        grade: 'master',
+        roleName: '마스터',
         roleRank: 100,
-        permissions: ['member:read_list', 'member:approve', 'member:manage_status']
+        permissions: ['member:read_list', 'member:approve', 'member:manage_status', 'member:manage_role', 'admin:view_audit']
       }
     }, adminOpts)
     const applicantRows = new Map([
-      ['app-1', { id: 'app-1', email: 'applicant1@example.org', status: 'pending', version: 1, appliedAt: '2026-12-27T01:00:00Z', decidedAt: null, reason: '' }],
-      ['app-2', { id: 'app-2', email: 'applicant2@example.org', status: 'pending', version: 1, appliedAt: '2026-12-27T02:00:00Z', decidedAt: null, reason: '' }]
+      ['app-1', { id: 'app-1', email: 'applicant1@example.org', nickname: '교사_app1', status: 'pending', grade: 'guest', grants: [], version: 1, appliedAt: '2026-12-27T01:00:00Z', decidedAt: null, reason: '' }],
+      ['app-2', { id: 'app-2', email: 'applicant2@example.org', nickname: '교사_app2', status: 'pending', grade: 'guest', grants: [], version: 1, appliedAt: '2026-12-27T02:00:00Z', decidedAt: null, reason: '' }],
+      ['app-3', { id: 'app-3', email: 'member3@example.org', nickname: '교사_app3', status: 'approved', grade: 'guest', grants: [], version: 2, appliedAt: '2026-12-27T00:30:00Z', decidedAt: '2026-12-27T00:45:00Z', reason: '' }]
+    ])
+    const historyMap = new Map([
+      ['app-1', []],
+      ['app-2', []],
+      ['app-3', [{ action: 'approve', at: '2026-12-27T00:45:00Z', reason: '', previousGrade: null, grade: null, grants: [] }]]
     ])
     const decisionLog = []
+    const gradeLog = []
+    let releaseFirstGrade = null
+    let firstGradeStarted = null
+    const firstGradeGate = new Promise(resolve => { firstGradeStarted = resolve })
     await pAdmin.route('**/api/admin/members**', async route => {
       const req = route.request(), u = new URL(req.url())
-      const m = u.pathname.match(/^\/api\/admin\/members(?:\/([^/]+)(\/decision)?)?$/)
+      const m = u.pathname.match(/^\/api\/admin\/members(?:\/([^/]+)(\/decision|\/grade)?)?$/)
       if (!m) return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'not found' } } })
-      const [, id, decisionSeg] = m
+      const [, id, subSeg] = m
       if (!id && req.method() === 'GET') {
         const status = u.searchParams.get('status') || 'pending'
         const list = [...applicantRows.values()].filter(r => r.status === status)
@@ -859,21 +873,56 @@ const runGuideAccessAndCore = async () => {
           }
         })
       }
-      if (id && !decisionSeg && req.method() === 'GET') {
+      if (id && !subSeg && req.method() === 'GET') {
         const row = applicantRows.get(id)
         if (!row) return route.fulfill({ status: 404, json: { error: { code: 'missing', message: '신청을 찾을 수 없습니다.' } } })
-        return route.fulfill({ json: { member: row, history: [] } })
+        return route.fulfill({ json: { member: { ...row }, history: [...(historyMap.get(id) || [])] } })
       }
-      if (id && decisionSeg && req.method() === 'POST') {
+      if (id && subSeg === '/decision' && req.method() === 'POST') {
         const body = req.postDataJSON() || {}
         decisionLog.push({ id, ...body })
         const row = applicantRows.get(id)
         if (id === 'app-2') {
           row.status = 'rejected'; row.version = 2; row.decidedAt = '2026-12-27T03:00:00Z'; row.reason = 'unverified'
+          historyMap.get(id).unshift({ action: 'reject', at: row.decidedAt, reason: 'unverified', previousGrade: null, grade: null, grants: [] })
           return route.fulfill({ status: 409, json: { error: { code: 'changed', message: '다른 운영자가 이미 처리했습니다.' } } })
         }
         row.status = 'approved'; row.version = 2; row.decidedAt = '2026-12-27T03:00:00Z'
-        return route.fulfill({ json: { member: row, duplicate: false } })
+        historyMap.get(id).unshift({ action: 'approve', at: row.decidedAt, reason: '', previousGrade: null, grade: null, grants: [] })
+        return route.fulfill({ json: { member: { ...row }, duplicate: false } })
+      }
+      if (id && subSeg === '/grade' && req.method() === 'POST') {
+        const body = req.postDataJSON() || {}
+        gradeLog.push({ id, ...body })
+        if (id === 'app-1' && body.grade === 'division' && gradeLog.length === 1) {
+          firstGradeStarted()
+          await new Promise(resolve => { releaseFirstGrade = resolve })
+        }
+        const row = applicantRows.get(id)
+        if (!row) return route.fulfill({ status: 404, json: { error: { code: 'missing', message: '회원을 찾을 수 없습니다.' } } })
+        if (id === 'app-3' && body.version === 2) {
+          const prev = row.grade
+          row.grade = 'division'; row.grants = []; row.version = 3
+          historyMap.get(id).unshift({ action: 'grade', at: '2026-12-27T03:30:00Z', reason: '', previousGrade: prev, grade: 'division', grants: [] })
+          return route.fulfill({ status: 409, json: { error: { code: 'changed', message: '이미 처리되었거나 상태가 변경되었습니다.' } } })
+        }
+        if (body.version !== row.version) {
+          return route.fulfill({ status: 409, json: { error: { code: 'changed', message: '버전이 일치하지 않습니다.' } } })
+        }
+        const prev = row.grade
+        const nextGrants = body.grade === 'admin' ? [...(body.grants || [])].sort() : []
+        row.grade = body.grade
+        row.grants = nextGrants
+        row.version += 1
+        historyMap.get(id).unshift({
+          action: 'grade',
+          at: '2026-12-27T04:00:00Z',
+          reason: '',
+          previousGrade: prev,
+          grade: row.grade,
+          grants: nextGrants
+        })
+        return route.fulfill({ json: { member: { ...row }, duplicate: false } })
       }
       return route.fulfill({ status: 405, json: { error: { code: 'method', message: 'method not allowed' } } })
     })
@@ -887,9 +936,13 @@ const runGuideAccessAndCore = async () => {
     await pAdmin.waitForFunction(() => pathNow === 'mypage/admin' && Boolean(window.PX_MYPAGE))
     await pAdmin.waitForSelector('[data-admin-row="app-1"]')
     assert.equal(await pAdmin.locator('[data-admin-row="app-1"] .px-adm-email').innerText(), 'a***@example.org', '관리자 목록 이메일 마스킹 누락')
+    assert.equal(await pAdmin.locator('[data-admin-row="app-1"] [data-admin-row-nickname]').innerText(), '교사_app1', '관리자 목록 닉네임 누락')
+    assert.equal(await pAdmin.locator('[data-admin-row="app-1"] [data-admin-row-grade]').getAttribute('data-admin-row-grade'), 'guest', '관리자 목록 등급 누락')
     await pAdmin.click('[data-admin-open="app-1"]')
     await pAdmin.waitForSelector('[data-admin-detail="app-1"]')
     assert.equal(await pAdmin.locator('[data-admin-detail-email]').innerText(), 'applicant1@example.org', '상세 전체 이메일 누락')
+    assert.equal(await pAdmin.locator('[data-admin-detail-nickname]').innerText(), '교사_app1', '상세 닉네임 누락')
+    assert.equal(await pAdmin.locator('[data-admin-grade-section]').count(), 0, '대기 회원 상세에 등급 변경 UI가 노출되었습니다.')
     await pAdmin.click('[data-admin-action="approve"]')
     await pAdmin.waitForSelector('[data-admin-feedback-kind="success"]')
     assert.equal(decisionLog[0].action, 'approve')
@@ -899,6 +952,72 @@ const runGuideAccessAndCore = async () => {
     await pAdmin.click('[data-admin-action="approve"]')
     await pAdmin.waitForSelector('[data-admin-feedback-kind="conflict"]')
     assert.match(await pAdmin.locator('[data-admin-feedback]').innerText(), /다른 운영자가 이미 처리했습니다/)
+
+    // 승인됨 목록 → 마스터 등급·관리자 기능 설정(최소 1개 검증·확인·재로그인 안내·버전 갱신·이력·409 충돌·320px) 검증
+    await pAdmin.click('[data-admin-back]')
+    await pAdmin.waitForSelector('[data-admin-filter="approved"]')
+    await pAdmin.click('[data-admin-filter="approved"]')
+    await pAdmin.waitForSelector('[data-admin-row="app-1"]')
+    await pAdmin.click('[data-admin-open="app-1"]')
+    await pAdmin.waitForSelector('[data-admin-grade-section][data-current-grade="guest"][data-member-version="2"]')
+    // 관리자 선택 시 기능 체크 0개면 검증 경고 + 검토 버튼 비활성
+    await pAdmin.check('[data-admin-grade-radio="admin"]')
+    await pAdmin.waitForSelector('[data-admin-grants-group]')
+    assert(await pAdmin.locator('[data-admin-grade-validation]').isVisible(), '관리자 기능 0개 검증 안내 누락')
+    assert.equal(await pAdmin.locator('[data-admin-grade-prepare]').isDisabled(), true, '관리자 기능 0개 상태에서 검토 버튼이 활성화되었습니다.')
+    // 분과원으로 등급 변경 (grants: [])
+    await pAdmin.check('[data-admin-grade-radio="division"]')
+    assert.equal(await pAdmin.locator('[data-admin-grants-group]').count(), 0, '분과원 선택 시 관리자 기능 체크박스가 남아 있습니다.')
+    await pAdmin.click('[data-admin-grade-prepare]')
+    await pAdmin.waitForSelector('[data-admin-grade-confirm][data-target-grade="division"]')
+    assert.match(await pAdmin.locator('[data-admin-grade-relogin-notice]').innerText(), /다시 로그인/)
+    await pAdmin.click('[data-admin-grade-submit]')
+    await firstGradeGate
+    await pAdmin.waitForFunction(() => document.querySelector('[data-admin-grade-submit]')?.disabled === true && document.querySelector('[data-admin-grade-submit]')?.textContent?.includes('변경 처리 중'))
+    assert.equal(await pAdmin.locator('[data-admin-grade-confirm]').getAttribute('aria-busy'), 'true', '등급 변경 처리 중 aria-busy 누락')
+    releaseFirstGrade()
+    await pAdmin.waitForSelector('[data-admin-feedback-kind="success"]')
+    assert.equal(gradeLog.length, 1)
+    assert.equal(gradeLog[0].grade, 'division')
+    assert.deepEqual(gradeLog[0].grants, [])
+    assert.equal(gradeLog[0].version, 2)
+    assert.match(gradeLog[0].decisionId, /^[a-zA-Z0-9_-]{12,80}$/)
+    assert.match(await pAdmin.locator('[data-admin-feedback]').innerText(), /다시 로그인/)
+    assert.equal(await pAdmin.locator('[data-admin-detail-grade]').getAttribute('data-admin-detail-grade'), 'division')
+    assert.equal(await pAdmin.locator('[data-admin-grade-section]').getAttribute('data-member-version'), '3', '등급 변경 후 새 버전 미갱신')
+    assert.match(await pAdmin.locator('[data-admin-history-item][data-admin-history-action="grade"] [data-admin-history-grade]').first().innerText(), /게스트.*분과원/)
+    // 관리자로 승격 + 2개 기능 배정
+    await pAdmin.check('[data-admin-grade-radio="admin"]')
+    await pAdmin.check('[data-admin-grant-check="member:approve"]')
+    await pAdmin.check('[data-admin-grant-check="admin:view_audit"]')
+    await pAdmin.click('[data-admin-grade-prepare]')
+    await pAdmin.waitForSelector('[data-admin-grade-confirm][data-target-grade="admin"]')
+    await pAdmin.click('[data-admin-grade-submit]')
+    await pAdmin.waitForSelector('[data-admin-grade-section][data-current-grade="admin"][data-member-version="4"]')
+    assert.equal(gradeLog.length, 2)
+    assert.equal(gradeLog[1].grade, 'admin')
+    assert.deepEqual(gradeLog[1].grants, ['admin:view_audit', 'member:approve'])
+    assert.equal(gradeLog[1].version, 3)
+    const grantsText = await pAdmin.locator('[data-admin-detail-grants]').innerText()
+    assert(grantsText.includes('가입 승인·반려') && grantsText.includes('회원 변경 이력 조회'), '상세 배정 기능 표시 누락: ' + grantsText)
+    assert.match(await pAdmin.locator('[data-admin-history-item][data-admin-history-action="grade"] [data-admin-history-grants]').first().innerText(), /가입 승인·반려/)
+    // 320px 모바일 폭에서 등급/기능 상세 가로 넘침 0 확인
+    await pAdmin.setViewportSize({ width: 320, height: 640 })
+    assert(await pAdmin.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '320px 관리자 등급 상세 가로 넘침')
+    await pAdmin.setViewportSize({ width: 1440, height: 900 })
+    // 목록 복귀 시 갱신된 등급·배정 기능 표시 및 app-3 409 충돌 복구 검증
+    await pAdmin.click('[data-admin-back]')
+    await pAdmin.waitForSelector('[data-admin-row="app-1"][data-admin-grade="admin"]')
+    assert(await pAdmin.locator('[data-admin-row="app-1"] [data-admin-row-grants]').isVisible(), '목록 관리자 배정 기능 요약 누락')
+    await pAdmin.click('[data-admin-open="app-3"]')
+    await pAdmin.waitForSelector('[data-admin-grade-section][data-member-version="2"]')
+    await pAdmin.check('[data-admin-grade-radio="division"]')
+    await pAdmin.click('[data-admin-grade-prepare]')
+    await pAdmin.click('[data-admin-grade-submit]')
+    await pAdmin.waitForSelector('[data-admin-feedback-kind="conflict"]')
+    assert.equal(await pAdmin.locator('[data-admin-grade-section]').getAttribute('data-current-grade'), 'division', '409 충돌 후 최신 등급 재동기화 실패')
+    assert.equal(await pAdmin.locator('[data-admin-grade-section]').getAttribute('data-member-version'), '3', '409 충돌 후 최신 버전 재동기화 실패')
+
     // 공용 기기 로그아웃 실패 시 화면 잠금 + 재시도 성공 시 루트(/) 복귀
     await pAdmin.click('[data-mp-nav="data"]')
     await pAdmin.waitForFunction(() => pathNow === 'mypage/data')
@@ -908,7 +1027,160 @@ const runGuideAccessAndCore = async () => {
     await pAdmin.waitForURL(u => u.pathname === '/' || u.pathname === '/index.html')
     await pAdmin.close()
 
-    console.log(JSON.stringify({ name: 'sidebar-and-moved-topics', build, ...side, oldAddresses: old.length, hybridVerified: true, loaderRetry: scopeHits, errorsVerified: errTotal, authUiVerified: true, adminVerified: true, communityVerified: true }))
+    // 5. 위임 관리자(권한별 버튼/이력 숨김·이메일 마스킹) 및 분과원 등급 표시 검증
+    const pDelegatedApprove = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', reducedMotion: 'reduce' })
+    await mockAuth(pDelegatedApprove, {
+      canAdmin: true,
+      pendingCount: 1,
+      user: {
+        id: 'admin-approve-only',
+        email: 'delegated1@example.invalid',
+        name: '승인담당',
+        nickname: '승인담당',
+        roleId: 'admin',
+        grade: 'admin',
+        roleName: '관리자',
+        roleRank: 20,
+        permissions: ['member:read_list', 'member:approve']
+      }
+    })
+    const delegatedRows = new Map([
+      ['pen-1', { id: 'pen-1', email: 'pending1@example.org', nickname: '교사_pen1', status: 'pending', grade: 'guest', grants: [], version: 1, appliedAt: '2026-12-27T01:00:00Z', decidedAt: null, reason: '' }],
+      ['mem-1', { id: 'mem-1', email: 'member1@example.org', nickname: '교사_mem1', status: 'approved', grade: 'division', grants: [], version: 2, appliedAt: '2026-12-26T01:00:00Z', decidedAt: '2026-12-26T02:00:00Z', reason: '' }]
+    ])
+    const maskEmail = e => e.slice(0, 1) + '***@' + e.split('@').pop()
+    await pDelegatedApprove.route('**/api/admin/members**', async route => {
+      const req = route.request(), u = new URL(req.url())
+      const m = u.pathname.match(/^\/api\/admin\/members(?:\/([^/]+))?$/)
+      if (!m || req.method() !== 'GET') return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: '권한 없음' } } })
+      const [, id] = m
+      if (!id) {
+        const status = u.searchParams.get('status') || 'pending'
+        const list = [...delegatedRows.values()].filter(r => r.status === status).map(r => ({ ...r, email: maskEmail(r.email), grants: [] }))
+        return route.fulfill({ json: { members: list, total: list.length, nextCursor: null } })
+      }
+      const row = delegatedRows.get(id)
+      const reveal = row.status === 'pending'
+      return route.fulfill({ json: { member: { ...row, email: reveal ? row.email : maskEmail(row.email), grants: [] }, history: [] } })
+    })
+    await calm(pDelegatedApprove)
+    await pDelegatedApprove.goto(guideBase + '#mypage')
+    await pDelegatedApprove.waitForFunction(() => pathNow === 'mypage' && Boolean(window.PX_MYPAGE))
+    assert.equal(await pDelegatedApprove.locator('.px-mp-role-pill').getAttribute('data-user-grade'), 'admin')
+    assert.match(await pDelegatedApprove.locator('.px-mp-role-pill').innerText(), /관리자/)
+    await pDelegatedApprove.click('[data-mp-nav="admin"]')
+    await pDelegatedApprove.waitForSelector('[data-admin-viewer-grant="member:approve"]')
+    await pDelegatedApprove.waitForSelector('[data-admin-row="pen-1"]')
+    await pDelegatedApprove.click('[data-admin-open="pen-1"]')
+    await pDelegatedApprove.waitForSelector('[data-admin-detail="pen-1"]')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-detail-email]').innerText(), 'pending1@example.org', '승인 담당 위임관리자 대기자 전체 이메일 누락')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-action="approve"]').count(), 1)
+    assert.equal(await pDelegatedApprove.locator('[data-admin-prepare="reject"]').count(), 1)
+    assert.equal(await pDelegatedApprove.locator('[data-admin-grade-section]').count(), 0, '위임 관리자에게 등급 변경 UI가 노출되었습니다.')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-history]').count(), 0, 'admin:view_audit 없는 위임 관리자에게 이력이 노출되었습니다.')
+    await pDelegatedApprove.click('[data-admin-back]')
+    await pDelegatedApprove.click('[data-admin-filter="approved"]')
+    await pDelegatedApprove.waitForSelector('[data-admin-row="mem-1"]')
+    await pDelegatedApprove.click('[data-admin-open="mem-1"]')
+    await pDelegatedApprove.waitForSelector('[data-admin-detail="mem-1"]')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-detail-email]').innerText(), 'm***@example.org', '승인 담당 위임관리자 비대기자 마스킹 누락')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-detail-email]').getAttribute('data-admin-email-masked'), 'true')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-prepare="suspend"]').count(), 0, 'member:manage_status 없는 위임 관리자에게 정지 버튼이 노출되었습니다.')
+    assert.equal(await pDelegatedApprove.locator('[data-admin-grade-section]').count(), 0)
+    assert.equal(await pDelegatedApprove.locator('[data-admin-history]').count(), 0)
+    await pDelegatedApprove.close()
+
+    const pDelegatedStatus = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', reducedMotion: 'reduce' })
+    await mockAuth(pDelegatedStatus, {
+      canAdmin: true,
+      pendingCount: 1,
+      user: {
+        id: 'admin-status-audit',
+        email: 'delegated2@example.invalid',
+        name: '상태이력담당',
+        nickname: '상태이력담당',
+        roleId: 'admin',
+        grade: 'admin',
+        roleName: '관리자',
+        roleRank: 20,
+        permissions: ['member:read_list', 'member:manage_status', 'admin:view_audit']
+      }
+    })
+    const statusHistory = [
+      { action: 'grade', at: '2026-12-26T05:00:00Z', reason: '', previousGrade: 'guest', grade: 'division', grants: [] },
+      { action: 'approve', at: '2026-12-26T02:00:00Z', reason: '', previousGrade: null, grade: null, grants: [] }
+    ]
+    await pDelegatedStatus.route('**/api/admin/members**', async route => {
+      const req = route.request(), u = new URL(req.url())
+      const m = u.pathname.match(/^\/api\/admin\/members(?:\/([^/]+)(\/decision)?)?$/)
+      if (!m) return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: '권한 없음' } } })
+      const [, id, subSeg] = m
+      if (!id && req.method() === 'GET') {
+        const status = u.searchParams.get('status') || 'pending'
+        const list = [...delegatedRows.values()].filter(r => r.status === status).map(r => ({ ...r, email: maskEmail(r.email), grants: [] }))
+        return route.fulfill({ json: { members: list, total: list.length, nextCursor: null } })
+      }
+      if (id && !subSeg && req.method() === 'GET') {
+        const row = delegatedRows.get(id)
+        return route.fulfill({ json: { member: { ...row, email: maskEmail(row.email), grants: [] }, history: id === 'mem-1' ? statusHistory : [] } })
+      }
+      if (id && subSeg === '/decision' && req.method() === 'POST') {
+        const body = req.postDataJSON() || {}
+        const row = delegatedRows.get(id)
+        if (body.action === 'suspend') {
+          row.status = 'suspended'; row.version += 1; row.reason = 'review'; row.decidedAt = '2026-12-27T05:00:00Z'
+          statusHistory.unshift({ action: 'suspend', at: row.decidedAt, reason: 'review', previousGrade: null, grade: null, grants: [] })
+          return route.fulfill({ json: { member: { ...row, email: maskEmail(row.email), grants: [] }, duplicate: false } })
+        }
+        return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: '권한 없음' } } })
+      }
+      return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: '권한 없음' } } })
+    })
+    await calm(pDelegatedStatus)
+    await pDelegatedStatus.goto(guideBase + '#mypage/admin')
+    await pDelegatedStatus.waitForSelector('[data-admin-row="pen-1"]')
+    await pDelegatedStatus.click('[data-admin-open="pen-1"]')
+    await pDelegatedStatus.waitForSelector('[data-admin-detail="pen-1"]')
+    assert.equal(await pDelegatedStatus.locator('[data-admin-detail-email]').innerText(), 'p***@example.org', '승인 권한 없는 위임관리자 대기자 이메일 마스킹 누락')
+    assert.equal(await pDelegatedStatus.locator('[data-admin-action="approve"], [data-admin-prepare="reject"]').count(), 0, 'member:approve 없는 위임 관리자에게 승인/반려 버튼이 노출되었습니다.')
+    assert.equal(await pDelegatedStatus.locator('[data-admin-history]').count(), 1, 'admin:view_audit 권한자의 이력 섹션 누락')
+    await pDelegatedStatus.click('[data-admin-back]')
+    await pDelegatedStatus.click('[data-admin-filter="approved"]')
+    await pDelegatedStatus.waitForSelector('[data-admin-row="mem-1"]')
+    await pDelegatedStatus.click('[data-admin-open="mem-1"]')
+    await pDelegatedStatus.waitForSelector('[data-admin-detail="mem-1"]')
+    assert.equal(await pDelegatedStatus.locator('[data-admin-grade-section]').count(), 0)
+    assert.match(await pDelegatedStatus.locator('[data-admin-history-item][data-admin-history-action="grade"] [data-admin-history-grade]').innerText(), /게스트.*분과원/)
+    await pDelegatedStatus.click('[data-admin-prepare="suspend"]')
+    await pDelegatedStatus.click('[data-admin-action="suspend"]')
+    await pDelegatedStatus.waitForSelector('[data-admin-feedback-kind="success"]')
+    assert.equal(await pDelegatedStatus.locator('[data-admin-prepare="restore"]').count(), 1, '정지 후 정지 해제 검토 버튼 누락')
+    await pDelegatedStatus.close()
+
+    const pDivision = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', reducedMotion: 'reduce' })
+    await mockAuth(pDivision, {
+      canAdmin: false,
+      user: {
+        id: 'division-1',
+        email: 'division@example.invalid',
+        name: '분과교사',
+        nickname: '분과교사',
+        roleId: 'division',
+        grade: 'division',
+        roleName: '분과원',
+        roleRank: 20,
+        permissions: ['post:create', 'community:share_lesson']
+      }
+    })
+    await calm(pDivision)
+    await pDivision.goto(guideBase + '#mypage')
+    await pDivision.waitForFunction(() => pathNow === 'mypage' && Boolean(window.PX_MYPAGE))
+    assert.equal(await pDivision.locator('.px-mp-role-pill').getAttribute('data-user-grade'), 'division')
+    assert.match(await pDivision.locator('.px-mp-role-pill').innerText(), /분과원/)
+    assert.equal(await pDivision.locator('[data-mp-nav="admin"]').count(), 0, '분과원에게 관리자 메뉴가 노출되었습니다.')
+    await pDivision.close()
+
+    console.log(JSON.stringify({ name: 'sidebar-and-moved-topics', build, ...side, oldAddresses: old.length, hybridVerified: true, loaderRetry: scopeHits, errorsVerified: errTotal, authUiVerified: true, adminVerified: true, gradeUiVerified: true, communityVerified: true }))
   } finally { await browser.close() }
 }
 

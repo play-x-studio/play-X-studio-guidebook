@@ -15,7 +15,8 @@ const pxAccount=(()=>{
   ['preferences','학습 환경','sliders-horizontal','현재 보기 수준과 본문 글자 크기를 확인하고 조절합니다.'],
   ['data','데이터 및 계정','shield-check','동기화, 공용 기기 로그아웃, 계정 데이터를 관리합니다.']
  ]
- const ADMIN_SECTION=['admin','관리자 페이지','shield','가입 신청을 검토하고 회원 이용 상태를 관리합니다.']
+ const ADMIN_SECTION=['admin','관리자 페이지','shield','가입 신청을 검토하고 회원 이용 상태와 등급을 관리합니다.']
+ const GRADE_LABELS={guest:'게스트',division:'분과원',admin:'관리자',master:'마스터'}
  const ACTIVE_STORE_KEYS=['save','progress','large','recentV2','uiSaved','uiRecent','navClosed','follow','account','level','accountOwner','chat']
  const USER_LOCAL_KEYS=['recentV2','uiSaved','uiRecent','navClosed','follow']
  const AUTH_CHANNEL_NAME='px-guide-auth'
@@ -93,15 +94,24 @@ const pxAccount=(()=>{
   const list=sections()
   return list.find(([id])=>id===slug)||list[0]
  }
+ function normalizeGrade(raw,roleId=''){
+  if(raw==='guest'||raw==='division'||raw==='admin'||raw==='master')return raw
+  if(roleId==='super_admin')return 'master'
+  if(roleId==='admin')return 'admin'
+  if(roleId==='division')return 'division'
+  return 'guest'
+ }
  function activeProfile(){
   if(auth.signedIn&&auth.user){
+   const grade=normalizeGrade(auth.user.grade,auth.user.roleId)
    return {
     id:auth.user.id||'',
     name:auth.user.name||'선생님',
     nickname:auth.user.nickname||auth.user.name||'선생님',
     role:auth.user.role??'수업 게임 제작자',
     roleId:auth.user.roleId||'member',
-    roleName:auth.user.roleName||'승인 회원',
+    grade,
+    roleName:auth.user.roleName||GRADE_LABELS[grade]||'게스트',
     roleRank:typeof auth.user.roleRank==='number'?auth.user.roleRank:10,
     permissions:Array.isArray(auth.user.permissions)?auth.user.permissions:[],
     schoolLevel:auth.user.schoolLevel||'',
@@ -119,6 +129,7 @@ const pxAccount=(()=>{
    nickname:'선생님',
    role:'수업 게임 제작자',
    roleId:'',
+   grade:'',
    roleName:'',
    roleRank:0,
    permissions:[],
@@ -130,6 +141,10 @@ const pxAccount=(()=>{
    email:'',
    hasGoogleAvatar:false
   }
+ }
+ function hasPermission(perm){
+  if(!perm||!auth.signedIn||!auth.user)return false
+  return Array.isArray(auth.user.permissions)&&auth.user.permissions.includes(perm)
  }
  function getSnapshot(){
   return {
@@ -827,10 +842,12 @@ const pxAccount=(()=>{
  }
  return {
   PRESETS,
+  GRADE_LABELS,
   get SECTIONS(){return sections()},
   sections,
   sectionOf,
   get:getSnapshot,
+  hasPermission,
   epoch:()=>sessionEpoch,
   isOpen:()=>menuOpen,
   needsAuthGate,
