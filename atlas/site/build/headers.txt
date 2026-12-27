@@ -1,14 +1,73 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+  Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: private, no-store
+/
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  ! Cache-Control
+  Cache-Control: no-cache
+/index.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  ! Cache-Control
+  Cache-Control: no-cache
+/privacy
+  ! Cache-Control
+  Cache-Control: no-cache
+/privacy.html
+  ! Cache-Control
+  Cache-Control: no-cache
+/terms
+  ! Cache-Control
+  Cache-Control: no-cache
+/terms.html
+  ! Cache-Control
+  Cache-Control: no-cache
+/guide
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  ! Cache-Control
+  Cache-Control: private, no-store
+/guide/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  ! Cache-Control
+  Cache-Control: private, no-store
 /models/*.glb
   Content-Type: model/gltf-binary
 /fonts/*
   ! Cache-Control
   Cache-Control: public, max-age=604800, immutable
-/images/*
+/landing.css
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/landing.js
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/landing/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/favicon.ico
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/favicon.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/favicon-16x16.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/favicon-32x32.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/apple-touch-icon.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/og-image.png
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+/robots.txt
   ! Cache-Control
   Cache-Control: public, max-age=86400, must-revalidate

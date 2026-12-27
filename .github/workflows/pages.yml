@@ -61,26 +61,7 @@ jobs:
           mkdir -p /tmp/pw-ci
           npm --prefix /tmp/pw-ci install --no-audit --no-fund playwright@1.66.1
           /tmp/pw-ci/node_modules/.bin/playwright install --with-deps chromium webkit
-          node -e '
-            const http = require("node:http"), fs = require("node:fs"), path = require("node:path");
-            const root = path.resolve("pages-v2");
-            const mimes = {".html":"text/html; charset=utf-8",".js":"application/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".woff2":"font/woff2",".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".txt":"text/plain; charset=utf-8",".glb":"model/gltf-binary"};
-            const csp = "default-src \x27self\x27; script-src \x27self\x27 \x27wasm-unsafe-eval\x27 https://challenges.cloudflare.com; style-src \x27self\x27 \x27unsafe-inline\x27; font-src \x27self\x27; img-src \x27self\x27 data: blob:; connect-src \x27self\x27; media-src \x27self\x27 blob:; frame-src https://challenges.cloudflare.com; object-src \x27none\x27; base-uri \x27self\x27; frame-ancestors \x27none\x27; form-action \x27none\x27";
-            http.createServer((req, res) => {
-              const p = decodeURIComponent((req.url || "/").split("?")[0]);
-              const full = path.resolve(root, "." + (p === "/" ? "/index.html" : p));
-              if (!full.startsWith(root + path.sep) && full !== root) { res.writeHead(403); return res.end(); }
-              fs.readFile(full, (err, data) => {
-                if (err) { res.writeHead(404); return res.end(); }
-                res.writeHead(200, { "Content-Type": mimes[path.extname(full)] || "application/octet-stream", "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff" });
-                res.end(data);
-              });
-            }).listen(8797, "127.0.0.1");
-          ' &
-          SRV=$!
-          trap "kill $SRV 2>/dev/null || true" EXIT
-          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8797/ && break; sleep 0.2; done
-          NODE_PATH=/tmp/pw-ci/node_modules node atlas/site/pages-check.cjs --base http://127.0.0.1:8797/ --dir pages-v2
+          NODE_PATH=/tmp/pw-ci/node_modules node atlas/site/pages-check.cjs --dir pages-v2
       - name: 검사한 공개 파일 보관
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -135,18 +116,68 @@ jobs:
           wranglerVersion: '4.151.3'
           packageManager: npm
           command: pages deploy pages-v2 --project-name=play-x-studio --branch=main --commit-hash=${{ github.sha }}
-      - name: 운영 주소에서 첫 화면과 목차 확인
+      - name: 운영 주소 공개 자산·정책 및 보호 경계 확인
         env:
           DEPLOYMENT_URL: ${{ steps.publish.outputs.deployment-url }}
         run: |
+          set -euo pipefail
           url=https://play-x-studio.pages.dev
-          for path in index.html scripts/catalog.js; do
+
+          # 1. 공개 랜딩 및 정적 자산 일치 확인 (최대 8회 전파 대기)
+          for file in index.html landing.css landing.js robots.txt; do
+            req_path="${file#index.html}"
             for attempt in {1..8}; do
-              if curl -fsSL --max-time 10 "$url/${path%index.html}?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/remote" && cmp -s "pages-v2/$path" "$RUNNER_TEMP/remote"; then
+              if curl -fsS --max-time 10 -D "$RUNNER_TEMP/hdr" "$url/${req_path}?rev=$GITHUB_SHA" -o "$RUNNER_TEMP/remote" && cmp -s "pages-v2/$file" "$RUNNER_TEMP/remote"; then
+                if [ "$file" = "index.html" ]; then
+                  grep -qi "^content-security-policy:.*frame-ancestors 'none'" "$RUNNER_TEMP/hdr"
+                  grep -qi "^content-security-policy:.*style-src 'self';" "$RUNNER_TEMP/hdr"
+                  grep -qi "^x-content-type-options:.*nosniff" "$RUNNER_TEMP/hdr"
+                  grep -qi "^referrer-policy:.*no-referrer" "$RUNNER_TEMP/hdr"
+                fi
                 break
               fi
-              if [ "$attempt" = 8 ]; then echo "::error::운영 파일이 빌드와 다릅니다. $path"; exit 1; fi
+              if [ "$attempt" = 8 ]; then echo "::error::운영 공개 파일이 빌드와 다릅니다. $file"; exit 1; fi
               sleep 5
             done
           done
-          echo "[가이드북]($url) · [이번 배포]($DEPLOYMENT_URL) · `$GITHUB_SHA`" >> "$GITHUB_STEP_SUMMARY"
+
+          # 2. 법무 문서 공개 접근 확인 (문의처 동적 치환을 고려해 상태·필수 본문·보안 헤더 검사)
+          for pair in "privacy.html:개인정보처리방침" "terms.html:서비스 이용약관"; do
+            file="${pair%%:*}"
+            marker="${pair#*:}"
+            code=$(curl -sS --max-time 10 -D "$RUNNER_TEMP/hdr" -o "$RUNNER_TEMP/body" -w '%{http_code}' "$url/$file?rev=$GITHUB_SHA")
+            if [ "$code" != "200" ] || ! grep -q "$marker" "$RUNNER_TEMP/body"; then
+              echo "::error::공개 법무 문서 응답 오류: $file (HTTP $code)"
+              exit 1
+            fi
+            grep -qi "^x-content-type-options:.*nosniff" "$RUNNER_TEMP/hdr"
+          done
+
+          # 3. 비회원 보호 가이드 문서 진입 차단 확인 (302 리다이렉트 또는 인증 비활성 503만 허용, 200 금지)
+          for doc in guide/ guide/index.html; do
+            code=$(curl -sS --max-time 10 -D "$RUNNER_TEMP/hdr" -o "$RUNNER_TEMP/body" -w '%{http_code}' "$url/$doc?rev=$GITHUB_SHA")
+            if [ "$code" != "302" ] && [ "$code" != "503" ]; then
+              echo "::error::비회원 보호 문서가 차단되지 않았습니다: /$doc (HTTP $code)"
+              exit 1
+            fi
+            if [ "$code" = "302" ]; then
+              grep -qi "^location:.*${url}/" "$RUNNER_TEMP/hdr"
+            fi
+            grep -qi "^cache-control:.*no-store" "$RUNNER_TEMP/hdr"
+          done
+
+          # 4. 비회원 보호 자산·원고·채팅·API 차단 확인 (401 또는 503만 허용, 200 및 본문 유출 금지)
+          for protected in scripts/catalog.js entries/vibe.js chat/cards.txt styles/guide.css api/ask api/posts/boards api/admin/members; do
+            code=$(curl -sS --max-time 10 -D "$RUNNER_TEMP/hdr" -o "$RUNNER_TEMP/body" -w '%{http_code}' "$url/$protected?rev=$GITHUB_SHA")
+            if [ "$code" != "401" ] && [ "$code" != "503" ]; then
+              echo "::error::비회원 보호 경로가 차단되지 않았습니다: /$protected (HTTP $code)"
+              exit 1
+            fi
+            if grep -qE 'Object\.assign\(window,|PX_PAGES\.|PX_CHAT_INDEX' "$RUNNER_TEMP/body"; then
+              echo "::error::보호 경로 응답에 회원 본문이 포함되었습니다: /$protected"
+              exit 1
+            fi
+            grep -qi "^cache-control:.*no-store" "$RUNNER_TEMP/hdr"
+          done
+
+          echo "[분과 홈]($url) · [이번 배포]($DEPLOYMENT_URL) · 보호 경계 차단 확인 · \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

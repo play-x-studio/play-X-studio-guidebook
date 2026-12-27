@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(fileURLToPath(new URL('../../../', import.meta.url)))
 const UI_DIR = join(ROOT, 'atlas/site/ui')
 const TOKENS_FILE = join(UI_DIR, 'tokens.css')
-const GUIDE_CSS = join(ROOT, 'pages-v2/styles/guide.css')
+const PAGES_DIR = join(ROOT, 'pages-v2')
+const GUIDE_CSS = join(PAGES_DIR, 'styles/guide.css')
+const LANDING_CSS = join(PAGES_DIR, 'landing.css')
+const LANDING_HTML = join(UI_DIR, 'landing/index.html')
 
 const REQUIRED_TOKENS = [
   '--px-bg-canvas',
@@ -162,21 +165,49 @@ for (const rel of walkFiles(UI_DIR, '.js').sort()) {
   }
 }
 
-// 5. 빌드 산출물 guide.css 통합 검사 (래칫 0)
-if (existsSync(GUIDE_CSS)) {
-  const built = readFileSync(GUIDE_CSS, 'utf8')
-  const ff = built.match(/@font-face\{[^}]*\}/g) || []
-  if (ff.length !== 1) errors.push(`guide.css @font-face 개수 오류: ${ff.length} (기대 1)`)
-  else if (!/font-family:\s*["']?PX Guide["']?/.test(ff[0])) errors.push(`guide.css @font-face 패밀리 오류: ${ff[0]}`)
-  if (/font-variation-settings\s*:/i.test(built)) errors.push('guide.css에 font-variation-settings 금지')
-  const builtNoFace = built.replace(/@font-face\{[^}]*\}/g, '')
-  const builtBadW = findDisallowedWeights(builtNoFace)
-  if (builtBadW.length) errors.push(`guide.css 비허용 font-weight ${builtBadW.length}건 (${builtBadW.slice(0, 6).join(', ')})`)
+// 4.5. 공개 랜딩 HTML 보안·CSP 정합성 검사
+if (existsSync(LANDING_HTML)) {
+  const html = readFileSync(LANDING_HTML, 'utf8')
+  if (/<iframe\b/i.test(html)) errors.push('landing/index.html: <iframe> 임베드 금지')
+  if (/<script[^>]+src=["']https?:/i.test(html)) errors.push('landing/index.html: 외부 스크립트 태그 금지')
+  if (/<style\b/i.test(html)) errors.push('landing/index.html: 인라인 <style> 금지 (CSP style-src \'self\')')
+  for (const m of html.matchAll(/<a\b[^>]*target=["']_blank["'][^>]*>/gi)) {
+    if (!/rel=["'][^"']*noopener[^"']*noreferrer[^"']*["']/i.test(m[0])) {
+      errors.push('landing/index.html: target="_blank" 링크에 rel="noopener noreferrer" 누락')
+    }
+  }
 }
 
-// 6. design-lab.html 공개 산출물 유입 방지
-if (existsSync(join(ROOT, 'pages-v2/design-lab.html'))) {
-  errors.push('내부 전용 design-lab.html이 pages-v2/에 포함됐습니다.')
+// 5. 빌드 산출물 guide.css · landing.css 통합 검사 (래칫 0)
+function checkBuiltCss(filePath, label, fontUrlPattern) {
+  if (!existsSync(filePath)) return
+  const built = readFileSync(filePath, 'utf8')
+  if (!built.includes('--px-accent:')) errors.push(`${label}: --px-accent 토큰 누락`)
+  const ff = built.match(/@font-face\{[^}]*\}/g) || []
+  if (ff.length !== 1) errors.push(`${label} @font-face 개수 오류: ${ff.length} (기대 1)`)
+  else {
+    if (!/font-family:\s*["']?PX Guide["']?/.test(ff[0])) errors.push(`${label} @font-face 패밀리 오류: ${ff[0]}`)
+    if (!fontUrlPattern.test(ff[0])) errors.push(`${label} @font-face 서체 URL 형식 오류: ${ff[0]}`)
+  }
+  if (/font-variation-settings\s*:/i.test(built)) errors.push(`${label}에 font-variation-settings 금지`)
+  const builtNoFace = built.replace(/@font-face\{[^}]*\}/g, '')
+  const builtBadW = findDisallowedWeights(builtNoFace)
+  if (builtBadW.length) errors.push(`${label} 비허용 font-weight ${builtBadW.length}건 (${builtBadW.slice(0, 6).join(', ')})`)
+}
+checkBuiltCss(GUIDE_CSS, 'guide.css', /url\(\.\.\/fonts\/ui\.woff2\?v=[a-f0-9]{12}\)/)
+checkBuiltCss(LANDING_CSS, 'landing.css', /url\(\/fonts\/ui\.woff2\?v=[a-f0-9]{12}\)/)
+
+// 6. 내부 교정·시안·위키 파일의 공개 산출물 유입 방지
+if (existsSync(PAGES_DIR)) {
+  const FORBIDDEN_PUBLIC_RE = /(?:^|\/)(?:design-lab\.html|preview\.html|landing-v[0-9]+|wiki)(?:\/|$)|\.md$/i
+  const scanPublic = (dir, base = '') => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = base ? `${base}/${entry.name}` : entry.name
+      if (FORBIDDEN_PUBLIC_RE.test(rel)) errors.push(`내부 전용·시안·위키 파일이 pages-v2/에 포함됐습니다: ${rel}`)
+      if (entry.isDirectory()) scanPublic(join(dir, entry.name), rel)
+    }
+  }
+  scanPublic(PAGES_DIR)
 }
 
 if (errors.length) {

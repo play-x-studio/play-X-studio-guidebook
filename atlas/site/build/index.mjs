@@ -18,7 +18,8 @@ const read=p=>fs.readFileSync(p,'utf8'),json=p=>JSON.parse(read(p))
 const out=p=>root+'/'+p,write=(p,s)=>fs.writeFileSync(out(p),s),copy=(p,f)=>fs.copyFileSync(p,out(f))
 if(release&&path.basename(path.resolve(root))==='pages-v2')fs.rmSync(root,{recursive:true,force:true})
 const filenames=['entries','styles','fonts','engines','images','models','scripts','licenses','chat']
-for(const folder of release?filenames:[...filenames,'offline'])fs.mkdirSync(out(folder),{recursive:true})
+for(const folder of release?[...filenames,'guide','landing']:[...filenames,'offline'])fs.mkdirSync(out(folder),{recursive:true})
+const LANDING_MEDIA=['0','1','2','3','4','5','silk','night','tall','tall-night']
 const preview=process.argv.includes('--draft')&&!release
 const include=(p,def)=>preview&&!fs.existsSync(p)?def:read(p)
 // 목록 줄에 붙일 이름표: 그 글에만 있는 부품(오해 풀이 · 요청 사례 · 이름 있는 비교표)만 적습니다.
@@ -222,7 +223,7 @@ if(fs.existsSync(brandDir)){
   ]
  },null,2)+'\n')
 }
-const iconNames=new Set([...data.cats.flatMap(c=>[c.icon,...c.subs.map(s=>s[4])]),'users','square','flask-conical','arrow-left','chevron-right','layers','target','clock-3','list-ordered','square-stack','book-open','rotate-3d','chevron-down','book-open-check','pencil-ruler','play','pause','bookmark','bookmark-check','bookmark-plus','check','check-check','download','route','book-open-text','columns-2','house','search','panels-top-left','list-tree','info','folder-open','list','x','panel-left','move-horizontal','circle-check','a-large-small','rotate-ccw','circle-play','arrow-up-right','arrow-right','copy','box','link','external-link','library-big','text-search','chevron-left','arrow-up','list-filter','file-text','scan','arrow-down','maximize-2','check-check','expand','shrink','camera','eye','menu','image','compass','notebook-tabs','chart-no-axes-combined','globe','focus','printer','split','files','wrench','send','shield-check','circle-x','stethoscope','terminal','refresh-cw','sliders-horizontal','file-check','life-buoy','sparkles',...Array.from((ui+'\n'+mypageJs+'\n'+communityJs).matchAll(/icon\('([a-z0-9-]+)'/g),m=>m[1])])
+const iconNames=new Set([...data.cats.flatMap(c=>[c.icon,...c.subs.map(s=>s[4])]),'users','square','flask-conical','arrow-left','chevron-right','layers','target','clock-3','list-ordered','square-stack','book-open','rotate-3d','chevron-down','book-open-check','pencil-ruler','play','pause','bookmark','bookmark-check','bookmark-plus','check','check-check','download','route','book-open-text','columns-2','house','search','panels-top-left','list-tree','info','folder-open','list','x','panel-left','move-horizontal','circle-check','a-large-small','rotate-ccw','circle-play','arrow-up-right','arrow-right','copy','box','link','external-link','library-big','text-search','chevron-left','arrow-up','list-filter','file-text','scan','arrow-down','maximize-2','check-check','expand','shrink','camera','eye','menu','image','compass','notebook-tabs','chart-no-axes-combined','globe','focus','printer','split','files','wrench','send','shield','shield-check','circle-x','stethoscope','terminal','refresh-cw','sliders-horizontal','file-check','life-buoy','sparkles',...Array.from((ui+'\n'+mypageJs+'\n'+communityJs).matchAll(/icon\('([a-z0-9-]+)'/g),m=>m[1])])
 for(const name of iconNames){
  const f='node_modules/lucide/dist/esm/icons/'+name+'.mjs'
  const list=(await import(pathToFileURL(path.resolve(f)).href)).default
@@ -260,16 +261,22 @@ const indexTemplate=read('site/ui/index.html')
 const notFoundTemplate=read('site/ui/not-found.html')
 const privacyTemplate=read('site/ui/privacy.html')
 const termsTemplate=read('site/ui/terms.html')
+const landingHtml=include('site/ui/landing/index.html','')
+const landingJs=include('site/ui/landing/landing.js','')
+const landingCss=include('site/ui/landing/landing.css','')
+if(release){
+ for(const name of LANDING_MEDIA)copy('site/media/landing/'+name+'.webp','landing/'+name+'.webp')
+}
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,communityJs,optics,conceptJs,shellCss,componentsCss,indexTemplate,notFoundTemplate,metaDesc])
+const corpus=JSON.stringify([data,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,communityJs,optics,conceptJs,shellCss,componentsCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')
 const assetHashes=[
- ...['images','models','engines','licenses'].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
+ ...['images','models','engines','licenses',...(release?['landing']:[])].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
  ...['scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/community.js',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
 ]
-const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,communityJs,privacyTemplate,termsTemplate,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
+const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,communityJs,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
 const index={DATA:data,ART:art,SOURCES:widths,ICONS:icons,BRAND_ICONS,PX_VERSION:version,PX_RELEASE:release}
 write('scripts/catalog.js','Object.assign(window,'+JSON.stringify(index)+')')
 const layerOrder='@layer reset, tokens, base, shell, components, views, demos;'
@@ -280,13 +287,27 @@ const styles=`${layerOrder}\n${fontFace}\n@layer tokens{\n${tokensCss}\n}\n@laye
 write('styles/guide.css',transformSync(styles,{loader:'css',minify:true,charset:'utf8'}).code)
 const fontPreload='<link rel="preload" as="font" type="font/woff2" href="fonts/ui.woff2?v='+fontHash+'" crossorigin>'
 const tags=['catalog','reader'].map(k=>'<script src="scripts/'+k+'.js?v='+version+'" defer></script>').join('')
-const html=indexTemplate.replace('<style>/*STYLE*/</style>','<meta name="description" content="'+metaDesc+'"><meta property="og:description" content="'+metaDesc+'">'+fontPreload+'<link rel="stylesheet" href="styles/guide.css?v='+version+'">'+tags).replace('<!--BUNDLE-->','')
-write('index.html',html)
+const guideBaseHtml=indexTemplate.replace('<style>/*STYLE*/</style>','<meta name="description" content="'+metaDesc+'"><meta property="og:description" content="'+metaDesc+'">'+fontPreload+'<link rel="stylesheet" href="styles/guide.css?v='+version+'">'+tags).replace('<!--BUNDLE-->','')
+if(release){
+ const guideHeadInject='<base href="/"><meta name="px-guide-token" content="__PX_GUIDE_TOKEN__">'
+ const guideHtml=guideBaseHtml.replace(/(<head[^>]*>(?:\s*<meta\s+charset=[^>]+>)?)/i,'$1'+guideHeadInject)
+ if(!guideHtml.includes('<base href="/">')||!guideHtml.includes('__PX_GUIDE_TOKEN__'))throw Error('guide/index.html 메타 주입에 실패했습니다.')
+ write('guide/index.html',guideHtml)
+ const stamp=s=>s.replaceAll('{{VERSION}}',version).replaceAll('{{FONTVERSION}}',fontHash)
+ write('index.html',stamp(landingHtml))
+ write('landing.js',stamp(landingJs))
+ const landingFontFace='@font-face{font-family:"PX Guide";src:url(/fonts/ui.woff2?v='+fontHash+') format("woff2");font-weight:400 700;font-display:swap}'
+ const landingStyles=`${landingFontFace}\n${tokensCss}\n${baseLayer}\n${stamp(landingCss)}`
+ write('landing.css',transformSync(landingStyles,{loader:'css',minify:true,charset:'utf8'}).code)
+ write('_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]},null,2)+'\n')
+}else{
+ write('index.html',guideBaseHtml)
+}
 write('404.html',notFoundTemplate.replaceAll('{{HOME}}',release?'/':'index.html').replaceAll('{{BASE}}',release?'/':''))
 write('privacy.html',privacyTemplate.replaceAll('{{HOME}}',release?'/':'index.html').replaceAll('{{BASE}}',release?'/':''))
 write('terms.html',termsTemplate.replaceAll('{{HOME}}',release?'/':'index.html').replaceAll('{{BASE}}',release?'/':''))
 copy('site/build/headers.txt','_headers')
-write('robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\n')
+write('robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /guide/\n')
 console.log(JSON.stringify({root,version,articles:chapters.length,refs:new Set(Object.values(refs).flat().map(r=>r[1])).size,terms:terms.length,errors:errors.length,studies:Object.keys(extra).length,practice:Object.keys(practice).length,rankings:data.choices.length,icons:iconNames.size}))
 
 if(!release){
