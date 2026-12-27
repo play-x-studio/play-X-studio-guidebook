@@ -1,6 +1,6 @@
 'use strict'
 const shell={scenes:'시연 모아 보기',home:'가이드 홈',contents:'전체 목차',paths:'목표별 읽기 순서',saved:'보관함',compare:'도구 비교',sources:'자료와 출처',lexicon:'용어 백과',errors:'오류 메시지 사전',ui:'화면 도감',recommend:'상황별 추천',mypage:'마이페이지',division:'게임 분과'}
-const DIVISION_SUBS=[['notice','공지사항'],['free','자유 게시판'],['ideas','아이디어 공유'],['training','연수 자료'],['games','게임 콘텐츠 배포']]
+const DIVISION_SUBS=[['notice','공지사항','megaphone'],['free','자유 게시판','messages-square'],['ideas','아이디어 공유','lightbulb'],['training','연수 자료','presentation'],['games','게임 콘텐츠 배포','joystick']]
 function legacyDivision(path){
  if(path==='topic/lab'||path.startsWith('topic/lab/'))return 'division/games'
  if(path==='community'||path==='community/')return 'division'
@@ -34,10 +34,10 @@ function side(key,c,o,sub){
   tools:{before:entry('recommend','list-ordered','상황별 추천',key==='recommend')+entry('compare','columns-2','도구 비교',key==='compare')}
  }
  const divSub=key==='division'?(location.hash.slice(1).split('/')[1]||''):''
- const divOpen=key==='division'||!navClosed.has('division')
+ const divOpen=!navClosed.has('division')
  const divUnread=document.querySelector('[data-notif-badge]')?.textContent||''
- const divPrimary=`<div class="px-div-row"><a href="${guideHref('division')}"${key==='division'&&!divSub?' aria-current="page"':''}>${icon('users',16)}<span>게임 분과</span><em class="px-div-badge" data-div-nav-badge${divUnread&&divUnread!=='0'?'':' hidden'}>${esc(divUnread)}</em></a><button type="button" class="px-div-toggle" aria-label="게임 분과 하위 메뉴 ${divOpen?'접기':'펼치기'}" aria-expanded="${divOpen}" aria-controls="nav-div-sub" data-div-toggle>${icon('chevron-down',14)}</button></div><div id="nav-div-sub" class="subnav"${divOpen?'':' hidden'}>${DIVISION_SUBS.map(([id,label])=>`<a href="${guideHref('division/'+id)}"${divSub===id?' class="current" aria-current="page"':''}><span>${label}</span></a>`).join('')}</div>`
- nav.innerHTML=`<div class="brand"><a href="${guideHref('home')}" data-home>${mark}<span><b>Play-X Studio</b><small>School-X</small></span></a><button class="px-nav-close" aria-label="목차 닫기" aria-controls="nav" aria-expanded="true" data-action="menu">${icon('panel-left',20)}${icon('x',20)}</button></div><nav aria-label="분야 탐색" class="navlinks"><div class="primary">${entry('home','house','가이드 홈',key==='home')}${divPrimary}</div>${groups.map(([name,a,b,gid])=>navSection(gid,name,(extra[gid]?.before||'')+cats.slice(a,b).map(d=>{
+ const divSection=`<section class="px-nav-group is-division"><div class="px-nav-group-head"><a href="${guideHref('division')}" class="px-nav-group-link"${key==='division'&&!divSub?' aria-current="page"':''}><span>게임 분과</span><em class="px-div-badge" data-div-nav-badge${divUnread&&divUnread!=='0'?'':' hidden'}>${esc(divUnread)}</em></a><button type="button" class="px-nav-group-toggle" aria-label="게임 분과 하위 메뉴 ${divOpen?'접기':'펼치기'}" aria-expanded="${divOpen}" aria-controls="nav-grp-division" data-nav-group="division">${icon('chevron-down',16)}</button></div><div id="nav-grp-division" class="px-nav-items"${divOpen?'':' hidden'}>${DIVISION_SUBS.map(([id,label,ic])=>entry('division/'+id,ic,label,divSub===id)).join('')}</div></section>`
+ nav.innerHTML=`<div class="brand"><a href="${guideHref('home')}" data-home>${mark}<span><b>Play-X Studio</b><small>School-X</small></span></a><button class="px-nav-close" aria-label="목차 닫기" aria-controls="nav" aria-expanded="true" data-action="menu">${icon('panel-left',20)}${icon('x',20)}</button></div><nav aria-label="분야 탐색" class="navlinks"><div class="primary">${entry('home','house','가이드 홈',key==='home')}</div>${divSection}${groups.map(([name,a,b,gid])=>navSection(gid,name,(extra[gid]?.before||'')+cats.slice(a,b).map(d=>{
   const active=c?.id===d.id
   return `<a href="${guideHref('topic/'+d.id)}" ${active?'aria-current="page"':''}>${groupIcon(d)}<span>${d.name}</span></a>${active?`<div class="subnav${d.steps?' is-steps':''}">${allSubs(d.id).map((t,i)=>link(route(d,i),(d.steps?`<i>${i+1}</i>`:'')+`<span>${t}</span>`,t===o?.sub||sub===i+1?'current':'')).join('')}</div>`:''}`
  }).join('')+(extra[gid]?.after||''))).join('')}${navSection('shelf','자료실',entry('lexicon','library-big','용어 백과',key==='lexicon'||key==='errors'||key==='ui')+entry('scenes','circle-play','시연 모아 보기',key==='scenes')+entry('saved','bookmark','보관함',key==='saved','<em id="count">'+savedTotal()+'</em>'))}</nav><div class="px-side-foot"><a href="${guideHref('contents')}" class="px-side-creators px-side-contents">${icon('list-tree',18)}<span>전체 목차</span></a><button type="button" class="px-side-creators" data-pet-call${chatStore.settings.petHidden?'':' hidden'}>${icon('cat',18)}<span>바이브냥 부르기</span></button><button type="button" class="px-side-creators" data-open-follow>${icon('users',18)}<span>만든 사람</span></button></div>`
@@ -205,7 +205,7 @@ async function render(){
  if(cycle!==revision)return
  main.removeAttribute('aria-busy')
  const prevPath=pathNow
- const reviewing=key==='mypage'&&x==='admin'
+ const reviewing=(key==='mypage'&&x==='admin')||(key==='division'&&(x==='write'||x==='edit'||x==='admin'))
  document.body.classList.toggle('px-admin',reviewing)
  if(reviewing&&window.PXGuideChat?.isOpen())window.PXGuideChat.close({back:false,pop:false})
  document.body.classList.remove('gate-open')
@@ -306,9 +306,9 @@ function openFinder(){
   const task=findTasks(q)
   // 이름을 모를 때는 생김새로 찾는 도감으로 넘깁니다.
   const look=q.length>1&&!term?`<a href="${guideHref('ui')}" data-ui-ask="${esc(input.value.trim())}">${icon('panels-top-left',18)}<span><strong>화면 도감에서 “${esc(input.value.trim())}” 찾기</strong><small>이름을 몰라도 생김새로 찾습니다</small></span>${icon('arrow-up-right',16)}</a>`:''
-  const divCmds=[['division','게임 분과 홈','공지·소통·아이디어·연수·게임 배포'],['division/notice','공지사항','게임 분과 공식 안내'],['division/free','자유 게시판','승인 회원 질문과 수업 나눔'],['division/ideas','아이디어 공유','게임 아이디어를 쓰레드처럼 기록'],['division/training','연수 자료','강의안·실습 자료팩·시리즈 연수'],['division/games','게임 콘텐츠 배포','학교급·학년별 수업 게임 아카이브'],['division/write/games','게임 올리기','새 수업 게임 등록'],['division/me','내 자료함','내 게임·초안·스크랩 묶음']]
-  const divHits=q?divCmds.filter(([,t,d])=>normalize(t+d).includes(q)):divCmds.slice(0,3)
-  const divList=(divHits.length||q.length>=2)?'<p>게임 분과</p>'+divHits.map(([to,t,d])=>link(to,icon('users',18)+`<span><strong>${esc(t)}</strong><small>${esc(d)}</small></span>`+icon('arrow-up-right',16))).join('')+(q.length>=2?link('division/search/'+encodeURIComponent(input.value.trim()),icon('search',18)+`<span><strong>게임 분과에서 “${esc(input.value.trim())}” 찾기</strong><small>공지·자유·아이디어·연수·게임 통합 검색</small></span>`+icon('arrow-up-right',16)):''):''
+  const divCmds=[['division','users','게임 분과 홈','공지·소통·아이디어·연수·게임 배포'],['division/notice','megaphone','공지사항','게임 분과 공식 안내'],['division/free','messages-square','자유 게시판','승인 회원 질문과 수업 나눔'],['division/ideas','lightbulb','아이디어 공유','게임 아이디어를 쓰레드처럼 기록'],['division/training','presentation','연수 자료','강의안·실습 자료팩·시리즈 연수'],['division/games','joystick','게임 콘텐츠 배포','학교급·학년별 수업 게임 아카이브'],['division/write/games','plus','게임 올리기','새 수업 게임 등록'],['division/me','archive','내 자료함','내 게임·초안·스크랩 묶음']]
+  const divHits=q?divCmds.filter(([,,t,d])=>normalize(t+d).includes(q)):divCmds.slice(0,3)
+  const divList=(divHits.length||q.length>=2)?'<p>게임 분과</p>'+divHits.map(([to,ic,t,d])=>link(to,icon(ic,18)+`<span><strong>${esc(t)}</strong><small>${esc(d)}</small></span>`+icon('arrow-up-right',16))).join('')+(q.length>=2?link('division/search/'+encodeURIComponent(input.value.trim()),icon('search',18)+`<span><strong>게임 분과에서 “${esc(input.value.trim())}” 찾기</strong><small>공지·자유·아이디어·연수·게임 통합 검색</small></span>`+icon('arrow-up-right',16)):''):''
   const empty=q&&!results.length&&!task&&!errHits.length&&!divHits.length?(ART['t2-empty-search']?`<img class="px-empty-spot" src="${ART['t2-empty-search']}" width="180" height="101" loading="lazy" decoding="async" alt="">`:'')+'<div class="topics">'+fieldList()+'</div>':''
   const articleBlock=page.length?`<p aria-live="polite">${['메시','메쉬'].includes(q)?'표면 구조와 생성 서비스 두 가지 뜻이 있습니다. ':''}${q?(results.length?'검색 결과 '+results.length+'건':task?'처음 시작하기':'일치하는 글이 없습니다. 가까운 주제를 선택할 수 있습니다.'):'주요 항목'}</p>${page.map(hit).join('')}`:''
   $('#results').innerHTML=`${cue}${strongErr?errList:''}${task}${articleBlock}${strongErr?'':errList}${termList}${divList}${look}${empty}${textAction('contents','전체 목차')}</div>`
@@ -358,14 +358,8 @@ document.addEventListener('click',async e=>{
  if(b.dataset.userToggle!=null){pxAccount.toggleMenu(b);return}
  if(b.dataset.notifToggle!=null){pxAccount.openNotifications?.(b);return}
  if(b.dataset.savedTab){location.hash=b.dataset.savedTab==='division'?'saved/division':'saved';return}
- if(b.dataset.divToggle!=null){
-  const panel=document.getElementById('nav-div-sub')
-  const open=panel?.hidden
-  if(panel){panel.hidden=!open;b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-label','게임 분과 하위 메뉴 '+(open?'접기':'펼치기'));if(open)navClosed.delete('division');else navClosed.add('division');const list=[...navClosed];saveStore('navClosed',list);if(typeof pxAccount==='object')pxAccount.saveUserLocal('navClosed',list)}
-  return
- }
  if(b.dataset.accountLogout!=null){pxAccount.logout(false);return}
- if(b.dataset.navGroup){const gid=b.dataset.navGroup,panel=document.getElementById('nav-grp-'+gid),open=panel?.hidden;if(panel){panel.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open)navClosed.delete(gid);else navClosed.add(gid);const list=[...navClosed];saveStore('navClosed',list);if(typeof pxAccount==='object')pxAccount.saveUserLocal('navClosed',list)};return}
+ if(b.dataset.navGroup){const gid=b.dataset.navGroup,panel=document.getElementById('nav-grp-'+gid),open=panel?.hidden;if(panel){panel.hidden=!open;b.setAttribute('aria-expanded',String(open));if(gid==='division')b.setAttribute('aria-label','게임 분과 하위 메뉴 '+(open?'접기':'펼치기'));if(open)navClosed.delete(gid);else navClosed.add(gid);const list=[...navClosed];saveStore('navClosed',list);if(typeof pxAccount==='object')pxAccount.saveUserLocal('navClosed',list)};return}
  if(b.dataset.openFollow!=null){openFollowDialog(b);return}
  if(b.dataset.followOptout!=null){followStore.markOptOut();b.closest('.px-follow-inline')?.remove();say('이후 이 안내 카드를 표시하지 않습니다.');return}
  if(b.dataset.flow!=null){const i=+b.dataset.flow;$('.flow').outerHTML=flow(i);$('.flow [data-flow="'+i+'"]').focus({preventScroll:true});return}

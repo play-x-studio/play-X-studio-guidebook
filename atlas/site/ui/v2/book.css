@@ -76,8 +76,8 @@ button.bare,.utility button,.mapBtn{min-width:40px;min-height:40px}
 #main .otherRanks ol{margin-top:10px}
 #main .situation,.dictRow{display:flex;align-items:center;gap:14px;margin:0 0 18px}
 #main .situation{font-weight:600}
-#main .situation select,#wordFilter{border:1px solid var(--px-line-hairline);color:var(--ink);background:var(--px-bg-canvas);border-radius:10px;padding:10px;min-height:48px;font:inherit;max-width:100%;min-width:0;text-overflow:ellipsis}
-#main .situation select,.dictRow .dict{flex:1;min-width:0;margin:0}
+#main .situation select:not(.px-pop-native-hidden),#wordFilter{border:1px solid var(--px-line-hairline);color:var(--ink);background:var(--px-bg-canvas);border-radius:10px;padding:10px;min-height:48px;font:inherit;max-width:100%;min-width:0;text-overflow:ellipsis}
+#main .situation select:not(.px-pop-native-hidden),.dictRow .dict{flex:1;min-width:0;margin:0}
 #wordFilter{height:56px;font-size:16px}
 #main .otherAreas{display:grid;grid-template-columns:1fr 1fr;column-gap:30px}
 .otherAreas a{display:flex;align-items:center;gap:12px;padding:15px 2px;font-size:17px;border-bottom:1px solid var(--line);font-weight:600}

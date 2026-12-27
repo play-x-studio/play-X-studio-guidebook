@@ -1,7 +1,7 @@
 // 아이디어 공유 (#division/ideas · 접힘 인라인 작성기 · 커서 20건 쓰레드 · 인라인 댓글 · 게임 만들기 연결)
 import {
   api, currentUser, escHtml, ico, relTime, dictLabel, GENRES,
-  safeExternalLinkMeta, brandSvg, parseFilterSeg, serializeFilterSeg, saveTabFilter, toast, uid,
+  safeExternalLinkMeta, brandSvg, parseFilterSeg, serializeFilterSeg, saveTabFilter, toast, uid, emptyBoxHTML,
 } from './api.js'
 import { uploadAttachment } from './upload.js'
 import { openLightbox } from './pm-render.js'
@@ -94,7 +94,7 @@ export async function mountIdeas(host, { filterSeg = '', signal }) {
 
   host.innerHTML = `<div class="px-dv-wrap is-stream">
     <header class="px-dv-qhead"><div><h1>아이디어 공유</h1><p>수업 중 떠오른 게임 아이디어를 쓰레드처럼 남기고 함께 발전시킵니다.</p></div></header>
-    <div id="pxIdeasBody"></div>
+    <div id="pxIdeasBody" class="px-dv-stack"></div>
   </div>`
   const body = host.querySelector('#pxIdeasBody')
 
@@ -108,8 +108,8 @@ export async function mountIdeas(host, { filterSeg = '', signal }) {
     <div class="px-dv-strip" data-px-strip>
       <label class="px-dv-ssearch">${ico('search', 14)}<input type="search" value="${escHtml(state.q)}" placeholder="아이디어 검색" aria-label="아이디어 검색" data-idea-q></label>
       <button type="button" class="px-pop-trig${state.ge ? ' has-val' : ''}" data-idea-ge><span>${escHtml(state.ge ? dictLabel(GENRES, state.ge) : '장르: 전체')}</span>${ico('chevron-down', 14)}</button>
-      <button type="button" class="px-pop-trig${state.st ? ' has-val' : ''}" data-idea-st><span>${escHtml(dictLabel(IDEA_STATES, state.st, '상태: 전체'))}</span>${ico('chevron-down', 14)}</button>
-      ${state.ge || state.st || state.q ? `<button type="button" class="px-dv-sreset" data-idea-reset>${ico('rotate-ccw', 13)}<span>초기화</span></button>` : ''}
+      <button type="button" class="px-pop-trig${state.st ? ' has-val' : ''}" data-idea-st><span>${escHtml(state.st ? dictLabel(IDEA_STATES, state.st) : '상태: 전체')}</span>${ico('chevron-down', 14)}</button>
+      <button type="button" class="px-dv-sreset" data-idea-reset${state.ge || state.st || state.q ? '' : ' hidden'}>${ico('rotate-ccw', 13)}<span>초기화</span></button>
       <div class="px-dv-sright">
         <button type="button" class="px-pop-trig" data-idea-sort><span>${state.sort === 'new' ? '최신순' : '공감순'}</span>${ico('chevron-down', 14)}</button>
       </div>
@@ -138,16 +138,26 @@ export async function mountIdeas(host, { filterSeg = '', signal }) {
 
   const feedEl = body.querySelector('#pxIdeasFeed')
   const moreEl = body.querySelector('#pxIdeasMore')
+  const resetBtn = body.querySelector('[data-idea-reset]')
+  const hasFilter = () => Boolean(state.q || state.ge || state.st)
 
   const syncUrl = () => {
+    if (resetBtn) resetBtn.hidden = !hasFilter()
     const seg = serializeFilterSeg({ q: state.q, ge: state.ge, st: state.st, sort: state.sort === 'popular' ? '' : state.sort })
     const next = '#division/ideas' + (seg ? '/' + seg : '')
     try { history.replaceState(history.state, '', next) } catch {}
   }
 
   const drawFeed = () => {
+    if (resetBtn) resetBtn.hidden = !hasFilter()
     if (!state.items.length) {
-      feedEl.innerHTML = `<div class="px-dv-empty">${window.ART?.['t2-empty-search'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-search']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>아직 올라온 아이디어가 없습니다</h3><p>수업 중 떠오른 첫 게임 아이디어를 가볍게 남겨 보십시오.</p></div>`
+      const filtered = hasFilter()
+      feedEl.innerHTML = emptyBoxHTML(
+        filtered ? 't2-empty-search' : 't2-creator-studio',
+        filtered ? '조건에 맞는 아이디어가 없습니다' : '아직 올라온 아이디어가 없습니다',
+        filtered ? '검색어나 장르·상태 필터를 줄여 다시 찾아 보십시오.' : '수업 중 떠오른 첫 게임 아이디어를 위 입력창에 가볍게 남겨 보십시오.',
+        filtered ? '<button type="button" class="px-dv-btn-soft" data-idea-reset>조건 초기화</button>' : '',
+      )
       moreEl.innerHTML = ''
       return
     }

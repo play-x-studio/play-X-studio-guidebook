@@ -1,7 +1,7 @@
 // 연수 자료 (#division/training · 단독 자료팩 + 시리즈 진도 바 + 1행 px-pop 필터)
 import {
   api, currentUser, escHtml, ico, dictLabel, formatBytes,
-  TRAINING_CATS, SCHOOL_LEVELS, DIFFICULTIES, parseFilterSeg, serializeFilterSeg, toast,
+  TRAINING_CATS, SCHOOL_LEVELS, DIFFICULTIES, parseFilterSeg, serializeFilterSeg, toast, emptyBoxHTML,
 } from './api.js'
 
 const KIND_ICONS = { slides: 'file-text', pack: 'layers', curriculum: 'calendar', review: 'message-square', links: 'video' }
@@ -50,7 +50,7 @@ export async function mountTraining(host, { filterSeg = '', signal }) {
       <button type="button" class="px-pop-trig${state.cat ? ' has-val' : ''}" data-tr-cat><span>${escHtml(state.cat ? dictLabel(TRAINING_CATS, state.cat) : '유형: 전체')}</span>${ico('chevron-down', 14)}</button>
       <button type="button" class="px-pop-trig${state.lv ? ' has-val' : ''}" data-tr-lv><span>${escHtml(state.lv ? dictLabel(SCHOOL_LEVELS, state.lv) : '학교급: 전체')}</span>${ico('chevron-down', 14)}</button>
       <button type="button" class="px-pop-trig${state.df ? ' has-val' : ''}" data-tr-df><span>${escHtml(state.df ? dictLabel(DIFFICULTIES, state.df) : '난이도: 전체')}</span>${ico('chevron-down', 14)}</button>
-      ${state.cat || state.lv || state.df || state.q ? `<button type="button" class="px-dv-sreset" data-tr-reset>${ico('rotate-ccw', 13)}<span>초기화</span></button>` : ''}
+      <button type="button" class="px-dv-sreset" data-tr-reset${state.cat || state.lv || state.df || state.q ? '' : ' hidden'}>${ico('rotate-ccw', 13)}<span>초기화</span></button>
       <div class="px-dv-sright">
         <button type="button" class="px-pop-trig" data-tr-sort><span>${state.sort === 'downloads' ? '다운로드순' : state.sort === 'event' ? '연수 일시순' : '최신순'}</span>${ico('chevron-down', 14)}</button>
       </div>
@@ -63,13 +63,17 @@ export async function mountTraining(host, { filterSeg = '', signal }) {
   const listEl = host.querySelector('#pxTrList')
   const metaEl = host.querySelector('#pxTrMeta')
   const pagerEl = host.querySelector('#pxTrPager')
+  const resetBtn = host.querySelector('[data-tr-reset]')
+  const hasFilter = () => Boolean(state.q || state.cat || state.lv || state.df)
 
   const syncUrl = () => {
+    if (resetBtn) resetBtn.hidden = !hasFilter()
     const seg = serializeFilterSeg({ q: state.q, cat: state.cat, lv: state.lv, df: state.df, sort: state.sort === 'new' ? '' : state.sort, page: state.page > 1 ? state.page : '' })
     try { history.replaceState(history.state, '', '#division/training' + (seg ? '/' + seg : '')) } catch {}
   }
 
   const load = async () => {
+    if (resetBtn) resetBtn.hidden = !hasFilter()
     listEl.innerHTML = `<div class="px-dv-skel-list" aria-busy="true"><div class="px-dv-skel"></div><div class="px-dv-skel"></div><div class="px-dv-skel"></div></div>`
     try {
       const sp = new URLSearchParams({ board: 'training', page: String(state.page), limit: '20', sort: state.sort })
@@ -83,7 +87,16 @@ export async function mountTraining(host, { filterSeg = '', signal }) {
       const total = res.total ?? items.length
       metaEl.innerHTML = `<span class="num">전체 ${total}건</span><span>자료팩은 보안 검사 통과 파일만 제공됩니다</span>`
       if (!items.length) {
-        listEl.innerHTML = `<div class="px-dv-empty">${window.ART?.['t2-empty-search'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-search']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>조건에 맞는 연수 자료가 없습니다</h3><p>검색어나 필터를 줄여 다시 찾아 보십시오.</p><button type="button" class="px-dv-btn-soft" data-tr-reset>조건 초기화</button></div>`
+        const filtered = hasFilter()
+        const cta = filtered
+          ? '<button type="button" class="px-dv-btn-soft" data-tr-reset>조건 초기화</button>'
+          : user.roleRank >= 10 ? '<a class="px-dv-btn-soft" href="#division/write/training">첫 자료 올리기</a>' : ''
+        listEl.innerHTML = emptyBoxHTML(
+          filtered ? 't2-empty-search' : 't2-creator-studio',
+          filtered ? '조건에 맞는 연수 자료가 없습니다' : '아직 등록된 연수 자료가 없습니다',
+          filtered ? '검색어나 필터를 줄여 다시 찾아 보십시오.' : '강의안이나 실습 자료팩을 첫 자료로 올려 선생님들과 나누어 보십시오.',
+          cta,
+        )
         pagerEl.innerHTML = ''
         return
       }

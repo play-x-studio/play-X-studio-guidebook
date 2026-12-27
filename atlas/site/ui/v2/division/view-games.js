@@ -2,7 +2,7 @@
 import {
   api, currentUser, escHtml, ico, relTime, dictLabel, formatGradeSummary,
   GENRES, SUBJECTS, USE_CASES, ENVS, LICENSES, SCHOOL_LEVELS, GRADES_BY_LEVEL, SELF_CHECK_ITEMS,
-  parseFilterSeg, serializeFilterSeg, readViewPref, saveViewPref, toast, uid,
+  parseFilterSeg, serializeFilterSeg, readViewPref, saveViewPref, toast, uid, emptyBoxHTML,
 } from './api.js'
 import { autoGameThumbDataUri } from './upload.js'
 import { openLightbox } from './pm-render.js'
@@ -519,7 +519,13 @@ export async function mountGames(host, { filterSeg = '', signal }) {
     const n = nFiltered() + (state.lv ? 1 : 0)
     metaEl.innerHTML = `<span class="num">수업 게임 ${state.total}개</span><span>${n || state.q ? '선택한 조건에 맞는 게임입니다' : '카드를 누르면 빠른 미리보기가 열립니다'}</span>`
     if (!state.items.length) {
-      gridEl.innerHTML = `<div class="px-dv-empty">${window.ART?.['t2-empty-search'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-search']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>조건에 맞는 수업 게임이 없습니다</h3><p>학년이나 교과 조건을 줄이면 더 많은 게임을 찾을 수 있습니다.</p>${n || state.q ? '<button type="button" class="px-dv-btn-soft" data-g-reset>조건 초기화</button>' : ''}</div>`
+      const hasCond = Boolean(n || state.q || state.lv)
+      gridEl.innerHTML = emptyBoxHTML(
+        hasCond ? 't2-empty-search' : 't2-creator-studio',
+        hasCond ? '조건에 맞는 수업 게임이 없습니다' : '아직 등록된 수업 게임이 없습니다',
+        hasCond ? '학년이나 교과 조건을 줄이면 더 많은 게임을 찾을 수 있습니다.' : '첫 번째 수업 게임을 올려 선생님들과 나누어 보십시오.',
+        hasCond ? '<button type="button" class="px-dv-btn-soft" data-g-reset>조건 초기화</button>' : '',
+      )
       moreEl.innerHTML = ''
       return
     }

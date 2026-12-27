@@ -689,13 +689,19 @@ const runGuideAccessAndCore = async () => {
     const side = await p3.evaluate(() => ({
       links: document.querySelectorAll('#nav .px-nav-items>a,#nav .primary>a').length,
       groups: document.querySelectorAll('#nav .px-nav-group').length,
-      steps: document.querySelectorAll('#nav .subnav.is-steps a').length
+      steps: document.querySelectorAll('#nav .subnav.is-steps a').length,
+      divLinks: document.querySelectorAll('#nav-grp-division>a').length,
+      divIcons: document.querySelectorAll('#nav-grp-division>a svg.icon').length
     }))
-    assert(side.links <= 16 && side.groups <= 5, '사이드바 항목이 늘었습니다. ' + JSON.stringify(side))
+    assert(side.links <= 21 && side.groups <= 6, '사이드바 항목이 늘었습니다. ' + JSON.stringify(side))
+    assert.equal(side.divLinks, 5, '게임 분과 하위 탭 수')
+    assert.equal(side.divIcons, 5, '게임 분과 하위 탭 아이콘 수')
     assert.equal(side.steps, 6, '바이브 코딩 단계 수')
-    // 사이드바 위계: 묶음 제목이 분야 이름보다 굵고 작지 않아야 합니다.
-    const type = await p3.evaluate(() => ['.px-nav-group-btn', '#nav .px-nav-items>a:not([aria-current])'].map(q => { const s = getComputedStyle(document.querySelector(q)); return [parseFloat(s.fontSize), Number(s.fontWeight)] }))
-    assert(type[0][0] >= type[1][0] && type[0][1] > type[1][1], '사이드바 묶음 제목이 분야보다 약합니다. ' + JSON.stringify(type))
+    // 사이드바 위계: 게임 분과 헤더와 일반 묶음 헤더의 크기·굵기가 일치하고, 분야·분과 항목보다 굵어야 합니다.
+    const type = await p3.evaluate(() => ['.px-nav-group-btn', '.px-nav-group-link', '#nav .px-nav-items>a:not([aria-current])', '#nav-grp-division>a:not([aria-current])'].map(q => { const s = getComputedStyle(document.querySelector(q)); return [parseFloat(s.fontSize), Number(s.fontWeight)] }))
+    assert.deepEqual(type[1], type[0], '게임 분과 섹션 헤더와 다른 묶음 헤더의 위계가 다릅니다. ' + JSON.stringify(type))
+    assert.deepEqual(type[3], type[2], '게임 분과 하위 탭과 다른 분야 항목의 위계가 다릅니다. ' + JSON.stringify(type))
+    assert(type[0][0] >= type[2][0] && type[0][1] > type[2][1], '사이드바 묶음 제목이 분야보다 약합니다. ' + JSON.stringify(type))
     // 접기는 사이드바 머리글, 펼치기는 상단 바에 하나씩만 보이고, 초점은 반대편 버튼으로 이어집니다.
     const toggles = () => p3.evaluate(() => [...document.querySelectorAll('[data-action="menu"]')].filter(n => n.getClientRects().length).map(n => ({ at: n.closest('#nav') ? 'nav' : 'bar', y: Math.round(n.getBoundingClientRect().y), focus: n === document.activeElement })))
     const opened = await toggles()
@@ -918,9 +924,23 @@ const runGuideAccessAndCore = async () => {
     assert(facetPop.over <= 1 && facetPop.occluded === 0, '게임 파셋 px-pop 잘림/가림: ' + JSON.stringify(facetPop))
     await p3.keyboard.press('Escape')
     await p3.goto(guideBase + '#division/free')
-    await p3.waitForFunction(() => pathNow === 'division/free' && document.querySelector('a[href$="#division/write/free"]'))
+    await p3.waitForFunction(() => pathNow === 'division/free' && document.querySelector('a[href$="#division/write/free"]') && document.querySelector('#pxBdMeta'))
+    const boardGap = await p3.evaluate(() => {
+      const strip = document.querySelector('#pxBoardBody .px-dv-strip')?.getBoundingClientRect()
+      const meta = document.querySelector('#pxBdMeta')?.getBoundingClientRect()
+      const list = document.querySelector('#pxBdList')?.getBoundingClientRect()
+      return {
+        stripToMeta: strip && meta ? Math.round(meta.top - strip.bottom) : -99,
+        metaToList: meta && list ? Math.round(list.top - meta.bottom) : -99,
+      }
+    })
+    assert(boardGap.stripToMeta >= 8 && boardGap.metaToList >= 8, '게임 분과 게시판 영역 겹침/밀착: ' + JSON.stringify(boardGap))
     await p3.click('a[href$="#division/write/free"]')
     await p3.waitForFunction(() => Boolean(window.PX_DIVISION_EDITOR) && Boolean(document.querySelector('[data-ed-title]')))
+    assert(await p3.evaluate(() => document.body.classList.contains('px-admin')), '글쓰기 화면에서 플로팅 펫 숨김(px-admin) 누락')
+    await p3.setViewportSize({ width: 390, height: 844 })
+    assert(await p3.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '모바일 글쓰기 화면 가로 넘침')
+    await p3.setViewportSize({ width: 1280, height: 860 })
     await p3.fill('[data-ed-title]', '게임 분과 첫 글 테스트')
     await p3.click('.px-ed-pm')
     await p3.keyboard.type('게임 분과 자유 게시판 에디터 통합 검증 본문입니다.')

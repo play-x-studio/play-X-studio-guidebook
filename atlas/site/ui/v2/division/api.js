@@ -1,10 +1,10 @@
 // Play-X Studio 게임 분과 공통 API 래퍼 · 사전(SSOT) · 필터/오류 유틸
 export const TABS = [
-  { id: 'notice', boardId: 'notice', label: '공지사항', short: '공지', desc: '운영진이 안내하는 공식 소식과 업데이트, 연수 일정입니다.' },
-  { id: 'free', boardId: 'free', label: '자유 게시판', short: '자유', desc: '승인된 선생님들이 제작 질문과 수업 나눔을 편하게 주고받습니다.' },
-  { id: 'ideas', boardId: 'ideas', label: '아이디어 공유', short: '아이디어', desc: '수업 중 떠오른 게임 아이디어를 쓰레드처럼 남기고 함께 발전시킵니다.' },
-  { id: 'training', boardId: 'training', label: '연수 자료', short: '연수', desc: '강의안, 실습 자료팩, 시리즈 연수 커리큘럼을 공유하고 내려받습니다.' },
-  { id: 'games', boardId: 'showcase', label: '게임 콘텐츠 배포', short: '게임', desc: '학교급과 학년, 교과에 맞는 수업 게임을 바로 실행하고 아카이빙합니다.' },
+  { id: 'notice', boardId: 'notice', icon: 'megaphone', label: '공지사항', short: '공지', desc: '운영진이 안내하는 공식 소식과 업데이트, 연수 일정입니다.' },
+  { id: 'free', boardId: 'free', icon: 'messages-square', label: '자유 게시판', short: '자유', desc: '승인된 선생님들이 제작 질문과 수업 나눔을 편하게 주고받습니다.' },
+  { id: 'ideas', boardId: 'ideas', icon: 'lightbulb', label: '아이디어 공유', short: '아이디어', desc: '수업 중 떠오른 게임 아이디어를 쓰레드처럼 남기고 함께 발전시킵니다.' },
+  { id: 'training', boardId: 'training', icon: 'presentation', label: '연수 자료', short: '연수', desc: '강의안, 실습 자료팩, 시리즈 연수 커리큘럼을 공유하고 내려받습니다.' },
+  { id: 'games', boardId: 'showcase', icon: 'joystick', label: '게임 콘텐츠 배포', short: '게임', desc: '학교급과 학년, 교과에 맞는 수업 게임을 바로 실행하고 아카이빙합니다.' },
 ]
 
 export const TAB_BY_ID = Object.fromEntries(TABS.map(t => [t.id, t]))
@@ -321,4 +321,9 @@ export function hasPerm(code) {
 
 export function toast(msg) {
   if (typeof window.say === 'function') window.say(msg)
+}
+
+export function emptyBoxHTML(spotKey, title, desc, cta = '') {
+  const img = window.ART?.[spotKey] ? `<img class="px-empty-spot" src="${window.ART[spotKey]}" width="180" height="101" loading="lazy" alt="">` : ''
+  return `<div class="px-dv-empty">${img}<h3>${escHtml(title)}</h3><p>${escHtml(desc)}</p>${cta}</div>`
 }

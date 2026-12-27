@@ -1,7 +1,7 @@
 // 게임 분과 홈 (#division · 8박스 해체 → 3섹션 매거진 허브) + 승인 신청 <dialog>
 import {
   api, currentUser, escHtml, ico, relTime, formatGradeSummary,
-  dictLabel, GENRES, SCHOOL_LEVELS, TAB_BY_BOARD, toast,
+  dictLabel, GENRES, SCHOOL_LEVELS, TAB_BY_BOARD, toast, emptyBoxHTML,
 } from './api.js'
 import { autoGameThumbDataUri } from './upload.js'
 
@@ -193,7 +193,7 @@ export async function mountHome(host, { signal }) {
     <section class="px-dv-sec">
       <div class="px-dv-sechead"><h2>새로 올라온 수업 게임</h2><a class="px-dv-text-link" href="#division/games">게임 배포에서 더 보기 ${ico('arrow-right', 14)}</a></div>
       ${games.length ? `<div class="px-dv-ggrid is-home">${games.map(gameCardHTML).join('')}</div>`
-        : `<div class="px-dv-empty">${window.ART?.['t2-empty-saved'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-saved']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>아직 등록된 수업 게임이 없습니다</h3><p>첫 번째 수업 게임을 올려 선생님들과 나누어 보십시오.</p><a class="px-dv-btn-soft" href="#division/games">게임 콘텐츠 배포 열기</a></div>`}
+        : emptyBoxHTML('t2-creator-studio', '아직 등록된 수업 게임이 없습니다', '첫 번째 수업 게임을 올려 선생님들과 나누어 보십시오.', '<a class="px-dv-btn-soft" href="#division/games">게임 콘텐츠 배포 열기</a>')}
     </section>
     <section class="px-dv-sec">
       <div class="px-dv-sechead"><h2>분과 소식</h2><span class="px-dv-sec-hint">${user.signedIn ? '공지 · 연수 · 자유 · 아이디어 최신순' : '공지 · 연수 최신순 (로그인 시 전체 소식 표시)'}</span></div>

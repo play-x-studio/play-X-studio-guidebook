@@ -1,6 +1,5 @@
 // window.PX_DIVISION 메인 진입점 · 라우트 디스패처 · 지연 로드 청크(editor/admin) 연결
 import * as apiMod from './api.js'
-import * as draftMod from './draft-store.js'
 import * as pmMod from './pm-render.js'
 import * as uploadMod from './upload.js'
 import { mountHome } from './view-home.js'
@@ -13,7 +12,6 @@ const { escHtml } = apiMod
 const { mountGames } = gamesMod
 window.PX_DIV_MODS = {
   './api.js': apiMod,
-  './draft-store.js': draftMod,
   './pm-render.js': pmMod,
   './upload.js': uploadMod,
   './view-games.js': gamesMod,
@@ -70,7 +68,7 @@ function mount(mainEl, path) {
         host.innerHTML = '<div class="px-dv-wrap"><p class="px-dv-empty-line">운영 콘솔을 불러오는 중입니다...</p></div>'
         if (!window.PX_DIVISION_ADMIN) await window.PX_LOAD.script('scripts/division-admin.js')
         if (signal.aborted) return
-        await window.PX_DIVISION_ADMIN.mount(host, { subtab: r.a || 'approvals', signal })
+        await window.PX_DIVISION_ADMIN.mount(host, { subtab: r.a || 'reviews', signal })
       } else {
         await mountHome(host, { signal })
       }

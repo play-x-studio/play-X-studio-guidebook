@@ -167,8 +167,55 @@ body.gate-open #work {
   transition: transform 160ms var(--px-ease);
 }
 
-.px-nav-group-btn[aria-expanded="false"] svg {
+.px-nav-group-btn[aria-expanded="false"] svg,
+.px-nav-group-toggle[aria-expanded="false"] svg {
   transform: rotate(-90deg);
+}
+
+/* 링크형 상위 섹션 헤더(게임 분과) — 일반 묶음 헤더(.px-nav-group-btn)와 타이포·여백·우측 꺾쇠 1:1 통일 */
+.px-nav-group-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#nav .navlinks .px-nav-group-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: var(--px-raw-space-1) var(--px-raw-space-2);
+  border-radius: var(--px-radius-xs);
+  color: var(--px-text-primary);
+  font-size: var(--px-fs-label);
+  font-weight: var(--px-fw-bold);
+}
+
+#nav .navlinks .px-nav-group-link[aria-current="page"] {
+  background: var(--px-accent-soft);
+  color: var(--px-accent);
+  font-weight: var(--px-fw-bold);
+}
+
+.px-nav-group-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--px-radius-xs);
+  color: var(--px-text-muted);
+  transition: background-color var(--px-dur-hover) var(--px-ease), color var(--px-dur-hover) var(--px-ease);
+}
+
+.px-nav-group-toggle:hover {
+  background: var(--px-bg-hover);
+  color: var(--px-text-primary);
+}
+
+.px-nav-group-toggle svg {
+  transition: transform 160ms var(--px-ease);
 }
 
 .px-nav-items {
@@ -215,6 +262,7 @@ body.gate-open #work {
 }
 
 #nav .navlinks a[aria-current="page"] .gicon,
+#nav .navlinks a[aria-current="page"] svg,
 #nav .primary a[aria-current="page"] svg {
   color: var(--px-accent);
 }
@@ -276,36 +324,7 @@ body.gate-open #work {
   color: var(--px-text-primary);
 }
 
-/* 상위 인덱스 게임 분과 행 · 미확인 배지 · 알림 종 · 커스텀 select 숨김 */
-.px-div-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.px-div-row > a {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.px-div-toggle {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--px-radius-xs);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--px-text-muted);
-}
-.px-div-toggle:hover {
-  background: var(--px-bg-hover);
-  color: var(--px-text-primary);
-}
-.px-div-toggle svg {
-  transition: transform 160ms var(--px-ease);
-}
-.px-div-toggle[aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
+/* 미확인 배지 · 알림 종 · 커스텀 select 숨김 */
 .px-div-badge {
   margin-left: auto;
   min-width: 18px;
@@ -349,16 +368,23 @@ body.gate-open #work {
   align-items: center;
   justify-content: center;
 }
-.px-pop-native-hidden {
+.px-pop-native-hidden,
+select.px-pop-native-hidden {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 1px;
+  min-width: 0;
+  max-width: 1px;
   height: 1px;
+  min-height: 0;
   padding: 0;
-  margin: -1px;
+  margin: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+  pointer-events: none;
 }
 
 /* Quiet Chrome 상단 바 */
@@ -565,8 +591,14 @@ body.gate-open #work {
     display: block;
   }
 
-  .px-nav-group-btn {
+  .px-nav-group-btn,
+  #nav .navlinks .px-nav-group-link {
     min-height: var(--px-touch-min);
+  }
+
+  .px-nav-group-toggle {
+    width: var(--px-touch-min);
+    height: var(--px-touch-min);
   }
 
   #work {
@@ -669,8 +701,13 @@ body.gate-open #work {
     padding-top: var(--px-raw-space-1);
   }
 
-  .px-nav-group-btn {
+  .px-nav-group-btn,
+  #nav .navlinks .px-nav-group-link {
     min-height: 28px;
+  }
+
+  .px-nav-group-toggle {
+    height: 28px;
   }
 
   .px-nav-items {
@@ -772,6 +809,8 @@ body.gate-open #work {
 @media (prefers-reduced-motion: reduce) {
   .px-nav-group-btn svg,
   .px-nav-group-btn,
+  .px-nav-group-toggle svg,
+  .px-nav-group-toggle,
   #nav .px-nav-close,
   #nav .navlinks a {
     transition: none;

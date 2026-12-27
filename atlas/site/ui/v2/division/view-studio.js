@@ -1,7 +1,7 @@
 // 공개 제작자 작업실 (#division/studio/:id) · 내 자료함 (#division/me · 일괄 50건 + 10초 되돌리기) · 스크랩 묶음 (#saved/division 공유)
 import {
   api, currentUser, escHtml, ico, relTime, formatGradeSummary, dictLabel,
-  GENRES, safeExternalLinkMeta, brandSvg, toast, uid,
+  GENRES, safeExternalLinkMeta, brandSvg, toast, uid, emptyBoxHTML,
 } from './api.js'
 import { autoGameThumbDataUri } from './upload.js'
 
@@ -111,7 +111,7 @@ export async function mountBookmarksView(host, { signal } = {}) {
           ${items.length ? items.map(it => it.unavailable
             ? `<div class="px-dv-lrow is-muted" data-px-item><div class="px-dv-lmain"><span class="px-dv-ltitle">볼 수 없는 항목 (삭제되거나 비공개 전환됨)</span></div><button type="button" class="px-dv-btn-subtle" data-unbm="${escHtml(it.postId)}">목록에서 빼기</button></div>`
             : `<div class="px-dv-lrow" data-px-item><div class="px-dv-lmain"><a class="px-dv-ltitle px-dv-ugc" href="#division/post/${escHtml(it.id)}">${escHtml(it.title)}</a><div class="px-dv-lsub" data-px-meta><span>${escHtml(it.boardName || '')}</span><span>${escHtml(it.author?.nickname || '')}</span><span class="num">${escHtml(relTime(it.bookmarkedAt || it.createdAt))}</span></div></div><button type="button" class="px-dv-btn-subtle" data-unbm="${escHtml(it.id)}">해제</button></div>`
-          ).join('') : `<div class="px-dv-empty">${window.ART?.['t2-empty-saved'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-saved']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>아직 스크랩한 분과 자료가 없습니다</h3><p>마음에 드는 게임이나 연수 자료의 책갈피를 눌러 모아 두십시오.</p></div>`}
+          ).join('') : emptyBoxHTML('t2-empty-saved', '아직 스크랩한 분과 자료가 없습니다', '마음에 드는 게임이나 연수 자료의 책갈피를 눌러 모아 두십시오.')}
         </div>
       </div>`
     } catch (err) {
@@ -176,7 +176,7 @@ export async function mountMe(host, { subtab = 'games', signal }) {
       <a role="tab" aria-selected="${tab === 'posts'}" href="#division/me/posts">내 글·연수</a>
       <a role="tab" aria-selected="${tab === 'bookmarks'}" href="#division/me/bookmarks">스크랩 묶음</a>
     </div>
-    <div id="pxMeBody"></div>
+    <div id="pxMeBody" class="px-dv-stack"></div>
   </div>`
 
   const body = host.querySelector('#pxMeBody')
@@ -210,7 +210,18 @@ export async function mountMe(host, { subtab = 'games', signal }) {
   const drawList = () => {
     drawBatchBar()
     if (!state.items.length) {
-      listEl.innerHTML = `<div class="px-dv-empty"><h3>표시할 자료가 없습니다</h3><p>새 콘텐츠를 등록하거나 필터를 초기화해 보십시오.</p></div>`
+      const filtered = Boolean(state.q || state.status)
+      const emptyCopy = {
+        games: ['아직 등록한 수업 게임이 없습니다', '첫 수업 게임을 올려 교실 자료를 아카이빙해 보십시오.', user.roleRank >= 10 ? '<a class="px-dv-btn-soft" href="#division/write/games">새 게임 등록</a>' : ''],
+        ideas: ['아직 남긴 아이디어가 없습니다', '아이디어 공유 탭에서 수업 게임 아이디어를 남겨 보십시오.', '<a class="px-dv-btn-soft" href="#division/ideas">아이디어 공유 열기</a>'],
+        posts: ['아직 작성한 글이나 연수 자료가 없습니다', '자유 게시판이나 연수 자료에 첫 글을 올려 보십시오.', user.roleRank >= 10 ? '<a class="px-dv-btn-soft" href="#division/write/free">자유 게시판 글쓰기</a>' : ''],
+      }[tab] || ['표시할 자료가 없습니다', '새 콘텐츠를 등록해 보십시오.', '']
+      listEl.innerHTML = emptyBoxHTML(
+        filtered ? 't2-empty-search' : 't2-creator-studio',
+        filtered ? '조건에 맞는 자료가 없습니다' : emptyCopy[0],
+        filtered ? '검색어나 상태 필터를 초기화해 보십시오.' : emptyCopy[1],
+        filtered ? '<button type="button" class="px-dv-btn-soft" data-me-reset>조건 초기화</button>' : emptyCopy[2],
+      )
       return
     }
     listEl.innerHTML = state.items.map(it => {
@@ -268,6 +279,14 @@ export async function mountMe(host, { subtab = 'games', signal }) {
   body.addEventListener('click', async e => {
     const b = e.target.closest('button')
     if (!b) return
+    if (b.matches('[data-me-reset]')) {
+      state.q = ''; state.status = ''
+      const inp = body.querySelector('[data-me-q]'); if (inp) inp.value = ''
+      const stBtn = body.querySelector('[data-me-status]')
+      if (stBtn) { stBtn.querySelector('span').textContent = '상태: 전체'; stBtn.classList.remove('has-val') }
+      load()
+      return
+    }
     if (b.matches('[data-me-status]')) {
       window.PXPop?.open?.({
         trigger: b, kind: 'select', label: '상태 필터', value: state.status,

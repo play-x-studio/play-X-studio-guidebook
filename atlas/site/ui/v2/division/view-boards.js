@@ -1,9 +1,9 @@
 // 공지사항 (#division/notice) · 자유 게시판 (#division/free) · 통합 상세 (#division/post/:id?comment=:cid) · 통합 검색 (#division/search/:q)
 import {
   api, currentUser, escHtml, ico, relTime, formatBytes, dictLabel,
-  NOTICE_CATS, FREE_CATS, REPORT_REASONS, TAB_BY_BOARD,
+  NOTICE_CATS, FREE_CATS, REPORT_REASONS, TAB_BY_BOARD, LICENSES,
   parseFilterSeg, serializeFilterSeg, readViewPref, saveViewPref, saveTabFilter,
-  safeExternalLinkMeta, brandSvg, toast, uid,
+  safeExternalLinkMeta, brandSvg, toast, uid, emptyBoxHTML,
 } from './api.js'
 import { renderPostContent } from './pm-render.js'
 import { openApprovalDialog } from './view-home.js'
@@ -103,7 +103,7 @@ export async function mountBoardList(host, { tabId, filterSeg = '', signal }) {
         ${!isNotice && user.signedIn && user.roleRank < 10 ? `<button type="button" class="px-dv-btn-soft" data-open-approval>승인 신청하기</button>` : ''}
       </div>
     </header>
-    <div id="pxBoardBody"></div>
+    <div id="pxBoardBody" class="px-dv-stack"></div>
   </div>`
 
   const body = host.querySelector('#pxBoardBody')
@@ -118,7 +118,7 @@ export async function mountBoardList(host, { tabId, filterSeg = '', signal }) {
       <label class="px-dv-ssearch">${ico('search', 14)}<input type="search" value="${escHtml(state.q)}" placeholder="${isNotice ? '공지 검색' : '자유 게시판 검색'}" aria-label="게시판 검색" data-bd-q></label>
       <button type="button" class="px-pop-trig${state.cat ? ' has-val' : ''}" data-bd-cat><span>${escHtml(state.cat ? dictLabel(cats, state.cat) : '말머리: 전체')}</span>${ico('chevron-down', 14)}</button>
       ${!isNotice ? `<button type="button" class="px-pop-trig" data-bd-scope><span>범위: ${escHtml(dictLabel(SEARCH_SCOPES, state.scope, '제목+내용'))}</span>${ico('chevron-down', 14)}</button>` : ''}
-      ${state.cat || state.q ? `<button type="button" class="px-dv-sreset" data-bd-reset>${ico('rotate-ccw', 13)}<span>초기화</span></button>` : ''}
+      <button type="button" class="px-dv-sreset" data-bd-reset${state.cat || state.q || (!isNotice && state.pref.unsolvedOnly) ? '' : ' hidden'}>${ico('rotate-ccw', 13)}<span>초기화</span></button>
       <div class="px-dv-sright">
         <button type="button" class="px-pop-trig" data-bd-sort><span>${state.sort === 'likes' ? '좋아요순' : state.sort === 'comments' ? '댓글 많은 순' : '최신순'}</span>${ico('chevron-down', 14)}</button>
         ${!isNotice ? `<button type="button" class="px-pop-trig" data-bd-view>${ico('settings-2', 14)}<span>보기</span>${ico('chevron-down', 14)}</button>` : ''}
@@ -132,13 +132,19 @@ export async function mountBoardList(host, { tabId, filterSeg = '', signal }) {
   const listEl = body.querySelector('#pxBdList')
   const metaEl = body.querySelector('#pxBdMeta')
   const pagerEl = body.querySelector('#pxBdPager')
+  const resetBtn = body.querySelector('[data-bd-reset]')
+  const hasFilter = () => Boolean(state.q || state.cat || (!isNotice && state.pref.unsolvedOnly))
+  const syncReset = () => { if (resetBtn) resetBtn.hidden = !hasFilter() }
 
   const syncUrl = () => {
+    syncReset()
     const seg = serializeFilterSeg({ q: state.q, cat: state.cat, scope: state.scope === 'text' ? '' : state.scope, sort: state.sort === 'new' ? '' : state.sort, page: state.page > 1 ? state.page : '' })
     try { history.replaceState(history.state, '', `#division/${tabId}` + (seg ? '/' + seg : '')) } catch {}
   }
 
   const load = async () => {
+    syncReset()
+    listEl.className = ''
     listEl.innerHTML = `<div class="px-dv-skel-list" aria-busy="true"><div class="px-dv-skel"></div><div class="px-dv-skel"></div><div class="px-dv-skel"></div></div>`
     try {
       const sp = new URLSearchParams({ board: tabId, page: String(state.page), limit: String(state.pref.pageSize || 20), sort: state.sort })
@@ -151,7 +157,23 @@ export async function mountBoardList(host, { tabId, filterSeg = '', signal }) {
       const total = res.total ?? items.length
       metaEl.innerHTML = `<span class="num">전체 ${total}건</span><span>${isNotice ? '운영자 이상이 작성한 공식 안내입니다' : '해결된 질문은 초록 배지로 표시됩니다'}</span>`
       if (!items.length) {
-        listEl.innerHTML = `<div class="px-dv-empty">${window.ART?.['t2-empty-search'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-search']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>조건에 맞는 글이 없습니다</h3><p>검색어나 말머리 필터를 초기화해 보십시오.</p></div>`
+        const filtered = hasFilter()
+        const spotKey = filtered ? 't2-empty-search' : 't2-creator-studio'
+        const heading = filtered
+          ? '조건에 맞는 글이 없습니다'
+          : isNotice ? '아직 등록된 공지사항이 없습니다' : '아직 올라온 글이 없습니다'
+        const desc = filtered
+          ? '검색어나 말머리 필터를 초기화해 보십시오.'
+          : isNotice ? '새로운 분과 소식과 업데이트, 연수 일정이 이곳에 게시됩니다.' : '게임 제작 중 궁금한 점이나 수업 나눔을 첫 글로 남겨 보십시오.'
+        const cta = filtered
+          ? '<button type="button" class="px-dv-btn-soft" data-bd-reset>조건 초기화</button>'
+          : isNotice && user.roleRank >= 50
+            ? '<a class="px-dv-btn-soft" href="#division/write/notice">첫 공지 작성하기</a>'
+            : !isNotice && user.roleRank >= 10
+              ? '<a class="px-dv-btn-soft" href="#division/write/free">첫 글 작성하기</a>'
+              : ''
+        listEl.className = ''
+        listEl.innerHTML = emptyBoxHTML(spotKey, heading, desc, cta)
         pagerEl.innerHTML = ''
         return
       }
@@ -313,11 +335,11 @@ export async function mountPostDetail(host, { postId, commentId = '', signal }) 
     ${game ? `<section class="px-dv-game-bar">
       <div class="px-dv-gb-info">
         <b>${escHtml(game.summary30 || post.title)}</b>
-        <small>교실 안심 조건 5항목 확인 완료 · 이용 허락 ${escHtml(game.license || 'CC BY-NC 4.0')}</small>
+        <small>교실 안심 조건 5항목 확인 완료 · 이용 허락 ${escHtml(dictLabel(LICENSES, game.license, game.license || 'CC BY-NC 4.0'))}</small>
       </div>
       <div class="px-dv-gb-acts">
         ${game.externalUrl ? `<a class="px-dv-btn-primary" href="${escHtml(game.externalUrl)}" target="_blank" rel="noopener noreferrer nofollow ugc" data-launch-game="${escHtml(post.id)}">${ico('external-link', 15)}<span>새 탭에서 게임 실행</span></a>` : ''}
-        <button type="button" class="px-dv-btn-ghost" data-broken-menu="${escHtml(post.id)}">${ico('link-broken', 14)}<span>실행이 안 되나요?</span></button>
+        <button type="button" class="px-dv-btn-ghost" data-broken-menu="${escHtml(post.id)}">${ico('link-horizontal-off', 14)}<span>실행이 안 되나요?</span></button>
       </div>
     </section>` : ''}
 
@@ -456,7 +478,7 @@ export async function mountPostDetail(host, { postId, commentId = '', signal }) 
       window.PXPop?.open?.({
         trigger: b, kind: 'menu', label: '실행 문제 빠른 제보', align: 'end', width: 268,
         items: [
-          { icon: 'link-broken', label: '링크가 열리지 않음', desc: '404·접속 불가·빈 화면', value: 'dead' },
+          { icon: 'link-horizontal-off', label: '링크가 열리지 않음', desc: '404·접속 불가·빈 화면', value: 'dead' },
           { icon: 'lock', label: '학생 로그인을 요구함', desc: '교실 안심 조건과 다름', value: 'login_required' },
           { icon: 'info', label: '광고·결제 요소가 있음', desc: '외부 광고·유료 결제 유도', value: 'ads_payment' },
           { sep: true },
@@ -546,7 +568,7 @@ export async function mountSearch(host, { query = '', signal }) {
       if (signal.aborted) return
       const items = data.items || []
       if (!items.length) {
-        resEl.innerHTML = `<div class="px-dv-empty">${window.ART?.['t2-empty-search'] ? `<img class="px-empty-spot" src="${window.ART['t2-empty-search']}" width="180" height="101" loading="lazy" alt="">` : ''}<h3>“${escHtml(term)}”에 해당하는 분과 글이 없습니다</h3><p>다른 키워드나 짧은 단어로 다시 찾아 보십시오.</p></div>`
+        resEl.innerHTML = emptyBoxHTML('t2-empty-search', `“${term}”에 해당하는 분과 글이 없습니다`, '다른 키워드나 짧은 단어로 다시 찾아 보십시오.')
         return
       }
       resEl.innerHTML = items.map(it => `<a class="px-dv-lrow" href="#division/post/${escHtml(it.id)}" data-px-item><div class="px-dv-lmain"><span class="px-dv-ltitle px-dv-ugc">${escHtml(it.title)}</span><div class="px-dv-lsub num" data-px-meta><span>${escHtml(it.boardName || '')}</span><span>${escHtml(it.author?.nickname || '')}</span><span>${escHtml(relTime(it.createdAt))}</span></div></div></a>`).join('')

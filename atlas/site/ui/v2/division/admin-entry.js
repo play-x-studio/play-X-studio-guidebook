@@ -157,12 +157,13 @@ async function mount(host, { subtab = 'reviews', signal } = {}) {
   const st = { filter: 'pending', q: '', items: [], selId: '', checked: new Set(), counts: {}, detail: null, diffTab: 'diff' }
 
   host.innerHTML = `<div class="px-dv-wrap is-wide px-adm-root" data-queue="${queue.id}">
-    <header class="px-dv-qhead"><div><h1>운영 콘솔</h1><p>콘텐츠 심사, 실행 제보와 신고를 한 흐름으로 처리합니다. 가입 신청과 등급 관리는 <a class="px-dv-text-link" href="#mypage/admin">회원 관리 페이지</a>에서 바로 처리합니다.</p></div>
+    <header class="px-dv-qhead"><div><h1>운영 콘솔</h1><p>콘텐츠 심사, 실행 제보와 신고를 한 흐름으로 처리합니다. 가입 신청과 등급 관리는 <a class="px-dv-inline-link" href="#mypage/admin">회원 관리 페이지</a>에서 바로 처리합니다.</p></div>
       <p class="px-adm-keys" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> 이동 · <kbd>A</kbd> 승인 · <kbd>R</kbd> 반려 · <kbd>H</kbd> 숨김</p></header>
     <div class="px-adm-shell">
       <nav class="px-adm-rail" aria-label="운영 큐">${queues.map(q => `<a href="#division/admin/${q.id}"${q.id === queue.id ? ' aria-current="page"' : ''}>${ico(q.icon, 16)}<span>${q.label}</span><em class="num" data-adm-count="${q.id}"></em></a>`).join('')}<a href="#mypage/admin">${ico('users', 16)}<span>회원·등급 관리</span></a></nav>
       <section class="px-adm-list" aria-label="${queue.label} 목록">
         <div class="px-adm-lhead">
+          <div class="px-adm-ltitle"><b>${queue.label}</b><span class="num" data-adm-lcnt></span></div>
           <label class="px-adm-qsel"><span class="px-dv-sr">운영 큐</span><select data-adm-qsel>${queues.map(q => `<option value="${q.id}"${q.id === queue.id ? ' selected' : ''}>${q.label}</option>`).join('')}</select></label>
           ${queue.id === 'approvals' ? `<div class="px-dv-lvseg is-sm" role="group" aria-label="승인 대상">${APPROVAL_FILTERS.map(f => `<button type="button" data-adm-filter="${f.value}" aria-pressed="${f.value === st.filter}">${f.label}</button>`).join('')}</div>` : ''}
           ${queue.id === 'members' ? `<label class="px-dv-ssearch is-wide">${ico('search', 14)}<input type="search" placeholder="닉네임·이메일 검색" aria-label="회원 검색" data-adm-q></label>` : ''}
@@ -194,6 +195,8 @@ async function mount(host, { subtab = 'reviews', signal } = {}) {
   }
   const drawRows = () => {
     drawBulk()
+    const lcnt = host.querySelector('[data-adm-lcnt]')
+    if (lcnt) lcnt.textContent = `${st.items.length}건`
     if (!st.items.length) {
       rowsEl.innerHTML = `<p class="px-dv-empty-line">${queue.id === 'audit' || queue.id === 'members' ? '표시할 기록이 없습니다.' : '처리할 항목이 없습니다. 잘 정리되어 있습니다.'}</p>`
       detailEl.innerHTML = `<div class="px-adm-empty">${ico('inbox', 24)}<p>목록에서 항목을 고르면 이곳에 상세 내용이 열립니다.</p></div>`
