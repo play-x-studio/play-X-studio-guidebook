@@ -294,6 +294,36 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
     const req = route.request(), u = new URL(req.url())
     const sub = u.pathname.replace(/^\/api\/division\/?/, '')
     const user = authData.stage === 'ready' ? authData.user : null
+    if (sub === 'members/profiles' && req.method === 'GET') {
+      return route.fulfill({
+        json: {
+          profiles: [{
+            userId: 'div-1', name: '김도윤', nickname: '도윤쌤', schoolLevel: 'elementary', schoolLevelLabel: '초등',
+            schoolName: '한빛초등학교', positionTitle: '분과장', gradeLabel: '5학년',
+            careerText: '초등 교직 9년차 · 에듀테크 선도교사', avatar: '', avatarPreset: 'user',
+            links: [{ platform: 'youtube', url: 'https://youtube.com/@example' }],
+            guidebookParts: [{ id: 'part-design', partGroup: '게임 만들기', tabSlug: 'design', tabName: '게임 설계' }],
+            version: 1, isMine: false,
+          }],
+          myProfile: null, canCreate: false, canViewRoles: false, canManage: false,
+          counts: { profiles: 1, roles: null, guidebook: 1 },
+        }
+      })
+    }
+    if (sub === 'members/guidebook' && req.method === 'GET') {
+      return route.fulfill({
+        json: {
+          parts: [{
+            id: 'part-design', no: 1, partGroup: '게임 만들기', tabSlug: 'design', tabName: '게임 설계',
+            version: 1, assignees: [{ userId: 'div-1', name: '김도윤', nickname: '도윤쌤', schoolLevel: 'elementary', avatar: '' }],
+          }],
+          canEdit: false, canViewRoles: false, counts: { profiles: 1, roles: null, guidebook: 1 },
+        }
+      })
+    }
+    if (sub.startsWith('members/')) {
+      return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: '분과원 이상만 이용할 수 있습니다.' } } })
+    }
     if (sub === 'home' && req.method() === 'GET') {
       const pubGames = postsStore.filter(x => x.boardId === 'showcase')
       const pubFeed = postsStore.filter(x => user || x.boardId === 'notice' || x.boardId === 'training')
@@ -693,9 +723,9 @@ const runGuideAccessAndCore = async () => {
       divLinks: document.querySelectorAll('#nav-grp-division>a').length,
       divIcons: document.querySelectorAll('#nav-grp-division>a svg.icon').length
     }))
-    assert(side.links <= 21 && side.groups <= 6, '사이드바 항목이 늘었습니다. ' + JSON.stringify(side))
-    assert.equal(side.divLinks, 5, '게임 분과 하위 탭 수')
-    assert.equal(side.divIcons, 5, '게임 분과 하위 탭 아이콘 수')
+    assert(side.links <= 22 && side.groups <= 6, '사이드바 항목이 늘었습니다. ' + JSON.stringify(side))
+    assert.equal(side.divLinks, 6, '게임 분과 하위 탭 수')
+    assert.equal(side.divIcons, 6, '게임 분과 하위 탭 아이콘 수')
     assert.equal(side.steps, 6, '바이브 코딩 단계 수')
     // 사이드바 위계: 게임 분과 헤더와 일반 묶음 헤더의 크기·굵기가 일치하고, 분야·분과 항목보다 굵어야 합니다.
     const type = await p3.evaluate(() => ['.px-nav-group-btn', '.px-nav-group-link', '#nav .px-nav-items>a:not([aria-current])', '#nav-grp-division>a:not([aria-current])'].map(q => { const s = getComputedStyle(document.querySelector(q)); return [parseFloat(s.fontSize), Number(s.fontWeight)] }))
@@ -931,6 +961,16 @@ const runGuideAccessAndCore = async () => {
       return { count: items.length, bad: bad.length, over: document.documentElement.scrollWidth - innerWidth }
     })
     assert(divAudit.count >= 1 && divAudit.bad === 0 && divAudit.over <= 1, '게임 분과 홈 배지 예산/오버플로 위반: ' + JSON.stringify(divAudit))
+    await p3.goto(guideBase + '#division/members')
+    await p3.waitForFunction(() => pathNow === 'division/members' && Boolean(window.PX_DIVISION_MEMBERS) && document.querySelector('.px-mb-card'))
+    const membersAudit = await p3.evaluate(() => ({
+      cards: document.querySelectorAll('.px-mb-card').length,
+      tabs: document.querySelectorAll('.px-mb-seg a').length,
+      over: document.documentElement.scrollWidth - innerWidth,
+    }))
+    assert(membersAudit.cards >= 1 && membersAudit.tabs >= 2 && membersAudit.over <= 1, '프로필 및 역할 화면 검증 실패: ' + JSON.stringify(membersAudit))
+    await p3.goto(guideBase + '#division/members/guidebook')
+    await p3.waitForFunction(() => pathNow === 'division/members/guidebook' && document.querySelector('.px-mb-table'))
     await p3.goto(guideBase + '#division/games')
     await p3.waitForFunction(() => pathNow === 'division/games' && document.querySelector('[data-px-strip]'))
     const gamesStrip = await p3.evaluate(() => {

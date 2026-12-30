@@ -217,7 +217,7 @@ window.PX_MYPAGE=(()=>{
    const img=new Image()
    img.onload=()=>{
     try{
-     const size=160,c=document.createElement('canvas')
+     const size=320,c=document.createElement('canvas')
      c.width=c.height=size
      const ctx=c.getContext('2d')
      const side=Math.min(img.naturalWidth,img.naturalHeight)
@@ -656,7 +656,7 @@ window.PX_MYPAGE=(()=>{
        ${restoreBtn}
        ${st.avatar?`<button type="button" class="px-btn-secondary" data-avatar-clear>${icon('trash',16)}이미지 삭제</button>`:''}
       </div>
-      <p class="px-mp-help">PNG·JPG·WebP 이미지를 올리면 160×160 정사각형으로 자동 최적화되어 저장됩니다.</p>
+      <p class="px-mp-help">PNG·JPG·WebP 이미지를 올리면 320×320 정사각형으로 자동 최적화되어 저장됩니다.</p>
      </div>
     </div>
     <div class="px-mp-preset-block">

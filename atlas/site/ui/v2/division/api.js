@@ -214,6 +214,8 @@ export function safeExternalLinkMeta(rawUrl) {
       [/docs\.google\.com|drive\.google\.com|sites\.google\.com/, 'google', 'Google'],
       [/instagram\.com/, 'instagram', 'Instagram'],
       [/threads\.net|threads\.com/, 'threads', 'Threads'],
+      [/blog\.naver\.com/, 'naver_blog', '네이버 블로그'],
+      [/indischool\.com/, 'indischool', '인디스쿨'],
     ]
     for (const [re, brand, name] of known) {
       if (re.test(host)) return { url: u.href, host, brand, name, trusted: true, path: (u.pathname + u.search).slice(0, 48) }

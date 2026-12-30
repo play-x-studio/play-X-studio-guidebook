@@ -25,8 +25,8 @@ const DATA_AVATAR_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/
 const ITEM_ID_RE = /^[a-z0-9-]{1,64}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const DEFAULT_JOB_TITLE = '수업 게임 제작자'
-const MAX_AVATAR_DATA_LEN = 96 * 1024
-const MAX_PROFILE_BODY = 110 * 1024
+const MAX_AVATAR_DATA_LEN = 180 * 1024
+const MAX_PROFILE_BODY = 200 * 1024
 const MAX_SYNC_BODY = 36 * 1024
 const MAX_SMALL_BODY = 8 * 1024
 
@@ -1266,6 +1266,10 @@ export async function authDeleteAccount(context, opts = {}) {
       db.prepare('DELETE FROM idempotency_keys WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM training_progress WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM studio_features WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM division_profile_links WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM division_profiles WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM division_roles WHERE user_id=?1').bind(session.row.user_id),
+      db.prepare('DELETE FROM guidebook_part_assignees WHERE user_id=?1').bind(session.row.user_id),
       db.prepare('DELETE FROM admin_profiles WHERE user_id=?1').bind(session.row.user_id)
     ]
     if ((activity?.cnt ?? 0) === 0) {

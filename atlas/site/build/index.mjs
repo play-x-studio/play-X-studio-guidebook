@@ -45,6 +45,7 @@ const questCssSrc=fs.existsSync('site/ui/v2/quest/quest.css')?read('site/ui/v2/q
 const divFiles=fs.readdirSync('site/ui/v2/division').filter(f=>f.endsWith('.js')).sort()
 const divAllSrc=divFiles.map(f=>read('site/ui/v2/division/'+f)).join('\n')
 const divCssSrc=read('site/ui/v2/division/division.css')
+const divMembersCssSrc=read('site/ui/v2/division/members.css')
 if(!preview&&(terms.length<110||new Set(terms.map(t=>t.term)).size!==terms.length||terms.some(t=>!t.group||!t.example||!t.contrast)||Object.keys(practice).length<20))throw Error('용어 또는 실무 원고를 확인합니다.')
 
 // 챗봇 지식은 화면용으로 가공하기 전 원고에서 뽑습니다. 원고를 고치면 함께 다시 만들어집니다.
@@ -278,10 +279,11 @@ const scanIcons=src=>[
  ...Array.from(src.matchAll(/(?:icon|ico|IC)\(\s*['"]([a-z0-9-]+)['"]/g),m=>m[1]),
  ...Array.from(src.matchAll(/\bicon\s*:\s*['"]([a-z0-9-]+)['"]/g),m=>m[1]),
 ]
-const divCoreSrc=divFiles.filter(f=>f!=='editor-entry.js'&&f!=='admin-entry.js').map(f=>read('site/ui/v2/division/'+f)).join('\n')
+const divCoreSrc=divFiles.filter(f=>f!=='editor-entry.js'&&f!=='admin-entry.js'&&f!=='members-entry.js').map(f=>read('site/ui/v2/division/'+f)).join('\n')
 const divEdSrc=read('site/ui/v2/division/editor-entry.js')
 const divAdmSrc=read('site/ui/v2/division/admin-entry.js')
-const iconNames=new Set([...data.cats.flatMap(c=>[c.icon,...c.subs.map(s=>s[4])]),...Object.values(questScenes).flatMap(q=>(q?.steps||[]).map(s=>s.icon).filter(Boolean)),'trophy','users','square','flask-conical','arrow-left','chevron-right','layers','target','clock-3','list-ordered','square-stack','book-open','rotate-3d','chevron-down','chevron-up','book-open-check','pencil-ruler','play','pause','bookmark','bookmark-check','bookmark-plus','check','check-check','download','route','book-open-text','columns-2','house','search','panels-top-left','list-tree','info','folder-open','folder-plus','list','x','panel-left','move-horizontal','circle-check','a-large-small','rotate-ccw','circle-play','arrow-up-right','arrow-right','copy','box','link','link-2-off','external-link','library-big','text-search','chevron-left','arrow-up','list-filter','file-text','scan','arrow-down','maximize-2','expand','shrink','camera','eye','eye-off','menu','image','compass','notebook-tabs','chart-no-axes-combined','globe','focus','printer','split','files','wrench','send','shield-check','shield','circle-x','stethoscope','terminal','refresh-cw','sliders-horizontal','file-check','life-buoy','sparkles','bell','pin','pen-line','heart','message-square','messages-square','megaphone','lightbulb','presentation','joystick','paperclip','upload','archive','share-2','calendar','ellipsis','lock','trash','settings-2','flag','wand-sparkles','circle-question-mark','log-out','user','plus','layout-grid','layout-list','zap','shapes','video','inbox',...scanIcons(ui+'\n'+questJsSrc+'\n'+mypageJs+'\n'+popCoreSrc+'\n'+popExtraSrc+'\n'+divCoreSrc)])
+const divMembersSrc=read('site/ui/v2/division/members-entry.js')
+const iconNames=new Set([...data.cats.flatMap(c=>[c.icon,...c.subs.map(s=>s[4])]),...Object.values(questScenes).flatMap(q=>(q?.steps||[]).map(s=>s.icon).filter(Boolean)),'trophy','users','square','flask-conical','arrow-left','chevron-right','layers','target','clock-3','list-ordered','square-stack','book-open','rotate-3d','chevron-down','chevron-up','book-open-check','pencil-ruler','play','pause','bookmark','bookmark-check','bookmark-plus','check','check-check','download','route','book-open-text','columns-2','house','search','panels-top-left','list-tree','info','folder-open','folder-plus','list','x','panel-left','move-horizontal','circle-check','a-large-small','rotate-ccw','circle-play','arrow-up-right','arrow-right','copy','box','link','link-2-off','external-link','library-big','text-search','chevron-left','arrow-up','list-filter','file-text','scan','arrow-down','maximize-2','expand','shrink','camera','eye','eye-off','menu','image','compass','notebook-tabs','chart-no-axes-combined','globe','focus','printer','split','files','wrench','send','shield-check','shield','circle-x','stethoscope','terminal','refresh-cw','sliders-horizontal','file-check','life-buoy','sparkles','bell','pin','pen-line','heart','message-square','messages-square','megaphone','lightbulb','presentation','joystick','paperclip','upload','archive','share-2','calendar','ellipsis','lock','trash','settings-2','flag','wand-sparkles','circle-question-mark','log-out','user','plus','layout-grid','layout-list','zap','shapes','video','inbox','id-card','pencil',...scanIcons(ui+'\n'+questJsSrc+'\n'+mypageJs+'\n'+popCoreSrc+'\n'+popExtraSrc+'\n'+divCoreSrc)])
 const loadIcon=async name=>{
  const f='node_modules/lucide/dist/esm/icons/'+name+'.mjs'
  if(!fs.existsSync(f))return ''
@@ -295,6 +297,7 @@ const lazyIcons=async names=>{
 }
 const editorIconBanner=await lazyIcons([...scanIcons(divEdSrc),'bold','italic','underline','strikethrough','highlighter','heading-2','heading-3','pilcrow','table','quote','code','minus','undo-2','redo-2','eraser','list-collapse','panel-right-open','panel-right-close','minimize-2','link-broken'])
 const adminIconBanner=await lazyIcons([...scanIcons(divAdmSrc),'scroll-text','user-check','link-horizontal-off'])
+const membersIconBanner=await lazyIcons(scanIcons(divMembersSrc))
 // 엔진만 바뀌어도 새 주소로 받게 합니다.
 const engineHash=createHash('sha256')
 for(const mod of ['matter','planck','drawing','space','arcade','pixi','excalibur','konva','rapier','babylon','billboard','pet']){
@@ -329,6 +332,7 @@ if(fs.existsSync('site/media/quest')){
  }
 }
 write('styles/division.css',transformSync(divCssSrc,{loader:'css',minify:true,charset:'utf8'}).code)
+write('styles/division-members.css',transformSync(divMembersCssSrc,{loader:'css',minify:true,charset:'utf8'}).code)
 const shareDivisionMods={
  name:'px-division-shared',
  setup(b){
@@ -339,6 +343,7 @@ const shareDivisionMods={
 }
 for(const [entry,outFile,useShared,banner] of [
  ['site/ui/v2/division/index.js','scripts/division.js',false,''],
+ ['site/ui/v2/division/members-entry.js','scripts/division-members.js',true,membersIconBanner],
  ['site/ui/v2/division/admin-entry.js','scripts/division-admin.js',true,adminIconBanner],
  ['site/ui/v2/division/editor-entry.js','scripts/division-editor.js',true,editorIconBanner],
 ]){
@@ -364,7 +369,7 @@ if(release){
  for(const name of LANDING_MEDIA)copy('site/media/landing/'+name+'.webp','landing/'+name+'.webp')
 }
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,versus,easyTerms,learningPaths,questScenes,questJsSrc,questCssSrc,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,profileModalJs,profileModalCss,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
+const corpus=JSON.stringify([data,versus,easyTerms,learningPaths,questScenes,questJsSrc,questCssSrc,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,profileModalJs,profileModalCss,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,divMembersCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')
@@ -373,9 +378,9 @@ for(const [name,layer,css] of [['concepts','views',viewsCss],['optics','demos',d
 }
 const assetHashes=[
  ...['images','models','engines','licenses',...(release?['landing']:[])].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
- ...['scripts/versus.js','styles/concepts.css','styles/optics.css','scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/profile-modal.js','styles/profile-modal.css','scripts/pop.js','scripts/pop-extra.js','scripts/quest.js','scripts/quest-scenes.js','styles/quest.css','scripts/division.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
+ ...['scripts/versus.js','styles/concepts.css','styles/optics.css','scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/profile-modal.js','styles/profile-modal.css','scripts/pop.js','scripts/pop-extra.js','scripts/quest.js','scripts/quest-scenes.js','styles/quest.css','scripts/division.js','scripts/division-members.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css','styles/division-members.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
 ]
-const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,profileModalJs,profileModalCss,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,adminCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
+const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,profileModalJs,profileModalCss,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,divMembersCssSrc,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,adminCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
 const index={DATA:data,ART:art,SOURCES:widths,ICONS:icons,BRAND_ICONS,PX_VERSION:version,PX_RELEASE:release}
 write('scripts/catalog.js','Object.assign(window,'+JSON.stringify(index)+')')
 const layerOrder='@layer reset, tokens, base, shell, components, views, demos;'

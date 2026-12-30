@@ -69,8 +69,8 @@ for (const bg of ['silk', 'night', 'tall', 'tall-night']) {
 }
 const FORBIDDEN_PUBLIC_REFS = [
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/chat-index.js', 'scripts/mypage.js', 'scripts/profile-modal.js',
-  'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js',
-  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css', 'styles/profile-modal.css',
+  'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-members.js', 'scripts/division-admin.js', 'scripts/division-editor.js',
+  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css', 'styles/division-members.css', 'styles/profile-modal.css',
   'entries/', 'models/cat.glb', 'chat/',
   '/api/ask', '/api/find', '/api/posts', '/api/division', '/api/media', '/api/admin',
   '/api/auth/register', '/api/auth/login', '__PX_GUIDE_TOKEN__',
@@ -192,11 +192,11 @@ for (const ch of DATA.items) {
 
 const expected = new Set([
   'index.html', 'landing.js', 'landing.css', 'guide/index.html', '404.html', 'privacy.html', 'terms.html',
-  'robots.txt', '_headers', '_routes.json', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css',
+  'robots.txt', '_headers', '_routes.json', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css', 'styles/division-members.css',
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png',
   'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js', 'scripts/versus.js', 'styles/optics.css', 'styles/concepts.css',
-  'scripts/errors.js', 'scripts/mypage.js', 'scripts/profile-modal.js', 'styles/profile-modal.css', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/quest.js', 'scripts/quest-scenes.js', 'styles/quest.css', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
+  'scripts/errors.js', 'scripts/mypage.js', 'scripts/profile-modal.js', 'styles/profile-modal.css', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/quest.js', 'scripts/quest-scenes.js', 'styles/quest.css', 'scripts/division.js', 'scripts/division-members.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
   'models/station.glb', 'models/coast.glb', 'models/cat.glb'
 ])
 for (const name of LANDING_MEDIA) expected.add('landing/' + name + '.webp')
@@ -216,9 +216,11 @@ assert(gzipSync(readFileSync(join(root, 'scripts/pop.js')), { level: 9 }).length
 assert(gzipSync(readFileSync(join(root, 'scripts/pop-extra.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop-extra.js gzip 상한(6KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'styles/pop.css')), { level: 9 }).length <= 5 * 1024, 'styles/pop.css gzip 상한(5KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/division.js')), { level: 9 }).length <= 38 * 1024, 'scripts/division.js gzip 상한(38KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/division-members.js')), { level: 9 }).length <= 18 * 1024, 'scripts/division-members.js gzip 상한(18KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/division-admin.js')), { level: 9 }).length <= 14 * 1024, 'scripts/division-admin.js gzip 상한(14KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/division-editor.js')), { level: 9 }).length <= 165 * 1024, 'scripts/division-editor.js gzip 상한(165KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'styles/division.css')), { level: 9 }).length <= 14 * 1024, 'styles/division.css gzip 상한(14KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/division-members.css')), { level: 9 }).length <= 6 * 1024, 'styles/division-members.css gzip 상한(6KB) 초과')
 
 const privacyHtml = read('privacy.html')
 const termsHtml = read('terms.html')

@@ -1,6 +1,6 @@
 'use strict'
 const shell={scenes:'시연 모아 보기',home:'가이드 홈',contents:'전체 목차',paths:'목표별 읽기 순서',saved:'보관함',compare:'도구 비교',sources:'자료와 출처',lexicon:'용어 백과',errors:'오류 메시지 사전',ui:'화면 도감',recommend:'상황별 추천',mypage:'마이페이지',division:'게임 분과'}
-const DIVISION_SUBS=[['notice','공지사항','megaphone'],['free','자유 게시판','messages-square'],['ideas','아이디어 공유','lightbulb'],['training','연수 자료','presentation'],['games','게임 콘텐츠 배포','joystick']]
+const DIVISION_SUBS=[['notice','공지사항','megaphone'],['members','프로필 및 역할','id-card'],['free','자유 게시판','messages-square'],['ideas','아이디어 공유','lightbulb'],['training','연수 자료','presentation'],['games','게임 콘텐츠 배포','joystick']]
 function legacyDivision(path){
  if(path==='topic/lab'||path.startsWith('topic/lab/'))return 'division/games'
  if(path==='community'||path==='community/')return 'division'
@@ -315,7 +315,7 @@ function openFinder(){
   const task=findTasks(q)
   // 이름을 모를 때는 생김새로 찾는 도감으로 넘깁니다.
   const look=q.length>1&&!term?`<a href="${guideHref('ui')}" data-ui-ask="${esc(input.value.trim())}">${icon('panels-top-left',18)}<span><strong>화면 도감에서 “${esc(input.value.trim())}” 찾기</strong><small>이름을 몰라도 생김새로 찾습니다</small></span>${icon('arrow-up-right',16)}</a>`:''
-  const divCmds=[['division','users','게임 분과 홈','공지·소통·아이디어·연수·게임 배포'],['division/notice','megaphone','공지사항','게임 분과 공식 안내'],['division/free','messages-square','자유 게시판','승인 회원 질문과 수업 나눔'],['division/ideas','lightbulb','아이디어 공유','게임 아이디어를 쓰레드처럼 기록'],['division/training','presentation','연수 자료','강의안·실습 자료팩·시리즈 연수'],['division/games','joystick','게임 콘텐츠 배포','학교급·학년별 수업 게임 아카이브'],['division/write/games','plus','게임 올리기','새 수업 게임 등록'],['division/me','archive','내 자료함','내 게임·초안·스크랩 묶음']]
+  const divCmds=[['division','users','게임 분과 홈','공지·소통·아이디어·연수·게임 배포'],['division/notice','megaphone','공지사항','게임 분과 공식 안내'],['division/members','id-card','프로필 및 역할','분과원 프로필·업무 분장·가이드북 담당 파트'],['division/free','messages-square','자유 게시판','승인 회원 질문과 수업 나눔'],['division/ideas','lightbulb','아이디어 공유','게임 아이디어를 쓰레드처럼 기록'],['division/training','presentation','연수 자료','강의안·실습 자료팩·시리즈 연수'],['division/games','joystick','게임 콘텐츠 배포','학교급·학년별 수업 게임 아카이브'],['division/write/games','plus','게임 올리기','새 수업 게임 등록'],['division/me','archive','내 자료함','내 게임·초안·스크랩 묶음']]
   const divHits=q?divCmds.filter(([,,t,d])=>normalize(t+d).includes(q)):divCmds.slice(0,3)
   const divList=(divHits.length||q.length>=2)?'<p>게임 분과</p>'+divHits.map(([to,ic,t,d])=>link(to,icon(ic,18)+`<span><strong>${esc(t)}</strong><small>${esc(d)}</small></span>`+icon('arrow-up-right',16))).join('')+(q.length>=2?link('division/search/'+encodeURIComponent(input.value.trim()),icon('search',18)+`<span><strong>게임 분과에서 “${esc(input.value.trim())}” 찾기</strong><small>공지·자유·아이디어·연수·게임 통합 검색</small></span>`+icon('arrow-up-right',16)):''):''
   const empty=q&&!results.length&&!task&&!errHits.length&&!divHits.length?(ART['t2-empty-search']?`<img class="px-empty-spot" src="${ART['t2-empty-search']}" width="180" height="101" loading="lazy" decoding="async" alt="">`:'')+'<div class="topics">'+fieldList()+'</div>':''

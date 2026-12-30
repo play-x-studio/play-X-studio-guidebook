@@ -62,11 +62,15 @@ function breadcrumbHTML(key,c,o,sub){
  }else if(key==='division'){
   const segs=location.hash.slice(1).split('/')
   const seg=segs[1]||''
-  const labels={notice:'공지사항',free:'자유 게시판',ideas:'아이디어 공유',training:'연수 자료',games:'게임 콘텐츠 배포',write:'새 글 작성',edit:'글 수정',post:'게시글',search:'분과 검색',studio:'제작자 작업실',me:'내 자료함',admin:'운영 콘솔'}
+  const labels={notice:'공지사항',members:'프로필 및 역할',free:'자유 게시판',ideas:'아이디어 공유',training:'연수 자료',games:'게임 콘텐츠 배포',write:'새 글 작성',edit:'글 수정',post:'게시글',search:'분과 검색',studio:'제작자 작업실',me:'내 자료함',admin:'운영 콘솔'}
   if(seg&&labels[seg]){
    parts.push(['division','게임 분과'])
    if(seg==='write'&&segs[2]&&labels[segs[2]])parts.push(['division/'+segs[2],labels[segs[2]]],['','글쓰기'])
-   else parts.push(['',labels[seg]])
+   else if(seg==='members'&&segs[2]){
+    const mLabels={roles:'역할',guidebook:'가이드북 담당 파트'}
+    if(mLabels[segs[2]])parts.push(['division/members',labels.members],['',mLabels[segs[2]]])
+    else parts.push(['',labels.members])
+   }else parts.push(['',labels[seg]])
   }else parts.push(['','게임 분과'])
  }else if(key!=='home'){
   parts.push(['',shell[key]||'찾을 수 없는 페이지'])

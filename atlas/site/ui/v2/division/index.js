@@ -45,6 +45,14 @@ function mount(mainEl, path) {
         await mountHome(host, { signal })
       } else if (r.sub === 'notice' || r.sub === 'free') {
         await mountBoardList(host, { tabId: r.sub, filterSeg: r.a, signal })
+      } else if (r.sub === 'members') {
+        host.innerHTML = '<div class="px-dv-wrap"><p class="px-dv-empty-line">프로필 및 역할을 불러오는 중입니다...</p></div>'
+        await Promise.all([
+          window.PX_LOAD.style('styles/division-members.css'),
+          window.PX_DIVISION_MEMBERS ? Promise.resolve() : window.PX_LOAD.script('scripts/division-members.js'),
+        ])
+        if (signal.aborted) return
+        await window.PX_DIVISION_MEMBERS.mount(host, { subtab: r.a || 'profiles', signal })
       } else if (r.sub === 'ideas') {
         await mountIdeas(host, { filterSeg: r.a, signal })
       } else if (r.sub === 'training') {
