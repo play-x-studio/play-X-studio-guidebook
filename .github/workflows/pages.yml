@@ -90,7 +90,7 @@ jobs:
   deploy:
     name: Cloudflare Pages 운영 배포
     needs: build
-    if: github.repository == 'djqanrudgns12/play-X-studio-guidebook' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.ready == 'true'
+    if: github.repository == 'play-x-studio/play-X-studio-guidebook' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
