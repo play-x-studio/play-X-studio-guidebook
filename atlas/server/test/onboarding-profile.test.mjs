@@ -13,7 +13,7 @@ import {
 } from '../auth.mjs'
 import { handleMembership } from '../membership.mjs'
 import { guard } from '../access.mjs'
-import { parseSchoolQuery, schoolLevelFromKind } from '../neis.mjs'
+import { parseSchoolQuery, schoolLevelFromKind, searchNeisSchools } from '../neis.mjs'
 import { createHash } from 'node:crypto'
 
 const ORIGIN = 'https://play-x-studio.pages.dev'
@@ -154,6 +154,38 @@ test('NEIS 검색어 파싱 및 학교종류 → school_level 자동 매핑 검�
   assert.equal(schoolLevelFromKind('특수학교'), 'other')
   assert.equal(schoolLevelFromKind('각종학교'), 'other')
   assert.equal(schoolLevelFromKind(''), 'other')
+})
+
+test('NEIS 요청 시 Accept: application/json 헤더를 보내지 않아 HTTP 500 회귀를 방지한다', async () => {
+  const fetchImpl = async (url, init = {}) => {
+    const headers = new Headers(init?.headers || {})
+    if ((headers.get('accept') || '').toLowerCase().includes('application/json')) {
+      return new Response('Internal Server Error', { status: 500 })
+    }
+    assert.match(String(url), /Type=json/)
+    return new Response(JSON.stringify({
+      schoolInfo: [
+        { head: [{ list_total_count: 1 }, { RESULT: { CODE: 'INFO-000', MESSAGE: '정상 처리되었습니다.' } }] },
+        {
+          row: [{
+            ATPT_OFCDC_SC_CODE: 'Q10',
+            ATPT_OFCDC_SC_NM: '전남광주통합특별시교육청(전남)',
+            SD_SCHUL_CODE: '8512038',
+            SCHUL_NM: '여수한려초등학교',
+            SCHUL_KND_SC_NM: '초등학교',
+            ORG_RDNMA: '전라남도 여수시 둔덕동'
+          }]
+        }
+      ]
+    }), { status: 200, headers: { 'Content-Type': 'application/json;charset=UTF-8' } })
+  }
+  const out = await searchNeisSchools({ env: { NEIS_API_KEY: 'valid-key' }, q: '여수한려초', fetchImpl })
+  assert.equal(out.ok, true)
+  assert.equal(out.items.length, 1)
+  assert.equal(out.items[0].name, '여수한려초등학교')
+  assert.equal(out.items[0].code, '8512038')
+  assert.equal(out.items[0].level, 'elementary')
+  assert.equal(out.items[0].officeShort, '전남')
 })
 
 test('신규 가입 → limited 세션 NEIS 검색·닉네임 검증·기본 정보 저장 → 관리자 조회 → 승인 후 재노출 0회', async () => {

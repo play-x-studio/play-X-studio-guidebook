@@ -2,7 +2,7 @@
 // API 키는 env.NEIS_API_KEY Secret에서만 읽으며 클라이언트·로그·오류 응답에 절대 노출하지 않습니다.
 
 const NEIS_SCHOOL_INFO_URL = 'https://open.neis.go.kr/hub/schoolInfo'
-const NEIS_TIMEOUT_MS = 4500
+const NEIS_TIMEOUT_MS = 7000
 const CACHE_TTL_SEC = 12 * 60 * 60
 
 export const NEIS_OFFICES = Object.freeze({
@@ -109,7 +109,7 @@ function normalizeRow(row) {
   const officeCode = cleanQueryText(String(row?.ATPT_OFCDC_SC_CODE ?? ''), 8)
   const name = cleanQueryText(String(row?.SCHUL_NM ?? ''), 60)
   const kind = cleanQueryText(String(row?.SCHUL_KND_SC_NM ?? ''), 24)
-  if (!code || !name || !isValidOfficeCode(officeCode)) return null
+  if (!code || !name || !/^[A-Z]\d{2}$/.test(officeCode)) return null
   const officeName = cleanQueryText(String(row?.ATPT_OFCDC_SC_NM ?? ''), 32) || officeNameOf(officeCode)
   return {
     code,
@@ -132,8 +132,9 @@ async function queryNeisOnce({ apiKey, schoolQuery, officeCode, fetchImpl }) {
   url.searchParams.set('SCHUL_NM', schoolQuery)
   if (officeCode) url.searchParams.set('ATPT_OFCDC_SC_CODE', officeCode)
 
+  // open.neis.go.kr는 Accept: application/json 헤더를 보내면 서버 내부 오류(HTTP 500)를 반환하므로
+  // Type=json 쿼리 파라미터만 전달하고 Accept 헤더를 강제하지 않습니다.
   const res = await fetchImpl(url.toString(), {
-    headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(NEIS_TIMEOUT_MS)
   })
   if (!res.ok) throw Error('neis_http_' + res.status)
