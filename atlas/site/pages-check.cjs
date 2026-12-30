@@ -294,7 +294,7 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
     const req = route.request(), u = new URL(req.url())
     const sub = u.pathname.replace(/^\/api\/division\/?/, '')
     const user = authData.stage === 'ready' ? authData.user : null
-    if (sub === 'members/profiles' && req.method === 'GET') {
+    if (sub === 'members/profiles' && req.method() === 'GET') {
       return route.fulfill({
         json: {
           profiles: [{
@@ -310,7 +310,7 @@ const mockAuth = async (p, overrides = {}, opts = {}) => {
         }
       })
     }
-    if (sub === 'members/guidebook' && req.method === 'GET') {
+    if (sub === 'members/guidebook' && req.method() === 'GET') {
       return route.fulfill({
         json: {
           parts: [{
