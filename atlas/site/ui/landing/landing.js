@@ -102,7 +102,7 @@ const url=new URL(location.href)
 const problem=url.searchParams.get('auth_error')
 let feedback=problem?(Object.hasOwn(reasons,problem)?reasons[problem]:'로그인을 마치지 못했습니다. 다시 시도해 주십시오.'):''
 if(problem)history.replaceState(null,'',url.pathname+url.hash)
-let me,loading=0,busy=false,last='home'
+let me,loading=0,busy=false,last='home',autoModalKey=''
 const go=dest=>location.hash.slice(1)===dest?render():location.hash=dest
 const jumpKey='px-guide-destination'
 function safeRoute(hash){
@@ -147,13 +147,46 @@ const screens={
    info(account,'Google 계정 식별자와 확인된 이메일, 신청 시각, 동의 기록을 가입 심사와 계정 관리에 사용합니다. 대기 중에는 30일, 반려 시 14일, 승인 시 탈퇴까지 보관합니다. 동의를 거부할 수 있으며 이 경우 가입 신청은 어렵습니다.')+policies+
    '<label><input type="checkbox" id="agree">[필수] 이용약관에 동의합니다.</label><label><input type="checkbox" id="privacy">[필수] 개인정보 수집·이용에 동의합니다.</label>'+
    actions(act('submit',me.stage==='rejected'?'다시 신청하기':'가입 신청하기'),act('switch','다른 계정 선택',''))),
- pending:()=>message('가입 신청을 받았습니다','운영자가 확인 중입니다. 나중에 같은 Google 계정으로 로그인해 결과를 확인해 주십시오.',
-   info(account,'접수일　'+new Date(me.appliedAt).toLocaleDateString('ko-KR'))+actions(act('refresh','승인 상태 확인'),link('cancel','신청 취소'),logout())),
+ pending:()=>{
+   const needProfile=me.profileCompleted===false
+   return message('가입 신청을 받았습니다','운영자가 확인 중입니다. 나중에 같은 Google 계정으로 로그인해 결과를 확인해 주십시오.',
+     info(account,'접수일　'+new Date(me.appliedAt).toLocaleDateString('ko-KR')+'<span data-profile-line></span>')+
+     actions(...(needProfile?[act('profile','기본 정보 입력하기','primary')]:[]),act('refresh','승인 상태 확인',needProfile?'secondary':'primary'),link('cancel','신청 취소'),logout()))
+ },
  cancel:()=>message('신청을 취소하시겠습니까?',account+'의 대기 중인 신청을 취소합니다.',actions(link('pending','신청 유지하기','primary'),act('cancel','신청 취소하기','secondary'))),
  rejected:()=>message('이번 신청은 승인되지 않았습니다','분과 참여 여부를 확인하기 어렵습니다. 운영자에게 문의해 주십시오.',actions(...(me.canReapply?[link('confirm','다시 신청하기','primary')]:[]),contact,logout())),
  suspended:()=>message('계정 이용이 제한되었습니다','분과 참여 여부를 다시 확인하고 있습니다. 운영자에게 문의해 주십시오.',actions(contact,logout())),
  level:()=>message('시작할 수준을 선택해 주십시오','최초 한 번만 선택합니다. 현재 전문가 과정을 이용할 수 있습니다.',info('전문가','게임의 구조를 설계하고 직접 실행하면서 오류를 해결하고 배포하는 방법을 익힙니다.')+'<p class="note">초보자 · 중급자는 준비 중입니다.</p>'+actions(act('start','전문가 가이드로 시작하기'),logout())),
  continue:()=>message('가입이 승인되었습니다','등록된 전문가 과정으로 이어서 학습합니다.',actions(act('continue','가이드북 열기'),logout()))
+}
+function openLandingProfileModal(){
+ if(!me||!window.PXProfileModal||window.PXProfileModal.isOpen())return
+ const email=me.email||''
+ window.PXProfileModal.open({
+   mode:'signup',
+   email,
+   draft:me.profileDraft||{},
+   onSaved(data){
+     me={...me,profileCompleted:true,profileDraft:data.profileDraft||me.profileDraft}
+     feedback='기본 정보를 저장했습니다.'
+     render()
+   },
+   async onLogout(){
+     try{await api('auth/logout',{})}catch{}
+     try{sessionStorage.removeItem(jumpKey)}catch{}
+     all('.detail input').forEach(c=>c.checked=false)
+     all('.detail output').forEach(c=>c.textContent='0 / 3 확인')
+     paint(0)
+     autoModalKey=''
+     history.replaceState(null,'','#login')
+     await refresh()
+   },
+   onSessionExpired(){
+     window.PXProfileModal.close()
+     feedback='인증이 만료되었습니다. 같은 Google 계정으로 다시 로그인해 주십시오.'
+     void refresh()
+   }
+ })
 }
 function render(first=false){
  if(safeRoute(location.hash)){
@@ -161,9 +194,10 @@ function render(first=false){
    history.replaceState(null,'','#login')
  }
  const route=destination(location.hash.slice(1)||'home')
- if(route==='ready'){enterGuide();return}
+ if(route==='ready'){window.PXProfileModal?.close?.();enterGuide();return}
  last=route
  const ready=me?.stage==='ready',guest=!me||me.stage==='guest'
+ if(!['pending','level'].includes(route)&&window.PXProfileModal?.isOpen?.())window.PXProfileModal.close()
  const access=$('#access'),enroll=$('#enroll')
  const titleText=({ready:'가이드북 열기',level:'시작 수준 선택하기',pending:'승인 상태 확인',rejected:'심사 결과 확인',suspended:'이용 상태 확인',continue:'이어서 시작하기'})[me?.stage]||'가입 신청하기'
  enroll.href=ready?'/guide/':'#apply'
@@ -190,10 +224,22 @@ function render(first=false){
  else if(home.hidden){
    view.innerHTML=(screens[route]||screens.unavailable)()
    for(const el of all('[data-email]'))el.textContent=me.email
+   for(const el of all('[data-profile-line]')){
+     const d=me.profileDraft||{}
+     const txt=me.profileCompleted&&d.schoolName?[d.name,d.schoolName].filter(Boolean).join(' · '):''
+     el.textContent=txt?' · '+txt:''
+   }
    if(route==='confirm'){
      const update=()=>{$('[data-do=submit]').disabled=busy||!$('#agree').checked||!$('#privacy').checked}
      $('#agree').onchange=$('#privacy').onchange=update
      update()
+   }
+   if((route==='pending'||route==='level')&&me?.profileCompleted===false){
+     const key=me.email+':'+route
+     if(autoModalKey!==key){
+       autoModalKey=key
+       openLandingProfileModal()
+     }
    }
  }
  const title=$(home.hidden?'#view h1':'.intro h1')
@@ -221,7 +267,15 @@ async function refresh(silent=false){
  try{next=await api('auth/me?summary=1')}
  catch{next={stage:'guest'};feedback='이용 상태를 확인하지 못했습니다.'}
  if(request!==loading)return
- if(silent&&me&&me.providers?.google===next.providers?.google&&['stage','email','version','policyVersion','enabled'].every(key=>me[key]===next[key]))return
+ if(window.PXProfileModal?.isOpen?.()){
+   if(next.stage==='guest'||next.profileCompleted===true||next.email!==me?.email){
+     window.PXProfileModal.close()
+   }else{
+     me=next
+     return
+   }
+ }
+ if(silent&&me&&me.providers?.google===next.providers?.google&&['stage','email','version','policyVersion','enabled','profileCompleted'].every(key=>me[key]===next[key]))return
  if(me&&me.email&&next.stage==='guest'&&!busy&&next.enabled)feedback='인증이 만료되었습니다. 같은 Google 계정으로 다시 로그인해 주십시오.'
  me=next
  render(silent)
@@ -235,9 +289,13 @@ view.onclick=async e=>{
  busy=true;btn.disabled=true
  try{
    if(action==='reload'){location.reload();return}
+   if(action==='profile'){openLandingProfileModal();return}
    if(action==='refresh'){
      if(me.stage==='pending')feedback='승인 상태를 다시 확인했습니다.'
    }else if(['logout','switch','cancel'].includes(action)){
+     window.PXProfileModal?.clearDraft?.(me?.email)
+     window.PXProfileModal?.close?.()
+     autoModalKey=''
      await api(action==='cancel'?'membership/cancel':'auth/logout',action==='cancel'?{version:me.version}:{})
      try{sessionStorage.removeItem(jumpKey)}catch{}
      all('.detail input').forEach(c=>c.checked=false)
@@ -246,6 +304,7 @@ view.onclick=async e=>{
      history.replaceState(null,'',action==='switch'?'#login':'#home')
    }else if(action==='submit'){
      if(!$('#agree').checked||!$('#privacy').checked)return
+     autoModalKey=''
      await api('membership/apply',{acceptTerms:true,acceptPrivacy:true,termsVersion:policyVersion,privacyVersion:policyVersion,version:me.version})
      history.replaceState(null,'','#status')
    }else if(action==='start'||action==='continue'){

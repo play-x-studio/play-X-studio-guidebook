@@ -2,6 +2,7 @@
 // 마이페이지 · 관리자 페이지 지연 로드 모듈 (scripts/mypage.js)
 window.PX_MYPAGE=(()=>{
  const SCHOOLS=[['','선택 안 함'],['elementary','초등학교'],['middle','중학교'],['high','고등학교'],['other','기타']]
+ const SCHOOL_LABEL=Object.fromEntries(SCHOOLS)
  const ADMIN_FILTERS=[
   ['pending','승인 대기'],
   ['approved','승인됨'],
@@ -305,8 +306,9 @@ window.PX_MYPAGE=(()=>{
      :''
     const dateVal=isPendingTab?m.appliedAt:(m.decidedAt||m.appliedAt)
     const btnLabel=m.status==='pending'&&caps.canApprove?'검토하기':'상세 보기'
+    const subBits=[m.displayName&&m.displayName!==m.nickname?m.displayName:'',m.nickname||'',m.schoolName||''].filter(Boolean)
     return `<tr data-admin-row="${esc(m.id)}" data-admin-status="${esc(m.status)}" data-admin-grade="${esc(gKey)}">
-     <td data-label="회원"><div class="px-adm-member-cell"><span class="px-adm-email">${esc(m.email)}</span>${m.nickname?`<span class="px-adm-nick" data-admin-row-nickname>${esc(m.nickname)}</span>`:''}</div></td>
+     <td data-label="회원"><div class="px-adm-member-cell"><span class="px-adm-email">${esc(m.email)}</span>${subBits.length?`<span class="px-adm-nick" data-admin-row-nickname>${esc(subBits.join(' · '))}</span>`:''}</div></td>
      <td data-label="등급"><div class="px-adm-grade-cell"><span class="px-adm-grade-badge ${gMeta.cls}" data-admin-row-grade="${esc(gKey)}">${esc(gMeta.label)}</span>${grantSummary}</div></td>
      <td data-label="${dateHeader}"><time class="px-adm-time" datetime="${esc(dateVal||'')}">${esc(formatIso(dateVal))}</time></td>
      <td data-label="상태"><span class="px-adm-badge ${meta.cls}">${esc(meta.label)}</span></td>
@@ -590,7 +592,10 @@ window.PX_MYPAGE=(()=>{
    ${feedbackHTML}
    <dl class="px-adm-dl">
     <div><dt>${emailLabel}</dt><dd><span class="px-adm-detail-email" data-admin-detail-email${emailRevealed?'':' data-admin-email-masked="true"'}>${esc(m.email)}</span>${emailRevealed?'':'<small class="px-adm-email-mask-note">승인 대기 검토 외 이메일은 가려집니다.</small>'}</dd></div>
+    ${m.displayName?`<div><dt>이름</dt><dd data-admin-detail-name>${esc(m.displayName)}</dd></div>`:''}
     ${m.nickname?`<div><dt>닉네임</dt><dd data-admin-detail-nickname>${esc(m.nickname)}</dd></div>`:''}
+    ${m.schoolName?`<div><dt>소속 학교</dt><dd data-admin-detail-school>${esc(m.schoolName)}${m.schoolOfficeName||m.schoolKind?` <small>${esc([m.schoolOfficeName,m.schoolKind].filter(Boolean).join(' · '))}</small>`:(m.schoolSource==='manual'?' <small>직접 입력</small>':'')}</dd></div>`:''}
+    ${m.schoolLevel&&SCHOOL_LABEL[m.schoolLevel]?`<div><dt>학교급</dt><dd data-admin-detail-school-level>${esc(SCHOOL_LABEL[m.schoolLevel])}</dd></div>`:''}
     <div><dt>현재 등급</dt><dd><span class="px-adm-grade-badge ${gMeta.cls}" data-admin-detail-grade="${esc(gKey)}">${esc(gMeta.label)}</span></dd></div>
     ${detailGrantsHTML}
     <div><dt>신청 시각</dt><dd><time class="px-adm-time" datetime="${esc(m.appliedAt||'')}">${esc(formatIso(m.appliedAt))}</time></dd></div>
@@ -666,6 +671,10 @@ window.PX_MYPAGE=(()=>{
      <div class="px-mp-grid2">
       <label class="px-mp-field"><span>이름</span><input type="text" name="name" maxlength="24" required value="${esc(st.name)}" placeholder="예: 김교사"></label>
       <label class="px-mp-field"><span>닉네임</span><input type="text" name="nickname" minlength="2" maxlength="24" required value="${esc(st.nickname)}" placeholder="게시판 표시 이름"></label>
+     </div>
+     <div class="px-mp-field" data-mp-school-slot>
+      <span>소속 학교</span>
+      <input type="text" readonly value="${esc(st.schoolName||'선택 안 함')}">
      </div>
      <div class="px-mp-grid2">
       <label class="px-mp-field"><span>역할 · 한 줄 소개</span><input type="text" name="role" maxlength="48" value="${esc(st.role)}" placeholder="예: 초등 수업 게임 제작"></label>
@@ -751,6 +760,42 @@ window.PX_MYPAGE=(()=>{
   const sec=pxAccount.sectionOf(sectionSlug)
   const sid=sec[0]
   let disposed=false
+  let schoolPicker=null
+  let schoolDirty=false
+
+  if(sid==='profile'){
+   const schoolSlot=layout.querySelector('[data-mp-school-slot]')
+   if(schoolSlot&&pxAccount.loadProfileModal){
+    pxAccount.loadProfileModal().then(pm=>{
+     if(disposed||!schoolSlot.isConnected)return
+     const cur=pxAccount.get()
+     schoolPicker=pm.mountSchoolPicker(schoolSlot,{
+      label:'소속 학교',
+      hideManualLevel:true,
+      initial:{
+       schoolSource:cur.schoolSource,
+       schoolName:cur.schoolName,
+       schoolCode:cur.schoolCode,
+       schoolOfficeCode:cur.schoolOfficeCode,
+       schoolOfficeName:cur.schoolOfficeName,
+       schoolKind:cur.schoolKind,
+       schoolLevel:cur.schoolLevel
+      },
+      onChange(val){
+       schoolDirty=true
+       if(val.schoolSource==='neis'&&val.schoolLevel){
+        const sel=layout.querySelector('select[name="schoolLevel"]')
+        if(sel&&sel.value!==val.schoolLevel){
+         sel.value=val.schoolLevel
+         sel.dispatchEvent(new Event('change',{bubbles:true}))
+        }
+       }
+      },
+      onSessionExpired(){void pxAccount.verifySessionOrRedirect()}
+     })
+    }).catch(()=>{})
+   }
+  }
 
   function paintAdmin(focusSelector=''){
    if(disposed)return
@@ -1368,6 +1413,26 @@ window.PX_MYPAGE=(()=>{
    if(fd.has('schoolLevel'))patch.schoolLevel=String(fd.get('schoolLevel')||'')
    const status=pForm.querySelector('.px-mp-status')
    const submitBtn=pForm.querySelector('button[type="submit"]')
+   if(schoolPicker&&schoolDirty){
+    const sv=schoolPicker.getValue()
+    if(sv.schoolSource==='neis'&&sv.valid){
+     patch.schoolSource=sv.schoolSource
+     patch.schoolName=sv.schoolName
+     patch.schoolCode=sv.schoolCode
+     patch.schoolOfficeCode=sv.schoolOfficeCode
+     patch.schoolKind=sv.schoolKind
+    }else if(sv.schoolSource==='manual'){
+     if(sv.schoolName.length<2){
+      if(status){status.className='px-mp-status is-error';status.textContent='소속 학교 또는 기관명을 2자 이상 입력해 주세요.'}
+      return
+     }
+     patch.schoolSource='manual'
+     patch.schoolName=sv.schoolName
+     patch.schoolCode=''
+     patch.schoolOfficeCode=''
+     patch.schoolKind=''
+    }
+   }
    if(!name){if(status)status.textContent='이름을 입력해 주십시오.';return}
    if(submitBtn)submitBtn.disabled=true
    try{
@@ -1391,6 +1456,7 @@ window.PX_MYPAGE=(()=>{
   window.PXPop?.enhanceAll?.(layout)
   return ()=>{
    disposed=true
+   schoolPicker?.destroy?.()
    window.PXPop?.destroy?.('mypage')
    layout.removeEventListener('change',onChange)
    layout.removeEventListener('click',onClick)

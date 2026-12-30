@@ -8,7 +8,7 @@ const publicFiles = new Set([
 ])
 const landingImage = /^\/landing\/(?:[0-5]|silk|night|tall|tall-night)\.webp$/
 const signIn = /^\/api\/auth\/(?:google|callback|me|logout|register|login)$/
-const enrollment = /^\/api\/(?:membership\/(?:apply|cancel|continue)|onboarding\/level)$/
+const enrollment = /^\/api\/(?:membership\/(?:apply|cancel|continue)|onboarding\/(?:level|schools|nickname|profile))$/
 const guide = new Set(['/guide','/guide/','/guide/index','/guide/index.html'])
 const landingPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
 const guidePolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"

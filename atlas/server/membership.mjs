@@ -1,7 +1,10 @@
 import {
-  authLogout, DELEGATABLE, fail, isAuthEnabled, isoAt, jsonResp, masterSlot, membershipSession, POLICY_VERSION,
-  readIdentity, readJsonBody, requireSameOrigin, sessionValues, sweepExpired
+  authLogout, DELEGATABLE, fail, formatProfileDraft, formatUser, isAuthEnabled, isAutoNickname,
+  isoAt, jsonResp, masterSlot, membershipSession, POLICY_VERSION, rateLimit, readIdentity,
+  readJsonBody, requireSameOrigin, sanitizeDisplayName, sanitizeNickname, sessionValues,
+  sha256B64u, sweepExpired, validateSchoolFields
 } from './auth.mjs'
+import { searchNeisSchools } from './neis.mjs'
 
 const DAY = 86_400_000
 const conflict = () => fail(409,'changed','이미 처리되었거나 상태가 변경되었습니다. 현재 상태를 다시 확인해 주십시오.')
@@ -104,7 +107,10 @@ const transitions = {
 const roleGrade = "CASE WHEN u.role_id IN ('admin','moderator') THEN 'admin' WHEN u.role_id IN ('division','verified_teacher') THEN 'division' ELSE 'guest' END"
 const grantList = `(SELECT json_group_array(permission_id) FROM
   (SELECT permission_id FROM studio_admin_grants g WHERE g.user_id=u.id ORDER BY permission_id))`
-const fields = `u.id,u.email,u.nickname,m.status,m.version,m.applied_at AS appliedAt,m.decided_at AS decidedAt,m.reason,
+const fields = `u.id,u.email,u.nickname,u.display_name AS displayName,
+  u.school_name AS schoolName,u.school_office_name AS schoolOfficeName,
+  u.school_kind AS schoolKind,u.school_level AS schoolLevel,u.school_source AS schoolSource,
+  m.status,m.version,m.applied_at AS appliedAt,m.decided_at AS decidedAt,m.reason,
   ${roleGrade} AS grade,${grantList} AS grants`
 const reviewable = session => `FROM memberships m JOIN users u ON u.id=m.user_id
   WHERE u.status='active' AND NOT EXISTS(SELECT 1 FROM studio_masters b WHERE b.user_id=m.user_id)
@@ -113,7 +119,9 @@ const reviewable = session => `FROM memberships m JOIN users u ON u.id=m.user_id
 function present(row,session,detail=false) {
   if (!row) return null
   const reveal = detail && (session.isMaster || (row.status==='pending' && session.permissions.has('member:approve')))
-  return {...row, grants:session.isMaster?JSON.parse(row.grants):[],
+  return {...row,
+    displayName: isAutoNickname(row.displayName) ? '' : (row.displayName || ''),
+    grants:session.isMaster?JSON.parse(row.grants):[],
     email:reveal ? row.email : row.email.slice(0,1)+'***@'+row.email.split('@').pop()}
 }
 async function getMember(db,id,stamp,session) {
@@ -226,18 +234,148 @@ async function decide(env,session,id,body,now) {
   return jsonResp({member:await getMember(db,id,stamp,session),duplicate:!result})
 }
 
+async function onboardingSchools(context, session, url, now, opts) {
+  if (!session) return expired()
+  if (session.row.membership === 'suspended') return forbidden()
+  const db = context.env.APP_DB
+  const limited = await rateLimit(db, 'onboarding:schools', await sha256B64u(session.row.id), now, 30, 60000)
+  if (limited) return limited
+  const q = url.searchParams.get('q') || ''
+  const office = url.searchParams.get('office') || ''
+  const result = await searchNeisSchools({
+    env: context.env,
+    q,
+    office,
+    fetchImpl: opts.fetch ?? fetch,
+    waitUntil: typeof context.waitUntil === 'function' ? p => context.waitUntil(p) : null
+  })
+  return jsonResp(result)
+}
+
+async function onboardingNickname(context, session, url, now) {
+  if (!session) return expired()
+  if (session.row.membership === 'suspended') return forbidden()
+  const db = context.env.APP_DB
+  const limited = await rateLimit(db, 'onboarding:nickname', await sha256B64u(session.row.id), now, 60, 60000)
+  if (limited) return limited
+  const raw = url.searchParams.get('value') || ''
+  const cleaned = sanitizeNickname(raw)
+  if (!cleaned) {
+    return jsonResp({ available: false, code: 'invalid', message: '닉네임은 2자 이상 24자 이하로 입력해 주세요.' })
+  }
+  if (isAutoNickname(cleaned)) {
+    return jsonResp({ available: false, code: 'auto_reserved', message: '직접 사용할 닉네임을 입력해 주세요.' })
+  }
+  if (cleaned === session.row.nickname) {
+    return jsonResp({ available: true, code: 'own' })
+  }
+  const dup = await db.prepare('SELECT id FROM users WHERE nickname = ?1 AND id != ?2')
+    .bind(cleaned, session.row.id).first()
+  if (dup) {
+    return jsonResp({ available: false, code: 'taken', message: '이미 사용 중인 닉네임입니다.' })
+  }
+  return jsonResp({ available: true, code: 'ok' })
+}
+
+async function onboardingProfile(context, session, body, now) {
+  if (!session) return expired()
+  if (!['pending', 'approved'].includes(session.row.membership)) return forbidden()
+  const db = context.env.APP_DB
+  const limited = await rateLimit(db, 'onboarding:profile', await sha256B64u(session.row.id), now, 20, 60000)
+  if (limited) return limited
+
+  const rawName = 'name' in body ? body.name : (isAutoNickname(session.row.display_name) ? '' : session.row.display_name)
+  if (typeof rawName !== 'string') return fail(400, 'invalid_name', '이름을 확인해 주세요.')
+  const nextName = sanitizeDisplayName(rawName, 24)
+  if (nextName.length < 2 || isAutoNickname(nextName)) {
+    return fail(422, 'invalid_name', '이름은 2자 이상 24자 이하로 입력해 주세요.')
+  }
+
+  const rawNick = 'nickname' in body ? body.nickname : session.row.nickname
+  const nextNickname = sanitizeNickname(rawNick)
+  if (!nextNickname || isAutoNickname(nextNickname)) {
+    return fail(422, 'invalid_nickname', '닉네임은 2자 이상 24자 이하로 입력해 주세요.')
+  }
+
+  let nextJobTitle = session.row.job_title ?? '수업 게임 제작자'
+  if ('role' in body) {
+    if (typeof body.role !== 'string') return fail(400, 'invalid_role', '한 줄 소개 형식을 확인해 주세요.')
+    const cleanedRole = sanitizeDisplayName(body.role, 48)
+    nextJobTitle = cleanedRole || '수업 게임 제작자'
+  }
+
+  const schoolCheck = validateSchoolFields(body, session.row, { requireSchool: true })
+  if (!schoolCheck.ok) return fail(schoolCheck.status, schoolCheck.code, schoolCheck.message)
+
+  const stamp = isoAt(now)
+  const completedAt = session.row.profile_completed_at || stamp
+  try {
+    if (nextNickname !== session.row.nickname) {
+      const dup = await db.prepare('SELECT id FROM users WHERE nickname = ?1 AND id != ?2')
+        .bind(nextNickname, session.row.id).first()
+      if (dup) return fail(409, 'nickname_taken', '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.')
+    }
+    await db.prepare(`
+      UPDATE users
+      SET display_name = ?1, nickname = ?2, job_title = ?3,
+          school_level = ?4, school_name = ?5, school_code = ?6,
+          school_office_code = ?7, school_office_name = ?8,
+          school_kind = ?9, school_source = ?10,
+          profile_completed_at = COALESCE(profile_completed_at, ?11),
+          updated_at = ?12
+      WHERE id = ?13 AND status = 'active'
+    `).bind(
+      nextName, nextNickname, nextJobTitle,
+      schoolCheck.school_level, schoolCheck.school_name, schoolCheck.school_code,
+      schoolCheck.school_office_code, schoolCheck.school_office_name,
+      schoolCheck.school_kind, schoolCheck.school_source,
+      completedAt, stamp, session.row.id
+    ).run()
+
+    const updatedRow = {
+      ...session.row,
+      display_name: nextName,
+      nickname: nextNickname,
+      job_title: nextJobTitle,
+      school_level: schoolCheck.school_level,
+      school_name: schoolCheck.school_name,
+      school_code: schoolCheck.school_code,
+      school_office_code: schoolCheck.school_office_code,
+      school_office_name: schoolCheck.school_office_name,
+      school_kind: schoolCheck.school_kind,
+      school_source: schoolCheck.school_source,
+      profile_completed_at: completedAt,
+      updated_at: stamp
+    }
+    return jsonResp({
+      ok: true,
+      profileCompleted: true,
+      profileDraft: formatProfileDraft(updatedRow),
+      ...(session.ready ? { user: formatUser(updatedRow, session.permissionList) } : {})
+    })
+  } catch (err) {
+    if (/UNIQUE constraint/i.test(String(err?.message || ''))) {
+      return fail(409, 'nickname_taken', '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.')
+    }
+    throw err
+  }
+}
+
 export async function handleMembership(context, opts={}) {
   const {request,env} = context
   const now = opts.now ?? Date.now()
   const url = new URL(request.url)
   const admin = url.pathname.match(/^\/api\/admin\/members(?:\/([a-zA-Z0-9_-]{1,64})(\/decision|\/grade)?)?$/)
-  const get = admin && !admin[2]
+  const onboardingGet = url.pathname === '/api/onboarding/schools' || url.pathname === '/api/onboarding/nickname'
+  const get = Boolean((admin && !admin[2]) || onboardingGet)
   if (request.method !== (get?'GET':'POST')) return fail(405,'method','지원하지 않는 요청입니다.')
   if (!requireSameOrigin(request,url,Boolean(get))) return forbidden()
   if (!isAuthEnabled(env)) return fail(503,'unavailable','가입 서비스를 준비하고 있습니다.')
   try {
     const session = await membershipSession(request,env,now)
     if (admin && !session?.canAdmin) return session ? forbidden() : expired()
+    if (url.pathname === '/api/onboarding/schools') return await onboardingSchools(context, session, url, now, opts)
+    if (url.pathname === '/api/onboarding/nickname') return await onboardingNickname(context, session, url, now)
     if (get) {
       await sweepExpired(env.APP_DB,now)
       return await members(env.APP_DB,url,isoAt(now),admin[1],session)
@@ -257,6 +395,7 @@ export async function handleMembership(context, opts={}) {
       }
       case '/api/membership/continue': return await enter(context,session,body,now,false)
       case '/api/onboarding/level': return await enter(context,session,body,now,true)
+      case '/api/onboarding/profile': return await onboardingProfile(context,session,body,now)
       default: return fail(404,'path','올바른 경로가 아닙니다.')
     }
   } catch {

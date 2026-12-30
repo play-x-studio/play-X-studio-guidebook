@@ -36,6 +36,8 @@ const pxAccount=(()=>{
  let verifyingPromise=null
  let authChannel=null
  let pendingRetryLogout=null
+ let profileModalLoadPromise=null
+ let profileModalOpening=false
 
  let auth={
   enabled:!isOffline(),
@@ -117,6 +119,14 @@ const pxAccount=(()=>{
     roleRank:typeof auth.user.roleRank==='number'?auth.user.roleRank:10,
     permissions:Array.isArray(auth.user.permissions)?auth.user.permissions:[],
     schoolLevel:auth.user.schoolLevel||'',
+    schoolName:auth.user.schoolName||'',
+    schoolCode:auth.user.schoolCode||'',
+    schoolOfficeCode:auth.user.schoolOfficeCode||'',
+    schoolOfficeName:auth.user.schoolOfficeName||'',
+    schoolKind:auth.user.schoolKind||'',
+    schoolSource:auth.user.schoolSource||'',
+    profileCompleted:auth.user.profileCompleted!==false,
+    isAutoNickname:Boolean(auth.user.isAutoNickname),
     bio:auth.user.bio||'',
     authProvider:'google',
     avatar:auth.user.avatar||'',
@@ -136,6 +146,14 @@ const pxAccount=(()=>{
    roleRank:0,
    permissions:[],
    schoolLevel:'',
+   schoolName:'',
+   schoolCode:'',
+   schoolOfficeCode:'',
+   schoolOfficeName:'',
+   schoolKind:'',
+   schoolSource:'',
+   profileCompleted:true,
+   isAutoNickname:false,
    bio:'',
    authProvider:'google',
    avatar:'',
@@ -628,6 +646,7 @@ const pxAccount=(()=>{
  }
  function wipeRuntimeDOM(){
   closeMenu(false)
+  window.PXProfileModal?.close?.()
   clearTimeout(syncTimer);syncTimer=0
   if(typeof closeUtility==='function')closeUtility(false)
   if(typeof closeFollowDialog==='function')closeFollowDialog()
@@ -773,6 +792,8 @@ const pxAccount=(()=>{
  /* ── 로그아웃 및 탈퇴 ── */
  async function logout(clearLocal=false,overrideUserId=''){
   closeMenu(false)
+  window.PXProfileModal?.clearDraft?.(auth.user?.email)
+  window.PXProfileModal?.close?.()
   clearTimeout(syncTimer);syncTimer=0
   const prevUserId=overrideUserId||auth.user?.id||''
   sessionEpoch++
@@ -824,6 +845,8 @@ const pxAccount=(()=>{
  }
  async function deleteAccount(){
   const prevUserId=auth.user?.id||''
+  window.PXProfileModal?.clearDraft?.(auth.user?.email)
+  window.PXProfileModal?.close?.()
   const reqEpoch=sessionEpoch
   const r=await fetch('/api/auth/account',{
    method:'DELETE',
@@ -865,6 +888,78 @@ const pxAccount=(()=>{
   document.body.classList.add('px-auth-locked')
   emit()
   location.replace(publicHref('/'))
+ }
+
+ /* ── 기본 정보 1회 입력 모달 지연 로드 · 중복 호출 방지 ── */
+ function loadProfileModal(){
+  if(window.PXProfileModal)return Promise.resolve(window.PXProfileModal)
+  if(!window.PX_LOAD?.script||!window.PX_LOAD?.style)return Promise.reject(Error('loader_unavailable'))
+  if(!profileModalLoadPromise){
+   profileModalLoadPromise=Promise.all([
+    window.PX_LOAD.style('styles/profile-modal.css'),
+    window.PX_LOAD.script('scripts/profile-modal.js')
+   ]).then(()=>{
+    if(!window.PXProfileModal)throw Error('profile_modal_missing')
+    return window.PXProfileModal
+   }).catch(err=>{
+    profileModalLoadPromise=null
+    throw err
+   })
+  }
+  return profileModalLoadPromise
+ }
+ async function maybeOpenProfileModal(reqEpoch){
+  if(isOffline()||!auth.ready||!auth.signedIn||auth.locked)return
+  if(!auth.user||auth.user.profileCompleted!==false)return
+  if(profileModalOpening||window.PXProfileModal?.isOpen?.())return
+  profileModalOpening=true
+  try{
+   const pm=await loadProfileModal()
+   if(reqEpoch!==sessionEpoch||!auth.signedIn||auth.locked||auth.user?.profileCompleted!==false)return
+   if(pm.isOpen())return
+   const u=auth.user
+   pm.open({
+    mode:'existing',
+    email:u.email||'',
+    draft:{
+     name:u.name||'',
+     nickname:u.nickname||'',
+     currentNickname:u.nickname||'',
+     isAutoNickname:Boolean(u.isAutoNickname),
+     role:u.role||'수업 게임 제작자',
+     schoolLevel:u.schoolLevel||'',
+     schoolName:u.schoolName||'',
+     schoolCode:u.schoolCode||'',
+     schoolOfficeCode:u.schoolOfficeCode||'',
+     schoolOfficeName:u.schoolOfficeName||'',
+     schoolKind:u.schoolKind||'',
+     schoolSource:u.schoolSource||''
+    },
+    onSaved(data){
+     if(reqEpoch!==sessionEpoch)return
+     const nextUser=data?.user||{...auth.user,profileCompleted:true}
+     auth={...auth,user:nextUser}
+     syncHeaderButton()
+     emit()
+     broadcastAuth('profile',nextUser.id||auth.user?.id||'')
+     if(typeof say==='function')say('기본 정보를 저장했습니다.')
+     if(typeof render==='function'&&/^#mypage(?:\/|$)/.test(location.hash)){
+      if(typeof pathNow!=='undefined')pathNow=''
+      void render()
+     }
+    },
+    onLogout(){
+     void logout(false)
+    },
+    onSessionExpired(){
+     void verifySession('profile-401')
+    }
+   })
+  }catch{
+   // 지연 번들 네트워크 실패 시 기존 가이드 화면을 막지 않습니다.
+  }finally{
+   profileModalOpening=false
+  }
  }
 
  /* ── /api/auth/me 검증 및 뒤로가기/다중 탭 보호 ── */
@@ -953,6 +1048,11 @@ const pxAccount=(()=>{
      if(typeof pathNow!=='undefined')pathNow=''
      void render()
     }
+    if(data.user.profileCompleted===false){
+     void maybeOpenProfileModal(reqEpoch)
+    }else if(window.PXProfileModal?.isOpen?.()){
+     window.PXProfileModal.close()
+    }
     if(auth.pendingToast){
      if(typeof say==='function')say(auth.pendingToast)
      auth.pendingToast=''
@@ -981,6 +1081,12 @@ const pxAccount=(()=>{
     wipeRuntimeDOM()
     document.body.classList.add('px-auth-checking')
    }
+   return
+  }
+  if(payload.type==='profile'&&payload.userId&&auth.user?.id===payload.userId){
+   window.PXProfileModal?.close?.()
+   if(document.visibilityState==='visible')void verifySession('revalidate')
+   else needsReverify=true
    return
   }
   if(payload.type==='user'&&payload.userId&&auth.user?.id&&payload.userId!==auth.user.id){
@@ -1081,6 +1187,7 @@ const pxAccount=(()=>{
   toggleMenu,
   mountTurnstile,
   logout,
+  loadProfileModal,
   updateProfile,
   deleteAccount,
   syncNow:pushSync,

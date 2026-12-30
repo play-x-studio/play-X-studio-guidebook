@@ -203,7 +203,7 @@ function checkBuiltCss(filePath, label, fontUrlPattern) {
 }
 checkBuiltCss(GUIDE_CSS, 'guide.css', /url\(\.\.\/fonts\/ui\.woff2\?v=[a-f0-9]{12}\)/)
 checkBuiltCss(LANDING_CSS, 'landing.css', /url\(\/fonts\/ui\.woff2\?v=[a-f0-9]{12}\)/)
-for (const extraRel of ['pages-v2/styles/pop.css', 'pages-v2/styles/division.css', 'pages-v2/styles/optics.css', 'pages-v2/styles/concepts.css']) {
+for (const extraRel of ['pages-v2/styles/pop.css', 'pages-v2/styles/profile-modal.css', 'pages-v2/styles/division.css', 'pages-v2/styles/optics.css', 'pages-v2/styles/concepts.css']) {
   const full = join(ROOT, extraRel)
   if (!existsSync(full)) {
     if (existsSync(GUIDE_CSS)) errors.push(extraRel + ' 누락')

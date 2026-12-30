@@ -1,6 +1,7 @@
 // Google 인증과 세션. 미가입자와 승인 전 계정에는 회원 자료를 반환하지 않습니다.
 // 단일 회원 정본 D1: env.APP_DB (play-x-community / play-x-community-preview)
 import { learningPaths } from '../site/content/v2/paths.mjs'
+import { isValidOfficeCode, officeNameOf, schoolLevelFromKind } from './neis.mjs'
 import { turnstilePublicConfig } from './turnstile.mjs'
 
 const encoder = new TextEncoder()
@@ -17,6 +18,9 @@ const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs'
 const ALLOWED_PRESETS = new Set(['user', 'sparkles', 'compass', 'book-open', 'box', 'layers'])
 const ALLOWED_AVATAR_MIMES = new Set(['image/webp', 'image/jpeg', 'image/png'])
 const ALLOWED_SCHOOL_LEVELS = new Set(['elementary', 'middle', 'high', 'other'])
+const ALLOWED_SCHOOL_SOURCES = new Set(['', 'neis', 'manual', 'none'])
+const AUTO_NICKNAME_RE = /^교사_[0-9a-f]{8}$/
+const SCHOOL_CODE_RE = /^[A-Za-z0-9]{4,16}$/
 const DATA_AVATAR_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/
 const ITEM_ID_RE = /^[a-z0-9-]{1,64}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -133,7 +137,7 @@ async function hmacHex(secret, text) {
   return bytesToHex(await hmacBytes(secret, text))
 }
 
-async function sha256B64u(text) {
+export async function sha256B64u(text) {
   const buf = await crypto.subtle.digest('SHA-256', encoder.encode(text))
   return bytesToB64u(new Uint8Array(buf))
 }
@@ -313,15 +317,112 @@ function normalizeEmail(raw) {
   return v
 }
 
-function sanitizeDisplayName(raw, maxLen = 24) {
-  if (typeof raw !== 'string') return ''
-  return raw.replace(/[\x00-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen)
+export function isAutoNickname(raw) {
+  return typeof raw === 'string' && AUTO_NICKNAME_RE.test(raw.trim())
 }
 
-function sanitizeNickname(raw) {
+export function sanitizeDisplayName(raw, maxLen = 24) {
+  if (typeof raw !== 'string') return ''
+  return raw.normalize('NFC').replace(/[\x00-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen)
+}
+
+export function sanitizeNickname(raw) {
   const cleaned = sanitizeDisplayName(raw, 24)
   if (cleaned.length < 2 || cleaned.length > 24) return null
   return cleaned
+}
+
+export function validateSchoolFields(body, currentRow = {}, { requireSchool = false } = {}) {
+  const hasAny = ['schoolSource', 'schoolName', 'schoolCode', 'schoolOfficeCode', 'schoolKind', 'schoolLevel']
+    .some(k => k in body)
+  let nextSource = currentRow.school_source || ''
+  let nextName = currentRow.school_name || ''
+  let nextCode = currentRow.school_code || ''
+  let nextOfficeCode = currentRow.school_office_code || ''
+  let nextOfficeName = currentRow.school_office_name || ''
+  let nextKind = currentRow.school_kind || ''
+  let nextLevel = currentRow.school_level ?? null
+
+  if (!hasAny && !requireSchool) {
+    return {
+      ok: true,
+      school_source: nextSource,
+      school_name: nextName,
+      school_code: nextCode,
+      school_office_code: nextOfficeCode,
+      school_office_name: nextOfficeName,
+      school_kind: nextKind,
+      school_level: nextLevel
+    }
+  }
+
+  if ('schoolSource' in body) {
+    if (typeof body.schoolSource !== 'string' || !ALLOWED_SCHOOL_SOURCES.has(body.schoolSource)) {
+      return { ok: false, status: 400, code: 'invalid_school_source', message: '학교 입력 방식을 확인해 주세요.' }
+    }
+    nextSource = body.schoolSource
+  }
+
+  const explicitLevel = 'schoolLevel' in body
+    ? (body.schoolLevel === null || body.schoolLevel === '' ? null : (typeof body.schoolLevel === 'string' && ALLOWED_SCHOOL_LEVELS.has(body.schoolLevel) ? body.schoolLevel : undefined))
+    : undefined
+  if ('schoolLevel' in body && explicitLevel === undefined) {
+    return { ok: false, status: 400, code: 'invalid_school_level', message: '허용되지 않은 학교급 값입니다.' }
+  }
+
+  if (nextSource === 'neis') {
+    const sName = sanitizeDisplayName('schoolName' in body ? body.schoolName : nextName, 60)
+    const sCode = sanitizeDisplayName('schoolCode' in body ? body.schoolCode : nextCode, 16)
+    const sOffice = sanitizeDisplayName('schoolOfficeCode' in body ? body.schoolOfficeCode : nextOfficeCode, 8)
+    const sKind = sanitizeDisplayName('schoolKind' in body ? body.schoolKind : nextKind, 24)
+    if (!sName || !SCHOOL_CODE_RE.test(sCode) || !isValidOfficeCode(sOffice)) {
+      return { ok: false, status: 422, code: 'invalid_school', message: '검색 결과에서 소속 학교를 다시 선택해 주세요.' }
+    }
+    nextName = sName
+    nextCode = sCode
+    nextOfficeCode = sOffice
+    nextOfficeName = officeNameOf(sOffice)
+    nextKind = sKind || '기타'
+    nextLevel = explicitLevel ?? schoolLevelFromKind(nextKind)
+  } else if (nextSource === 'manual') {
+    const sName = sanitizeDisplayName('schoolName' in body ? body.schoolName : nextName, 60)
+    if (sName.length < 2) {
+      return { ok: false, status: 422, code: 'invalid_school', message: '소속 학교 또는 기관명을 2자 이상 입력해 주세요.' }
+    }
+    const resolvedLevel = explicitLevel !== undefined ? explicitLevel : nextLevel
+    if (requireSchool && !resolvedLevel) {
+      return { ok: false, status: 422, code: 'invalid_school_level', message: '학교급을 선택해 주세요.' }
+    }
+    nextName = sName
+    nextCode = ''
+    nextOfficeCode = ''
+    nextOfficeName = ''
+    nextKind = ''
+    nextLevel = resolvedLevel
+  } else if (nextSource === 'none') {
+    nextName = ''
+    nextCode = ''
+    nextOfficeCode = ''
+    nextOfficeName = ''
+    nextKind = ''
+    nextLevel = explicitLevel ?? 'other'
+  } else {
+    if (requireSchool) {
+      return { ok: false, status: 422, code: 'school_required', message: '소속 학교를 선택하거나 직접 입력해 주세요.' }
+    }
+    if ('schoolLevel' in body) nextLevel = explicitLevel
+  }
+
+  return {
+    ok: true,
+    school_source: nextSource,
+    school_name: nextName,
+    school_code: nextCode,
+    school_office_code: nextOfficeCode,
+    school_office_name: nextOfficeName,
+    school_kind: nextKind,
+    school_level: nextLevel
+  }
 }
 
 async function getGoogleJwk(kid, now, fetchImpl) {
@@ -417,6 +518,15 @@ export function formatUser(row, permissions = []) {
     permissions: Array.isArray(permissions) ? permissions : [...permissions],
     status: row.status || 'active',
     schoolLevel: row.school_level ?? null,
+    schoolName: row.school_name || '',
+    schoolCode: row.school_code || '',
+    schoolOfficeCode: row.school_office_code || '',
+    schoolOfficeName: row.school_office_name || '',
+    schoolKind: row.school_kind || '',
+    schoolSource: row.school_source || '',
+    profileCompleted: Boolean(row.profile_completed_at),
+    profileCompletedAt: parseIsoMs(row.profile_completed_at) || null,
+    isAutoNickname: isAutoNickname(row.nickname),
     bio: row.bio ?? '',
     authProvider: row.auth_provider || 'email',
     avatar: row.avatar_data || '',
@@ -425,6 +535,25 @@ export function formatUser(row, permissions = []) {
     createdAt: parseIsoMs(row.created_at),
     updatedAt: parseIsoMs(row.updated_at),
     lastLoginAt: parseIsoMs(row.last_login_at)
+  }
+}
+
+export function formatProfileDraft(row) {
+  const autoNick = isAutoNickname(row.nickname)
+  const rawName = row.display_name || ''
+  return {
+    name: isAutoNickname(rawName) ? '' : rawName,
+    nickname: autoNick ? '' : (row.nickname || ''),
+    currentNickname: row.nickname || '',
+    isAutoNickname: autoNick,
+    role: row.job_title ?? DEFAULT_JOB_TITLE,
+    schoolLevel: row.school_level ?? '',
+    schoolName: row.school_name || '',
+    schoolCode: row.school_code || '',
+    schoolOfficeCode: row.school_office_code || '',
+    schoolOfficeName: row.school_office_name || '',
+    schoolKind: row.school_kind || '',
+    schoolSource: row.school_source || ''
   }
 }
 
@@ -545,8 +674,9 @@ export async function membershipSession(request, env, now = Date.now(), accessOn
   const tokenHash = await requestHash(request, env)
   if (!tokenHash) return null
   // 보호된 정적 파일마다 프로필 이미지와 소개를 읽지 않습니다.
-  const profile = accessOnly ? '' : `u.nickname,u.display_name,u.school_level,u.bio,u.job_title,
-    u.avatar_data,u.avatar_preset,u.google_avatar_data,u.created_at,u.updated_at,u.last_login_at,`
+  const profile = accessOnly ? '' : `u.nickname,u.display_name,u.school_level,u.school_name,u.school_code,
+    u.school_office_code,u.school_office_name,u.school_kind,u.school_source,u.profile_completed_at,
+    u.bio,u.job_title,u.avatar_data,u.avatar_preset,u.google_avatar_data,u.created_at,u.updated_at,u.last_login_at,`
   const row = await env.APP_DB.prepare(`
     SELECT s.id AS session_id,s.user_id,s.access_scope,s.last_seen_at,s.created_at AS session_created_at,
       u.id,u.email,u.email_verified,u.auth_subject,u.auth_provider,${profile}
@@ -785,11 +915,16 @@ export async function authMe({request,env}, opts = {}) {
     const { row, ready, canAdmin } = session
     if (!ready) {
       const stage = row.membership === 'approved' ? (row.level_selected_at ? 'continue' : 'level') : row.membership
+      const includeDraft = stage === 'pending' || stage === 'level' || stage === 'continue'
       return jsonResp({...base, stage, email:row.email, appliedAt:row.applied_at, decidedAt:row.decided_at,
-        version:row.review_version, reason:row.reason, canReapply:stage==='rejected' && row.round===1 })
+        version:row.review_version, reason:row.reason, canReapply:stage==='rejected' && row.round===1,
+        profileCompleted:Boolean(row.profile_completed_at),
+        ...(includeDraft ? { profileDraft: formatProfileDraft(row) } : {}) })
     }
     const db = env.APP_DB
-    if (new URL(request.url).searchParams.get('summary')==='1') return jsonResp({...base,stage:'ready'})
+    if (new URL(request.url).searchParams.get('summary')==='1') {
+      return jsonResp({...base,stage:'ready',profileCompleted:Boolean(row.profile_completed_at)})
+    }
     const stateRow = await readState(db, row.id)
     const pending = canAdmin ? await db.prepare("SELECT COUNT(*) AS n FROM memberships WHERE status='pending' AND expires_at>?1")
       .bind(isoAt(now)).first() : null
@@ -846,15 +981,9 @@ export async function authProfile(context, opts = {}) {
     if (v.length > 48) return fail(400, 'invalid', '소개는 48자 이하로 입력해 주십시오.')
     nextJobTitle = v
   }
-  if ('schoolLevel' in body) {
-    if (body.schoolLevel === null || body.schoolLevel === '') {
-      nextSchoolLevel = null
-    } else if (typeof body.schoolLevel === 'string' && ALLOWED_SCHOOL_LEVELS.has(body.schoolLevel)) {
-      nextSchoolLevel = body.schoolLevel
-    } else {
-      return fail(400, 'invalid_school_level', '허용되지 않은 학교급 값입니다.')
-    }
-  }
+  const schoolCheck = validateSchoolFields(body, session.row, { requireSchool: false })
+  if (!schoolCheck.ok) return fail(schoolCheck.status, schoolCheck.code, schoolCheck.message)
+  nextSchoolLevel = schoolCheck.school_level
   if ('bio' in body) {
     if (typeof body.bio !== 'string') return fail(400, 'invalid', '자기소개 형식을 확인해 주십시오.')
     const v = body.bio.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim()
@@ -887,10 +1016,17 @@ export async function authProfile(context, opts = {}) {
     }
     await db.prepare(`
       UPDATE users
-      SET display_name = ?1, nickname = ?2, job_title = ?3, school_level = ?4, bio = ?5,
-          avatar_data = ?6, avatar_preset = ?7, updated_at = ?8
-      WHERE id = ?9
-    `).bind(nextName, nextNickname, nextJobTitle, nextSchoolLevel, nextBio, nextAvatar, nextPreset, nowIso, session.row.user_id).run()
+      SET display_name = ?1, nickname = ?2, job_title = ?3, school_level = ?4,
+          school_name = ?5, school_code = ?6, school_office_code = ?7,
+          school_office_name = ?8, school_kind = ?9, school_source = ?10,
+          bio = ?11, avatar_data = ?12, avatar_preset = ?13, updated_at = ?14
+      WHERE id = ?15
+    `).bind(
+      nextName, nextNickname, nextJobTitle, nextSchoolLevel,
+      schoolCheck.school_name, schoolCheck.school_code, schoolCheck.school_office_code,
+      schoolCheck.school_office_name, schoolCheck.school_kind, schoolCheck.school_source,
+      nextBio, nextAvatar, nextPreset, nowIso, session.row.user_id
+    ).run()
     return jsonResp({
       user: formatUser({
         ...session.row,
@@ -898,13 +1034,22 @@ export async function authProfile(context, opts = {}) {
         nickname: nextNickname,
         job_title: nextJobTitle,
         school_level: nextSchoolLevel,
+        school_name: schoolCheck.school_name,
+        school_code: schoolCheck.school_code,
+        school_office_code: schoolCheck.school_office_code,
+        school_office_name: schoolCheck.school_office_name,
+        school_kind: schoolCheck.school_kind,
+        school_source: schoolCheck.school_source,
         bio: nextBio,
         avatar_data: nextAvatar,
         avatar_preset: nextPreset,
         updated_at: nowIso
       }, session.permissionList)
     })
-  } catch {
+  } catch (err) {
+    if (/UNIQUE constraint/i.test(String(err?.message || ''))) {
+      return fail(409, 'nickname_taken', '이미 사용 중인 닉네임입니다.')
+    }
     return fail(500, 'server', '프로필을 저장하지 못했습니다.')
   }
 }
@@ -1135,7 +1280,10 @@ export async function authDeleteAccount(context, opts = {}) {
         db.prepare(`
           UPDATE users
           SET email = ?1, email_verified = 0, password_hash = NULL, auth_subject = NULL,
-              nickname = ?2, display_name = '탈퇴한 회원', school_level = NULL, bio = '',
+              nickname = ?2, display_name = '탈퇴한 회원', school_level = NULL,
+              school_name = '', school_code = '', school_office_code = '',
+              school_office_name = '', school_kind = '', school_source = '',
+              profile_completed_at = NULL, bio = '',
               job_title = '', avatar_data = '', avatar_preset = 'user', google_avatar_data = '',
               role_id = 'member', status = 'withdrawn', studio_links_json = '[]', updated_at = ?3
           WHERE id = ?4
@@ -1176,7 +1324,7 @@ const activeAdminsSql = `SELECT u.id FROM users u JOIN admin_profiles a ON a.use
   WHERE u.role_id='super_admin' AND u.status='active' AND a.is_active=1`
 export const canRemoveAdmin = `(id NOT IN (${activeAdminsSql}) OR (SELECT count(*) FROM (${activeAdminsSql})) > 1)`
 
-async function rateLimit(db, bucket, hash, now, limit, windowMs) {
+export async function rateLimit(db, bucket, hash, now, limit, windowMs) {
   const result = await db.prepare(`INSERT INTO rate_limits(bucket,key_hash,window_start,count)
     SELECT ?1,?2,?3,1 WHERE (SELECT coalesce(sum(count),0) FROM rate_limits
       WHERE bucket=?1 AND key_hash=?2 AND window_start>?4) < ?5

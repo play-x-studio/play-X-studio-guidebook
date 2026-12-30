@@ -35,6 +35,8 @@ const creators=JSON.parse(include('site/content/v2/creators.json','[]'))
 const errors=JSON.parse(include('site/content/v2/errors.json','[]'))
 const conceptJs=include('site/ui/v2/concepts.js','window.PX_CONCEPTS={html(){return ""}}')
 const mypageJs=read('site/ui/v2/mypage.js')
+const profileModalJs=read('site/ui/v2/profile-modal.js')
+const profileModalCss=read('site/ui/v2/profile-modal.css')
 const popCoreSrc=read('site/ui/v2/pop/core.js')
 const popExtraSrc=read('site/ui/v2/pop/extra.js')
 const popCssSrc=read('site/ui/v2/pop/pop.css')
@@ -313,6 +315,8 @@ write('scripts/errors.js','window.PX_ERRORS='+JSON.stringify(errorDict)+';')
 for(const [from,to] of atlasArt)copy(from,to)
 for(const [name,code] of atlasOut)write(name,name.endsWith('.css')?transformSync(code,{loader:'css',minify:true,charset:'utf8'}).code:transformSync(code,compiler).code)
 write('scripts/mypage.js',transformSync(mypageJs,{...compiler,minifyIdentifiers:false}).code)
+write('scripts/profile-modal.js',transformSync(profileModalJs,compiler).code)
+write('styles/profile-modal.css',transformSync('@layer components{'+profileModalCss+'}',{loader:'css',minify:true,charset:'utf8'}).code)
 write('scripts/pop.js',transformSync(popCoreSrc,compiler).code)
 write('scripts/pop-extra.js',transformSync(popExtraSrc,compiler).code)
 write('styles/pop.css',transformSync(popCssSrc,{loader:'css',minify:true,charset:'utf8'}).code)
@@ -360,7 +364,7 @@ if(release){
  for(const name of LANDING_MEDIA)copy('site/media/landing/'+name+'.webp','landing/'+name+'.webp')
 }
 const metaDesc='School-X 교사를 위한 게임 제작 가이드북. 장르와 엔진, 시각 제작, 웹과 서버 도구를 실제 장면과 비교합니다.'
-const corpus=JSON.stringify([data,versus,easyTerms,learningPaths,questScenes,questJsSrc,questCssSrc,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
+const corpus=JSON.stringify([data,versus,easyTerms,learningPaths,questScenes,questJsSrc,questCssSrc,viewsCss,demosCss,atlasOut,termList,lexicon,errors,entries,refs,ui,mypageJs,profileModalJs,profileModalCss,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,optics,conceptJs,shellCss,componentsCss,adminCss,indexTemplate,notFoundTemplate,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,metaDesc])
 execFileSync('uv',['run','--with','fonttools[woff]==4.69.1','--with','brotli==1.2.1','python','site/build/fonts.py',path.resolve(root),'--source',FONT_SOURCE],{input:corpus,stdio:['pipe','inherit','inherit']})
 const hashFile=p=>createHash('sha256').update(fs.readFileSync(out(p))).digest('hex').slice(0,12)
 const fontHash=hashFile('fonts/ui.woff2')
@@ -369,9 +373,9 @@ for(const [name,layer,css] of [['concepts','views',viewsCss],['optics','demos',d
 }
 const assetHashes=[
  ...['images','models','engines','licenses',...(release?['landing']:[])].flatMap(d=>fs.readdirSync(out(d)).sort().map(f=>d+'/'+f+':'+hashFile(d+'/'+f))),
- ...['scripts/versus.js','styles/concepts.css','styles/optics.css','scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/pop.js','scripts/pop-extra.js','scripts/quest.js','scripts/quest-scenes.js','styles/quest.css','scripts/division.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
+ ...['scripts/versus.js','styles/concepts.css','styles/optics.css','scripts/optics.js','scripts/refs.js','scripts/concepts.js','scripts/terms.js',...lexicon.map((_,i)=>'scripts/lexicon-'+i+'.js'),'scripts/errors.js','scripts/mypage.js','scripts/profile-modal.js','styles/profile-modal.css','scripts/pop.js','scripts/pop-extra.js','scripts/quest.js','scripts/quest-scenes.js','styles/quest.css','scripts/division.js','scripts/division-admin.js','scripts/division-editor.js','styles/pop.css','styles/division.css',...atlasOut.map(f=>f[0])].map(p=>p+':'+hashFile(p))
 ]
-const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,adminCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
+const version=createHash('sha256').update(JSON.stringify([release,chat.indexJs,[...chat.shards],data,termList,lexicon,errors,entries,ui,mypageJs,profileModalJs,profileModalCss,popCoreSrc,popExtraSrc,divAllSrc,popCssSrc,divCssSrc,privacyTemplate,termsTemplate,landingHtml,landingJs,landingCss,optics,conceptJs,tokensCss,baseCss,viewsCss,demosCss,shellCss,componentsCss,adminCss,art,widths,icons,BRAND_ICONS,fontHash,brandHash,assetHashes,engineHash.digest('hex')])).digest('hex').slice(0,12)
 const index={DATA:data,ART:art,SOURCES:widths,ICONS:icons,BRAND_ICONS,PX_VERSION:version,PX_RELEASE:release}
 write('scripts/catalog.js','Object.assign(window,'+JSON.stringify(index)+')')
 const layerOrder='@layer reset, tokens, base, shell, components, views, demos;'
@@ -391,9 +395,9 @@ if(release){
  write('guide/index.html',guideHtml)
  const stamp=s=>s.replaceAll('{{VERSION}}',version).replaceAll('{{FONTVERSION}}',fontHash)
  write('index.html',stamp(landingHtml))
- write('landing.js',stamp(landingJs))
+ write('landing.js',transformSync(profileModalJs+'\n;\n'+stamp(landingJs),compiler).code)
  const landingFontFace='@font-face{font-family:"PX Guide";src:url(/fonts/ui.woff2?v='+fontHash+') format("woff2");font-weight:400 700;font-display:swap}'
- const landingStyles=`${landingFontFace}\n${tokensCss}\n${baseLayer}\n${stamp(landingCss)}`
+ const landingStyles=`${landingFontFace}\n${tokensCss}\n${baseLayer}\n${stamp(landingCss)}\n${profileModalCss}`
  write('landing.css',transformSync(landingStyles,{loader:'css',minify:true,charset:'utf8'}).code)
  write('_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]},null,2)+'\n')
 }else{

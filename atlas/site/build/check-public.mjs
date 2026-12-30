@@ -68,9 +68,9 @@ for (const bg of ['silk', 'night', 'tall', 'tall-night']) {
   assert(landingCss.includes(`/landing/${bg}.webp?v=${PX_VERSION}`), `landing.css에 배경 그림 /landing/${bg}.webp?v=${PX_VERSION} 누락`)
 }
 const FORBIDDEN_PUBLIC_REFS = [
-  'scripts/catalog.js', 'scripts/reader.js', 'scripts/chat-index.js', 'scripts/mypage.js',
+  'scripts/catalog.js', 'scripts/reader.js', 'scripts/chat-index.js', 'scripts/mypage.js', 'scripts/profile-modal.js',
   'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js',
-  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css',
+  'scripts/ui-', 'styles/guide.css', 'styles/admin.css', 'styles/pop.css', 'styles/division.css', 'styles/profile-modal.css',
   'entries/', 'models/cat.glb', 'chat/',
   '/api/ask', '/api/find', '/api/posts', '/api/division', '/api/media', '/api/admin',
   '/api/auth/register', '/api/auth/login', '__PX_GUIDE_TOKEN__',
@@ -196,7 +196,7 @@ const expected = new Set([
   'favicon.ico', 'favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png',
   'icon-192.png', 'icon-512.png', 'og-image.png', 'site.webmanifest',
   'scripts/catalog.js', 'scripts/reader.js', 'scripts/refs.js', 'scripts/optics.js', 'scripts/concepts.js', 'scripts/versus.js', 'styles/optics.css', 'styles/concepts.css',
-  'scripts/errors.js', 'scripts/mypage.js', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/quest.js', 'scripts/quest-scenes.js', 'styles/quest.css', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
+  'scripts/errors.js', 'scripts/mypage.js', 'scripts/profile-modal.js', 'styles/profile-modal.css', 'scripts/pop.js', 'scripts/pop-extra.js', 'scripts/quest.js', 'scripts/quest-scenes.js', 'styles/quest.css', 'scripts/division.js', 'scripts/division-admin.js', 'scripts/division-editor.js', 'scripts/chat-index.js',
   'models/station.glb', 'models/coast.glb', 'models/cat.glb'
 ])
 for (const name of LANDING_MEDIA) expected.add('landing/' + name + '.webp')
@@ -210,6 +210,8 @@ assert(gzipSync(readFileSync(join(root, 'scripts/quest-scenes.js')), { level: 9 
 assert(gzipSync(readFileSync(join(root, 'styles/quest.css')), { level: 9 }).length <= 10 * 1024, 'styles/quest.css gzip 상한(10KB) 초과')
 assert(!guideHtml.includes('scripts/quest') && !guideHtml.includes('styles/quest'), '퀘스트 청크가 초기 HTML에 혼입되었습니다.')
 assert(gzipSync(readFileSync(join(root, 'scripts/mypage.js')), { level: 9 }).length <= 15 * 1024, 'scripts/mypage.js gzip 상한(15KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'scripts/profile-modal.js')), { level: 9 }).length <= 10 * 1024, 'scripts/profile-modal.js gzip 상한(10KB) 초과')
+assert(gzipSync(readFileSync(join(root, 'styles/profile-modal.css')), { level: 9 }).length <= 5 * 1024, 'styles/profile-modal.css gzip 상한(5KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/pop.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop.js gzip 상한(6KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'scripts/pop-extra.js')), { level: 9 }).length <= 6 * 1024, 'scripts/pop-extra.js gzip 상한(6KB) 초과')
 assert(gzipSync(readFileSync(join(root, 'styles/pop.css')), { level: 9 }).length <= 5 * 1024, 'styles/pop.css gzip 상한(5KB) 초과')

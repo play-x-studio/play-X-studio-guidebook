@@ -1,0 +1,658 @@
+/* Play-X Studio 기본 정보 1회 입력 모달 · NEIS 학교 검색 (PRD v2 · tokens.css 전용) */
+
+.px-pm-dlg {
+  width: min(448px, calc(100vw - 32px));
+  max-height: calc(var(--px-vv-h, 100dvh) - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--px-line-hairline);
+  border-radius: var(--px-radius-lg);
+  background: var(--px-bg-canvas);
+  color: var(--px-text-primary);
+  box-shadow: var(--px-shadow-sheet);
+  overflow: hidden;
+  font-family: var(--px-font-ui);
+}
+
+.px-pm-dlg.is-compact {
+  width: min(424px, calc(100vw - 32px));
+}
+
+.px-pm-dlg[open] {
+  display: flex;
+  flex-direction: column;
+  animation: pxPmIn var(--px-dur-panel) var(--px-ease);
+}
+
+.px-pm-dlg::backdrop {
+  background: var(--px-bg-scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+@keyframes pxPmIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.px-pm-grab {
+  display: none;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--px-radius-full);
+  background: var(--px-line-strong);
+  margin: 10px auto 2px;
+  flex-shrink: 0;
+}
+
+.px-pm-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.px-pm-scroll {
+  padding: 26px 28px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.px-pm-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.px-pm-acct {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-medium);
+  color: var(--px-text-muted);
+  margin-bottom: 4px;
+  min-width: 0;
+}
+
+.px-pm-acct svg {
+  flex-shrink: 0;
+}
+
+.px-pm-acct span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.px-pm-head h2 {
+  margin: 0;
+  font-size: var(--px-fs-title3);
+  font-weight: var(--px-fw-bold);
+  letter-spacing: -0.028em;
+  line-height: 1.32;
+  color: var(--px-text-primary);
+}
+
+.px-pm-head h2:focus {
+  outline: none;
+}
+
+.px-pm-head p {
+  margin: 0;
+  font-size: var(--px-fs-label);
+  color: var(--px-text-secondary);
+  line-height: 1.55;
+}
+
+.px-pm-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--px-radius-sm);
+  background: var(--px-bg-grouped);
+}
+
+.px-pm-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.px-pm-summary-main b {
+  font-size: var(--px-fs-label);
+  font-weight: var(--px-fw-semibold);
+  color: var(--px-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.px-pm-summary-main small {
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.px-pm-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.px-pm-row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.px-pm-fld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.px-pm-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-semibold);
+  color: var(--px-text-secondary);
+  margin: 0;
+  min-height: 0;
+}
+
+.px-pm-opt {
+  font-weight: var(--px-fw-regular);
+  color: var(--px-text-muted);
+}
+
+.px-pm-inp-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.px-pm-inp {
+  width: 100%;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: var(--px-radius-sm);
+  border: 1px solid transparent;
+  background: var(--px-bg-grouped);
+  color: var(--px-text-primary);
+  font-family: var(--px-font-input);
+  font-size: var(--px-fs-label);
+  line-height: 1.4;
+  transition: background var(--px-dur-hover), border-color var(--px-dur-hover), box-shadow var(--px-dur-hover);
+}
+
+.px-pm-inp::placeholder {
+  color: var(--px-text-placeholder);
+}
+
+.px-pm-inp:hover {
+  background: var(--px-bg-subtle);
+}
+
+.px-pm-inp:focus {
+  outline: none;
+  background: var(--px-bg-canvas);
+  border-color: var(--px-accent-bright);
+  box-shadow: 0 0 0 3px var(--px-accent-soft);
+}
+
+.px-pm-inp.has-left {
+  padding-left: 40px;
+}
+
+.px-pm-inp.has-right {
+  padding-right: 36px;
+}
+
+.px-pm-inp.is-err {
+  background: var(--px-danger-soft);
+  border-color: var(--px-danger);
+}
+
+.px-pm-ico-left {
+  position: absolute;
+  left: 13px;
+  color: var(--px-text-muted);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.px-pm-ico-right {
+  position: absolute;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+  color: var(--px-success);
+}
+
+.px-pm-ico-right.is-spin {
+  color: var(--px-text-muted);
+}
+
+.px-pm-err {
+  margin: 0;
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-medium);
+  color: var(--px-danger);
+  line-height: 1.45;
+}
+
+/* 학교 검색 플로팅 결과 */
+.px-pm-results {
+  margin-top: 4px;
+  background: var(--px-bg-canvas);
+  border: 1px solid var(--px-line-hairline);
+  border-radius: var(--px-radius-md);
+  box-shadow: var(--px-shadow-float);
+  overflow: hidden;
+}
+
+.px-pm-regions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--px-line-hairline);
+}
+
+.px-pm-reg {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--px-radius-full);
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-semibold);
+  color: var(--px-text-secondary);
+  background: transparent;
+  border: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background var(--px-dur-hover), color var(--px-dur-hover);
+}
+
+.px-pm-reg:hover {
+  background: var(--px-bg-grouped);
+}
+
+.px-pm-reg.is-on {
+  background: var(--px-text-primary);
+  color: var(--px-bg-canvas);
+}
+
+.px-pm-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 204px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.px-pm-opt-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 11px;
+  border: none;
+  border-radius: var(--px-radius-xs);
+  background: transparent;
+  color: var(--px-text-primary);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: background var(--px-dur-hover);
+}
+
+.px-pm-opt-btn:hover,
+.px-pm-opt-btn.is-active {
+  background: var(--px-bg-grouped);
+}
+
+.px-pm-opt-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.px-pm-opt-main b {
+  font-size: var(--px-fs-label);
+  font-weight: var(--px-fw-semibold);
+  color: var(--px-text-primary);
+  line-height: 1.35;
+}
+
+.px-pm-opt-main small {
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-muted);
+  line-height: 1.35;
+}
+
+.px-pm-opt-meta {
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-medium);
+  color: var(--px-text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.px-pm-empty {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-muted);
+}
+
+.px-pm-list-foot {
+  padding: 9px 12px;
+  border-top: 1px solid var(--px-line-hairline);
+  background: var(--px-bg-sidebar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-muted);
+}
+
+/* 선택 완료 학교 카드 */
+.px-pm-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--px-radius-sm);
+  background: var(--px-surface-tint);
+  border: 1px solid var(--px-accent-border);
+}
+
+.px-pm-picked-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.px-pm-picked-main b {
+  font-size: var(--px-fs-label);
+  font-weight: var(--px-fw-semibold);
+  color: var(--px-text-primary);
+  line-height: 1.35;
+}
+
+.px-pm-picked-main small {
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-secondary);
+  line-height: 1.35;
+}
+
+/* NEIS 지연 폴백 안내 + 4단 학교급 세그먼트 */
+.px-pm-fallback {
+  padding: 10px 12px;
+  border-radius: var(--px-radius-sm);
+  background: var(--px-warning-soft);
+  border-left: 3px solid var(--px-warning);
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-primary);
+  line-height: 1.5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.px-pm-seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--px-radius-sm);
+  background: var(--px-bg-grouped);
+}
+
+.px-pm-seg button {
+  min-height: 38px;
+  border: none;
+  border-radius: var(--px-radius-xs);
+  background: transparent;
+  color: var(--px-text-secondary);
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--px-dur-hover), color var(--px-dur-hover), box-shadow var(--px-dur-hover);
+}
+
+.px-pm-seg button.is-on {
+  background: var(--px-bg-canvas);
+  color: var(--px-accent);
+  box-shadow: var(--px-shadow-card);
+}
+
+.px-pm-link {
+  min-height: 34px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--px-radius-xs);
+  background: transparent;
+  color: var(--px-accent);
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-semibold);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: background var(--px-dur-hover);
+}
+
+.px-pm-link:hover {
+  background: var(--px-accent-soft);
+}
+
+/* 모달 하단 고정 CTA */
+.px-pm-foot {
+  padding: 12px 28px 24px;
+  background: var(--px-bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.px-pm-privacy {
+  margin: 0;
+  font-size: var(--px-fs-caption);
+  color: var(--px-text-muted);
+  line-height: 1.45;
+}
+
+.px-pm-cta {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--px-radius-sm);
+  background: var(--px-raw-blue-600);
+  color: var(--px-text-on-accent);
+  font-size: var(--px-fs-body);
+  font-weight: var(--px-fw-semibold);
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background var(--px-dur-hover), color var(--px-dur-hover), transform var(--px-dur-press);
+}
+
+.px-pm-cta:hover:not(:disabled) {
+  background: var(--px-accent-hover);
+}
+
+.px-pm-cta:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.px-pm-cta:disabled {
+  background: var(--px-bg-subtle);
+  color: var(--px-text-muted);
+  cursor: not-allowed;
+}
+
+.px-pm-sub-act {
+  display: flex;
+  justify-content: center;
+}
+
+.px-pm-subtle {
+  min-height: 36px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--px-radius-xs);
+  background: transparent;
+  color: var(--px-text-muted);
+  font-size: var(--px-fs-caption);
+  font-weight: var(--px-fw-medium);
+  cursor: pointer;
+  transition: color var(--px-dur-hover), background var(--px-dur-hover);
+}
+
+.px-pm-subtle:hover {
+  color: var(--px-text-primary);
+  background: var(--px-bg-hover);
+}
+
+/* 마이페이지 내장형 학교 선택기 보조 여백 */
+.px-pm-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 5단 반응형 · 모바일 바텀 시트 · iOS 16px 줌 차단 · 가로모드 */
+@media (max-width: 767px) {
+  .px-pm-dlg {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(var(--px-vv-h, 100dvh) - 20px);
+    margin: auto 0 0;
+    border-radius: var(--px-radius-lg) var(--px-radius-lg) 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+
+  .px-pm-dlg.is-compact {
+    width: 100%;
+  }
+
+  .px-pm-grab {
+    display: block;
+  }
+
+  .px-pm-scroll {
+    padding: 14px 20px 18px;
+    gap: 16px;
+  }
+
+  .px-pm-inp {
+    min-height: 48px;
+    height: 48px;
+    font-size: var(--px-fs-body);
+  }
+
+  .px-pm-seg button {
+    min-height: var(--px-touch-min);
+  }
+
+  .px-pm-link,
+  .px-pm-subtle {
+    min-height: var(--px-touch-min);
+  }
+
+  .px-pm-foot {
+    padding: 12px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--px-line-hairline);
+  }
+}
+
+@media (max-width: 479px) {
+  .px-pm-scroll {
+    padding: 12px 16px 16px;
+  }
+
+  .px-pm-row2 {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .px-pm-foot {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .px-pm-dlg {
+    max-height: var(--px-vv-h, 100dvh);
+    border-radius: 0;
+    margin: 0 auto;
+  }
+
+  .px-pm-grab {
+    display: none;
+  }
+
+  .px-pm-scroll {
+    padding: 12px 18px 12px;
+    gap: 12px;
+  }
+
+  .px-pm-foot {
+    padding: 10px 18px 12px;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-pm-dlg[open],
+  .px-pm-inp,
+  .px-pm-opt-btn,
+  .px-pm-cta,
+  .px-pm-seg button {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -17,7 +17,9 @@ export function openApprovalDialog(trigger = null, onSubmitted = null) {
   const dlg = document.createElement('dialog')
   dlg.className = 'px-dv-dialog'
   dlg.setAttribute('aria-labelledby', 'pxAppTitle')
-  const levelOpts = SCHOOL_LEVELS.map(l => `<option value="${l.value}"${u.schoolLevel === l.value ? ' selected' : ''}>${escHtml(l.label)}</option>`).join('')
+  const lvMap = { elementary: 'e', middle: 'm', high: 'h' }
+  const mappedLv = lvMap[u.schoolLevel] || u.schoolLevel || ''
+  const levelOpts = SCHOOL_LEVELS.map(l => `<option value="${l.value}"${mappedLv === l.value ? ' selected' : ''}>${escHtml(l.label)}</option>`).join('')
   dlg.innerHTML = `<form class="px-dv-dlg-form" method="dialog">
     <div class="px-dv-dlg-head">
       <h2 id="pxAppTitle">게임 분과 회원 승인 신청</h2>

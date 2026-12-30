@@ -27,6 +27,16 @@ const jwk={...publicKey.export({format:'jwk'}),kid:'fixture',alg:'RS256',use:'si
 const enc=data=>Buffer.from(JSON.stringify(data)).toString('base64url')
 const clientId='local-test.apps.googleusercontent.com'
 async function google(request){
+  if(request.url.startsWith('https://open.neis.go.kr/hub/schoolInfo')){
+    const u=new URL(request.url)
+    const q=u.searchParams.get('SCHUL_NM')||''
+    const all=[
+      {SD_SCHUL_CODE:'7010123',ATPT_OFCDC_SC_CODE:'B10',ATPT_OFCDC_SC_NM:'서울특별시교육청',SCHUL_NM:'서울중앙초등학교',SCHUL_KND_SC_NM:'초등학교',ORG_RDNMA:'서울특별시 서대문구 연희로'},
+      {SD_SCHUL_CODE:'7530841',ATPT_OFCDC_SC_CODE:'J10',ATPT_OFCDC_SC_NM:'경기도교육청',SCHUL_NM:'용인초당초등학교',SCHUL_KND_SC_NM:'초등학교',ORG_RDNMA:'경기도 용인시 기흥구 동백죽전대로'}
+    ].filter(s=>s.SCHUL_NM.includes(q))
+    if(!all.length)return WorkerResponse.json({RESULT:{CODE:'INFO-200',MESSAGE:'해당하는 데이터가 없습니다.'}})
+    return WorkerResponse.json({schoolInfo:[{head:[{list_total_count:all.length},{RESULT:{CODE:'INFO-000',MESSAGE:'정상 처리되었습니다.'}}]},{row:all}]})
+  }
   if(request.url==='https://www.googleapis.com/oauth2/v3/certs')return WorkerResponse.json({keys:[jwk]})
   if(request.url!=='https://oauth2.googleapis.com/token')throw new Error('외부 연결 차단')
   const params=new URLSearchParams(await request.text())
@@ -46,7 +56,7 @@ function start(){
   const options={host:"127.0.0.1",port:0,verbose:false,workers:[{name:"playx",modules:true,script,scriptPath:path.resolve(process.argv[2]),modulesRoot:path.dirname(path.resolve(process.argv[2])),
     compatibilityDate:'2026-12-01',
     bindings:{AUTH_ENABLED:'1',AUTH_SECRET:randomUUID(),GOOGLE_CLIENT_ID:clientId,GOOGLE_CLIENT_SECRET:randomUUID(),
-      PUBLIC_CONTACT_EMAIL:'support@example.org'},
+      NEIS_API_KEY:'local-test-neis-key',PUBLIC_CONTACT_EMAIL:'support@example.org'},
     d1Databases:['APP_DB'],r2Buckets:['MEDIA_BUCKET'],serviceBindings:{ASSETS:serve},outboundService:google}]}
   return new Miniflare(convertV4MiniflareOptions ? convertV4MiniflareOptions(options) : options)
 }
@@ -204,10 +214,25 @@ async function together(){
     assert.equal((await db.prepare('SELECT count(*) AS n FROM users').first()).n,0)
     await applicant.click('[data-do=switch]')
     await applicant.waitForSelector('[href="/api/auth/google?intent=login"]')
+    const completeProfile=async(p,{name,nickname,query,pickCode})=>{
+      const dlg=p.locator('[data-profile-onboarding-modal]')
+      await dlg.waitFor({state:'visible'})
+      await noOverflow(p)
+      if(name){await dlg.locator('[data-pm-name]').fill(name)}
+      if(nickname){await dlg.locator('[data-pm-nick]').fill(nickname)}
+      await dlg.locator('[data-pm-school-input]').fill(query)
+      await dlg.locator(`[data-pm-pick="${pickCode}"]`).click()
+      await p.waitForFunction(()=>!document.querySelector('[data-pm-submit]')?.disabled)
+      const saved=p.waitForResponse(r=>r.url().endsWith('/api/onboarding/profile')&&r.request().method()==='POST')
+      await dlg.locator('[data-pm-submit]').click()
+      assert.equal((await saved).status(),200)
+      await dlg.waitFor({state:'detached'})
+    }
     await applicant.goto(origin+'/#read/jump')
     await applicant.click('#view a[href="#apply"]')
     await applicant.click('[href="/api/auth/google?intent=apply"]')
     await consent(applicant)
+    await completeProfile(applicant,{name:'김교사',nickname:'김민지쌤',query:'서울중앙',pickCode:'7010123'})
     await applicant.waitForSelector('[data-do=refresh]')
     await capture(applicant,'pending')
     assert.equal((await applicant.request.get(origin+'/entries/jump.js')).status(),403)
@@ -215,9 +240,11 @@ async function together(){
     await master.click('#enroll')
     await master.click('[href="/api/auth/google?intent=apply"]')
     await consent(master)
+    await completeProfile(master,{name:'박운영',nickname:'운영자박',query:'용인초당',pickCode:'7530841'})
     await master.click('[data-do=start]')
     await master.waitForURL(origin+'/guide/**')
     await master.waitForSelector('[data-user-toggle]')
+    assert.equal(await master.locator('[data-profile-onboarding-modal]').count(),0)
     await master.click('[data-user-toggle]')
     await master.click('[href="/guide/#mypage"]')
     await master.click('[data-mp-nav="admin"]')
@@ -229,7 +256,10 @@ async function together(){
     await capture(master,'admin-list')
     await master.click('[data-admin-open]')
     await master.waitForSelector('[data-admin-action=approve]')
-    assert.match(await master.innerText('[data-admin-panel]'),/teacher@example\.org/)
+    const detailText=await master.innerText('[data-admin-panel]')
+    assert.match(detailText,/teacher@example\.org/)
+    assert.match(detailText,/김교사/)
+    assert.match(detailText,/서울중앙초등학교/)
     const decision=master.waitForResponse(r=>r.url().endsWith('/decision'))
     await master.click('[data-admin-action=approve]')
     assert.equal((await decision).status(),200)
@@ -241,6 +271,22 @@ async function together(){
     await applicant.click('[data-do=start]')
     await applicant.waitForURL(origin+'/guide/#read/jump')
     await applicant.waitForSelector('#main h1')
+    assert.equal(await applicant.locator('[data-profile-onboarding-modal]').count(),0)
+    // 이미 가입된 기존 회원(profile_completed_at=NULL) 1회 모달 검증
+    await db.prepare("UPDATE users SET profile_completed_at = NULL, school_name = '', school_code = '', school_source = '' WHERE email = 'teacher@example.org'").run()
+    await applicant.reload()
+    const existingDlg=applicant.locator('[data-profile-onboarding-modal]')
+    await existingDlg.waitFor({state:'visible'})
+    assert.equal(await existingDlg.locator('[data-pm-expand]').count(),1)
+    await existingDlg.locator('[data-pm-school-input]').fill('용인초당')
+    await existingDlg.locator('[data-pm-pick="7530841"]').click()
+    const existingSaved=applicant.waitForResponse(r=>r.url().endsWith('/api/onboarding/profile')&&r.request().method()==='POST')
+    await existingDlg.locator('[data-pm-submit]').click()
+    assert.equal((await existingSaved).status(),200)
+    await existingDlg.waitFor({state:'detached'})
+    await applicant.reload()
+    await applicant.waitForSelector('#main h1')
+    assert.equal(await applicant.locator('[data-profile-onboarding-modal]').count(),0)
     await noOverflow(applicant)
     assert.equal((await applicant.request.get(origin+'/entries/jump.js')).status(),200)
     assert.equal((await applicant.request.get(origin+'/api/admin/members')).status(),403)
